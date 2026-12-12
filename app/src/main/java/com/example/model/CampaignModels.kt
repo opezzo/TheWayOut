@@ -80,6 +80,9 @@ data class CampaignMissionDef(
     val rewardShardTargetId: String,
     val rewardShardAmount: Int,
     val isZordShardReward: Boolean = false,
+    val secondaryRewardShardTargetId: String? = null,
+    val secondaryRewardShardAmount: Int = 0,
+    val secondaryIsZordShardReward: Boolean = false,
     val firstThreeStarCoins: Int = 180,
     val firstThreeStarCrystals: Int = 25,
     val firstThreeStarShards: Int = 4,
@@ -114,6 +117,9 @@ data class CampaignMissionDef(
         rewardShardTargetId = rewardShardTargetId,
         rewardShardAmount = rewardShardAmount,
         isZordShardReward = isZordShardReward,
+        secondaryRewardShardTargetId = secondaryRewardShardTargetId,
+        secondaryRewardShardAmount = secondaryRewardShardAmount,
+        secondaryIsZordShardReward = secondaryIsZordShardReward,
     )
 }
 

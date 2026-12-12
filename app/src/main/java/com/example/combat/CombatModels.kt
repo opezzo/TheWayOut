@@ -409,6 +409,8 @@ data class BattleResultSummary(
     val playerXpEarned: Int = 0,
     val shardTargetName: String? = null,
     val shardAmount: Int = 0,
+    val secondaryShardTargetName: String? = null,
+    val secondaryShardAmount: Int = 0,
     val gemRewardText: String? = null,
     val raidDamageDealt: Long = 0L,
     val ratingDelta: Int = 0,

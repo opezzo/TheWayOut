@@ -522,6 +522,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_ranger_phantom", "ranger_phantom", "Turbo Navigator Lock-On", 5, 3, 15, MoveStyle.RANGED, MoveRange.RANGED_ROW, 1.78f, 3,
             statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.24f,
             description = "Locks enemy signatures with the Turbo Navigator scanner and unleashes a 3-hit piercing burst fracturing row armor (2t)."),
+        WeaponActiveAbilityDef("wa_lost_galaxy_magna_defender", AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID, "Magna Blaster: Saber Rend", 5, 3, 15, MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 1.78f, 3,
+            statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.24f,
+            description = "3-hit transforming Magna Blaster Sword Mode cleave piercing 24% DEF and shattering lane armor (2t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultWeaponAbility(rangerId: String): WeaponActiveAbilityDef =
@@ -979,6 +982,12 @@ object WeaponOverhaulCatalog {
             armorIgnorePct = 0.32f, critBonusPct = 26,
             primaryColor = RangerCrimson, secondaryColor = Color(0xFFE2E8F0),
             description = "Draws the brilliant-cut Power Ruby from his chest harness and channels a catastrophic 5-hit crimson energy beam across all foes, piercing 32% DEF (+26% Crit) and scorching with Burn (3t)."),
+        RangerUltimateDef("ult_lost_galaxy_magna_defender", AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID, "Magna Blaster: Nova Judgment!",
+            "TOROZORD — MAGNA DEFENDER UNLEASHED!", UltimateRole.FINISHER, UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION,
+            MoveRange.ALL_ENEMIES, 3.42f, 5, StatusEffectType.ARMOR_BREAK, 3,
+            teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 3, armorIgnorePct = 0.32f, critBonusPct = 24,
+            primaryColor = DragonEmerald, secondaryColor = MorphinGold,
+            description = "Transforms the Magna Blaster into Blaster Mode and fires a devastating 5-hit obsidian-emerald plasma annihilation wave across all foes (Armor Break 3t, 32% Armor Pierce, Squad DEF Up 3t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultUltimate(rangerId: String): RangerUltimateDef =

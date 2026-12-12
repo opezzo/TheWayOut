@@ -96,6 +96,9 @@ interface GameDataRepository {
         performanceScore: Int = 0,
         protectedAllyHpPct: Float? = null,
         usedModeChange: Boolean = false,
+        secondaryShardTargetId: String? = null,
+        secondaryShardAmount: Int = 0,
+        secondaryIsZordShard: Boolean = false,
     ): Result<String?>
 
     suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String>

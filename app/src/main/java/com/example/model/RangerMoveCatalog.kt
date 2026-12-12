@@ -17,7 +17,7 @@ object RangerMoveCatalog {
         "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle", "lost_galaxy_green" -> GemColor.GREEN
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion", "lost_galaxy_phoenix" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow", "in_space_yellow" -> GemColor.YELLOW
-        "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple", "ranger_phantom" -> GemColor.BLACK
+        "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple", "ranger_phantom", AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID -> GemColor.BLACK
         "mystic_gold", "mmpr_white", "dino_white", "in_space_silver", "alien_white", "zeo_gold", "ranger_titanium" -> GemColor.GOLD
         else -> GemColor.YELLOW
     }
@@ -817,6 +817,19 @@ object RangerMoveCatalog {
                 vfxStyle = GridPowerVfxStyle.TIME_STRIKE, statusEffect = StatusEffectType.STUN, statusDuration = 1,
                 teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2, armorIgnorePct = 0.22f, critBonusPct = 16,
                 description = "Grid Power: Connects both Chrono Sabers hilt-to-hilt inside a glowing Time Force clock face, halting foes (Stun 1t) and granting squad Evasion Up (2t)."),
+        ),
+
+        AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID to listOf(
+            coreMove(AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID, 0, "Magna Blaster: Saber Slash", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.08f, hitCount = 2,
+                critBonusPct = 10,
+                description = "2-hit Magna Blaster Sword Mode crescent slash against the frontline (+20 Morphin EP)."),
+            coreMove(AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID, 1, "Defender Crescent Cleave", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.70f, hitCount = 3,
+                statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.20f, critBonusPct = 12,
+                description = "3-hit Magna Blaster Sword Mode lunge piercing an enemy column with Armor Break (2t)."),
+            gridPower(AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID, "Magna Blaster: Final Cannon", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.34f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.MAGNA_BLASTER_CANNON, statusEffect = StatusEffectType.BURN, statusDuration = 2,
+                teamBarrierPercent = 0.16f, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2, armorIgnorePct = 0.24f, critBonusPct = 16,
+                description = "Grid Power: Converts the Magna Blaster into Blaster Mode to fire an emerald-gold annihilation barrage (Burn 2t, 24% Armor Pierce) and raise a 16% Defender Grid Shield (2t)."),
         ),
     )
 

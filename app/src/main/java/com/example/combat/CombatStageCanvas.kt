@@ -259,7 +259,9 @@ fun CombatStageCanvas(
             com.example.ui.hd2d.anim.HdSpriteAtlasStore.init(context)
             combatHdPackages.forEach { pkg ->
                 val combatKeys = when (pkg.entityClass) {
-                    com.example.ui.hd2d.anim.HdEntityClass.ZORD -> listOf(
+                    com.example.ui.hd2d.anim.HdEntityClass.ZORD,
+                    com.example.ui.hd2d.anim.HdEntityClass.MEGAZORD,
+                    -> listOf(
                         com.example.ui.hd2d.anim.HdZordAnimState.BATTLE_STANCE.stateKey,
                         com.example.ui.hd2d.anim.HdZordAnimState.DRILL_ATTACK.stateKey,
                         com.example.ui.hd2d.anim.HdZordAnimState.TAIL_ATTACK.stateKey,
@@ -1353,6 +1355,7 @@ fun CombatStageCanvas(
                             inCombat = true,
                             vfxKind = if (isAttacking) vfx?.kind else null,
                             abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            rangerId = unit.id,
                         )
                     } else {
                         null
@@ -1369,6 +1372,7 @@ fun CombatStageCanvas(
                             inCombat = true,
                             zordAttackType = if (isAttacking) state.lastZordAttackType else null,
                             abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            zordId = unit.id,
                         )
                     } else {
                         null
@@ -1514,6 +1518,7 @@ fun CombatStageCanvas(
                             isDefeat = !unit.isAlive,
                             inCombat = true,
                             abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            zordId = unit.id,
                         )
                     } else {
                         null

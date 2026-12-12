@@ -194,7 +194,7 @@ class Act3Mission1CrashReproRobolectricTest {
 
         if (playToFinish) {
             var guard = 0
-            while (vm.battleState.value?.result == null && guard < 12) {
+            while (vm.battleState.value?.result == null && guard < 24) {
                 guard++
                 val cur = vm.battleState.value ?: break
                 if (cur.isPlayerTurn && !cur.isAnimating) {

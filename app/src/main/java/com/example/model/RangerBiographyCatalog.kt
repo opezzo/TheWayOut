@@ -543,6 +543,16 @@ object RangerBiographyCatalog {
             seriesOrigin = "Power Rangers: Time Force (Super Sentai: Mirai Sentai Timeranger — TimePink)",
             synopsis = "Hardened Time Force squad leader from the year 3000 who traveled to 2001 Silver Hills to hunt down Ransik's mutant syndicate. Dual-wielding the Chrono Sabers—connecting hilt-to-hilt for her signature Time Strike—or locking down lanes with the V5 Vector Weapon and Pink Vector Cycle, Jen commands every engagement with relentless precision.",
         ),
+        RangerBiographyDef(
+            rangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+            civilianName = "Mike Corbett",
+            rangerIdentity = "Magna Defender (Torozord Bond)",
+            rangerColor = "Black, Gold & Emerald",
+            seasonOfOrigin = "Power Rangers Lost Galaxy",
+            originalDebut = "Quasar Quest / Redemption of the Magna Defender (1999)",
+            seriesOrigin = "Power Rangers: Lost Galaxy (Super Sentai: Seijuu Sentai Gingaman — BullBlack)",
+            synopsis = "After the ancient obsidian warrior sacrificed himself to restore Terra Venture, Leo's brother Mike Corbett inherited the Magna Defender's gilded armor, crimson-lined cloak, and transforming Magna Blaster. Fighting alongside his colossal horned companion Torozord, he wields both close-quarters Saber Mode and devastating Ion Blaster Mode.",
+        ),
     )
 
     private val entriesById: Map<String, RangerBiographyDef> = allBiographies.associateBy { it.rangerId }

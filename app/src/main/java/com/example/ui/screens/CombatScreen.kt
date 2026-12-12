@@ -165,6 +165,7 @@ fun ActiveCombatScreen(
     onRangerUltimate: () -> Unit = {},
     onCallZordStrike: () -> Unit,
     onTriggerModeChange: () -> Unit = {},
+    onTriggerModeChangeForm: (String) -> Unit = { _ -> onTriggerModeChange() },
     onZordAttack: (ZordAttackType) -> Unit,
     onZordAction: (String) -> Unit = { actionKey ->
         when (actionKey.lowercase()) {
@@ -1107,6 +1108,7 @@ fun ActiveCombatScreen(
                     onZordAction = onZordAction,
                     onActivateZordArenaObject = onActivateZordArenaObject,
                     onTriggerModeChange = onTriggerModeChange,
+                    onTriggerModeChangeForm = onTriggerModeChangeForm,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                     onComboMenuOpenChanged = { isComboMenuOpen = it },
                     onSelectActiveZordAlly = onSelectActiveZordAlly,

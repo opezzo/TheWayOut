@@ -249,6 +249,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         isHit = effectiveHit,
         inCombat = inCombatScene,
         isBlockingOrParrying = effectiveGuard,
+        rangerId = rangerId,
     )
     val hdSequence = hdAnimPkg?.sequenceFor(hdResolvedState)
     val hdAtlasBitmap = hdSequence?.let { HdSpriteAtlasStore.loadAtlas(it.atlas.drawableRes) }
@@ -343,7 +344,17 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             profile = optionBProfile,
             victoryVariant = resolvedVictoryVariant,
         )
-        val optionBWeaponBitmap = approvedSpec?.weaponDrawableRes?.let {
+        val optionBWeaponRes = if (
+            rangerId == "lost_galaxy_magna_defender" &&
+            (hdResolvedState == HdRangerAnimState.BASIC_GRID_ATTACK ||
+                hdResolvedState == HdRangerAnimState.WEAPON_ATTACK ||
+                hdResolvedState == HdRangerAnimState.COMBO_SEQUENCE)
+        ) {
+            com.example.R.drawable.img_weapon_lost_galaxy_magna_defender_sword_option_b
+        } else {
+            approvedSpec?.weaponDrawableRes
+        }
+        val optionBWeaponBitmap = optionBWeaponRes?.let {
             ApprovedRangerBitmapStore.loadDrawable(it)
         }
         val victoryBob = if (effectiveVictory) (frame.bodyOffsetY * 0.020f) else 0f
@@ -626,6 +637,7 @@ fun Hd2dRangerSpritePreview(
                 animCategory == RangerAnimCategory.SIGNATURE_ATTACK,
             isHit = animCategory == RangerAnimCategory.DAMAGE_REACTION,
             isBlockingOrParrying = animCategory == RangerAnimCategory.DEFENSIVE_REACTION,
+            rangerId = rangerId,
         )
         if (hdPkg != null) {
             hdPkg.sequenceFor(mappedState).totalDurationMs.coerceIn(550, 2200)

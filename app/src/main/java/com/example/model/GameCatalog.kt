@@ -300,6 +300,9 @@ data class MissionDef(
     val rewardShardTargetId: String,
     val rewardShardAmount: Int,
     val isZordShardReward: Boolean = false,
+    val secondaryRewardShardTargetId: String? = null,
+    val secondaryRewardShardAmount: Int = 0,
+    val secondaryIsZordShardReward: Boolean = false,
     val rewardGemColor: GemColor? = null,
     val rewardGemTier: GemTier? = null,
     val rewardGemAmount: Int = 0,
@@ -2721,6 +2724,50 @@ object GameCatalog {
             ),
             gemColor = GemColor.BLUE,
         ),
+        RangerDef(
+            id = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+            name = "Magna Defender",
+            title = "Mike Corbett • Lost Galaxy",
+            season = RangerSeason.LOST_GALAXY,
+            color = Color(0xFF1A1E28),
+            visorColor = Color(0xFF0A1424),
+            role = "Armored Obsidian Knight",
+            baseHp = 1120,
+            baseAtk = 172,
+            baseDef = 116,
+            baseSpd = 108,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Magna Blaster: Saber Slash",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 20,
+                multiplier = 1.10f,
+                description = "Heavy double-edged Magna Blaster Sword Mode slash generating +20 Morphin EP.",
+            ),
+            melee = RangerSkill(
+                name = "Defender Crescent Cleave",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.68f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Crimson-lined armored sword lunge tearing through frontline defenses (Armor Break 2t).",
+            ),
+            special = RangerSkill(
+                name = "Magna Blaster Final Cannon",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.54f,
+                isAoe = true,
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                description = "Transforms the Magna Blaster into Blaster Mode to fire an emerald-gold annihilation blast across all enemies.",
+            ),
+            gemColor = GemColor.BLACK,
+        ),
     )
 
     val comboAttacks: List<ComboAttackDef> = listOf(
@@ -3042,7 +3089,7 @@ object GameCatalog {
         ),
         ZordDef(
             id = "zord_thundersaurus",
-            name = "Mega Thunder Megazord",
+            name = "Thundersaurus Megazord",
             season = RangerSeason.DINO_THUNDER,
             color = Color(0xFFD90429),
             accentColor = CyberCyan,
@@ -3754,6 +3801,48 @@ object GameCatalog {
             ),
             isCharacterGiantForm = true,
             requiredFormationRangerId = AuricConquerorRules.NINJOR_RANGER_ID,
+        ),
+        ZordDef(
+            id = AuricConquerorRules.TOROZORD_ID,
+            name = "Torozord",
+            season = RangerSeason.LOST_GALAXY,
+            color = Color(0xFF1A1E26),
+            accentColor = MorphinGold,
+            role = "Armored Taurus Titan",
+            baseHp = 3640,
+            baseAtk = 362,
+            baseDef = 202,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Mega Defender Horn Ram",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.16f,
+                breaksGuard = true,
+                description = "Unarmed Mega Defender armored gauntlet and shoulder ram shattering enemy guards (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Twin Bull Sword Whirlwind",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.96f,
+                inflictsBurn = true,
+                description = "Summons the double-ended Twin Bull Sword during battle strikes to cleave titans in emerald-gold energy.",
+            ),
+            finisher = ZordSkill(
+                name = "Knight Axe: Giga-Toro Cleave!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.60f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Manifests Torozord's colossal golden Knight Axe in full giant power to cleave through all opposition!",
+            ),
+            isCharacterGiantForm = true,
+            requiredFormationRangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
         ),
         ZordDef(
             id = "zord_tor_shuttle",
@@ -4561,7 +4650,7 @@ object GameCatalog {
         val element = when (def.id) {
             "mmpr_red", "dino_red", "mystic_red", "alien_red", "turbo_red", "in_space_red", "lost_galaxy_phoenix" -> RangerElement.FIRE
             "mmpr_green", "dino_black", "dino_white", "turbo_green" -> RangerElement.DRAGON
-            "spd_shadow", "alien_black", "in_space_black", "jungle_purple", "ranger_phantom" -> RangerElement.SHADOW
+            "spd_shadow", "alien_black", "in_space_black", "jungle_purple", "ranger_phantom", AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID -> RangerElement.SHADOW
             "ninja_red", "ninja_green", "mmpr_ninjor", "mmpr_pink", "turbo_pink", "in_space_pink", "lost_galaxy_green", "time_force_pink" -> RangerElement.WIND
             "ninja_blue", "ninja_crimson", "ninja_navy", "spd_red", "in_space_blue", "in_space_silver", "mystic_blue", "alien_blue",
             "turbo_blue", "turbo_blue_centurion" -> RangerElement.LIGHTNING
@@ -4678,7 +4767,7 @@ object GameCatalog {
             "zord_dragonzord", "zord_dragonzord_battle_mode", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon", "zord_white_tiger_megazord",
             "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle", "zord_astro_megazord", "zord_mega_winger",
             "zord_samurai_star", "zord_stratoforce_megazord", "zord_condor_galactazord",
-            AuricConquerorRules.GIANT_ZORD_ID, AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID -> RangerRarity.LEGENDARY
+            AuricConquerorRules.GIANT_ZORD_ID, AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID, AuricConquerorRules.TOROZORD_ID -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

@@ -91,7 +91,7 @@ import org.junit.Test
 class ExampleUnitTest {
     @Test
     fun catalogHasSeasonalRangersIncludingInSpaceBlueAndNinjorSixCombosAndFiveZords() {
-        assertEquals(51, GameCatalog.rangers.size)
+        assertEquals(53, GameCatalog.rangers.size)
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
         assertNotNull(GameCatalog.getRanger("in_space_silver"))
         assertNotNull(GameCatalog.getRanger("mmpr_ninjor"))
@@ -100,7 +100,9 @@ class ExampleUnitTest {
         assertNotNull(GameCatalog.getRanger("turbo_red"))
         assertNotNull(GameCatalog.getRanger("turbo_blue_centurion"))
         assertNotNull(GameCatalog.getRanger("ranger_titanium"))
+        assertNotNull(GameCatalog.getRanger("lost_galaxy_magna_defender"))
         assertNotNull(GameCatalog.getZord("zord_max_solarzord"))
+        assertNotNull(GameCatalog.getZord("zord_torozord"))
         // Verify all 6 seasonal Rangers exist with redesigned 3-core-move kits (2 bespoke + 1 unique Grid Power)
         listOf("mmpr_blue", "dino_yellow", "spd_blue", "ninja_yellow", "mystic_green", "in_space_red").forEach { id ->
             val ranger = GameCatalog.getRanger(id)
@@ -109,7 +111,7 @@ class ExampleUnitTest {
             assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
         assertEquals(10, GameCatalog.comboAttacks.size)
-        assertEquals(34, GameCatalog.zords.size)
+        assertEquals(37, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }
@@ -1637,7 +1639,7 @@ class ExampleUnitTest {
     @Test
     fun materialFarmingEventsAndPermanentPostEventFarmsEnforceUnlockAndDailyLimits() = runTest {
         assertEquals(6, MaterialFarmingCatalog.materialEvents.size)
-        assertEquals(4, MaterialFarmingCatalog.postEventFarmingMissions.size)
+        assertEquals(5, MaterialFarmingCatalog.postEventFarmingMissions.size)
         assertTrue(MaterialFarmingCatalog.materialEvents.none { it.title.contains("XAZord") || it.subtitle.contains("XAZord") || it.rewardSummary.contains("XAZord") })
 
         val spaceBlueFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID)!!
@@ -1762,5 +1764,107 @@ class ExampleUnitTest {
         val standardPod = repo.openSupplyPod(profile.copy(supplyKeys = 5L), rangers, zords, isMegaPod = false)
         assertTrue(standardPod.isSuccess)
         assertEquals(3, standardPod.getOrNull()!!.rewards.size)
+
+        // 4. Magna Defender post-event dual-shard farm awards BOTH Magna Defender & Torozord shards in Offline mode
+        val magnaFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.MAGNA_DEFENDER_CAMPAIGN_ID)!!
+        assertFalse(MaterialFarmingCatalog.isPostEventFarmUnlocked(magnaFarm, profile.missionStars))
+        assertTrue(
+            repo.recordBattleRewards(
+                profile = profile,
+                coinsDelta = 500,
+                crystalsDelta = 50,
+                keysDelta = 1,
+                passXpDelta = 120,
+                alloysDelta = 3,
+                coresDelta = 2,
+                playerXpDelta = 100,
+                shardTargetId = "",
+                shardAmount = 0,
+                isZordShard = false,
+                isMissionVictory = true,
+                missionId = SpecialCampaignCatalog.MAGNA_DEFENDER_FINAL_MISSION_ID,
+                starsEarned = 3,
+            ).isSuccess,
+        )
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue(MaterialFarmingCatalog.isPostEventFarmUnlocked(magnaFarm, profile.missionStars))
+        val magnaBefore = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.rangerId == "lost_galaxy_magna_defender" }
+        val toroBefore = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.zordId == "zord_torozord" }
+        assertTrue(magnaBefore.unlocked)
+        assertTrue(toroBefore.unlocked)
+
+        assertTrue(
+            repo.recordBattleRewards(
+                profile = profile,
+                coinsDelta = magnaFarm.missionDef.rewardCoins,
+                crystalsDelta = magnaFarm.missionDef.rewardCrystals,
+                keysDelta = 0,
+                passXpDelta = magnaFarm.missionDef.rewardPassXp,
+                alloysDelta = magnaFarm.missionDef.rewardAlloys,
+                coresDelta = magnaFarm.missionDef.rewardCores,
+                playerXpDelta = 80,
+                shardTargetId = magnaFarm.missionDef.rewardShardTargetId,
+                shardAmount = magnaFarm.missionDef.rewardShardAmount,
+                isZordShard = magnaFarm.missionDef.isZordShardReward,
+                isMissionVictory = true,
+                missionId = magnaFarm.missionDef.id,
+                starsEarned = 3,
+                secondaryShardTargetId = magnaFarm.missionDef.secondaryRewardShardTargetId,
+                secondaryShardAmount = magnaFarm.missionDef.secondaryRewardShardAmount,
+                secondaryIsZordShard = magnaFarm.missionDef.secondaryIsZordShardReward,
+            ).isSuccess,
+        )
+        val magnaAfter = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.rangerId == "lost_galaxy_magna_defender" }
+        val toroAfter = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.zordId == "zord_torozord" }
+        assertEquals(magnaBefore.shards + magnaFarm.missionDef.rewardShardAmount, magnaAfter.shards)
+        assertEquals(toroBefore.shards + magnaFarm.missionDef.secondaryRewardShardAmount, toroAfter.shards)
+    }
+
+    @Test
+    fun torozordFourWayModeChangeAndCanonicalArtworkTest() {
+        val zordId = com.example.model.AuricConquerorRules.TOROZORD_ID
+        val expectedForms = listOf("mega_defender", "torozord", "mounted", "toro_megazord")
+
+        val transformSpec = com.example.model.ZordTransformationCatalog.specFor(zordId)
+        assertNotNull(transformSpec)
+        assertEquals("mega_defender", transformSpec!!.defaultFormId)
+        assertEquals(expectedForms, transformSpec.forms.map { it.formId })
+
+        val modeSpec = com.example.model.ZordModeChangeCatalog.specFor(zordId)
+        assertNotNull(modeSpec)
+        assertTrue(modeSpec!!.supportsDualChoiceModeChange)
+        assertEquals(expectedForms, modeSpec.allFormIds())
+        for (formId in expectedForms) {
+            val targets = modeSpec.availableTargetFormIds(formId)
+            assertEquals(3, targets.size)
+            assertFalse(targets.contains(formId))
+            val resolvedArt = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId, formId)
+            assertNotNull("Missing locked artwork for $formId", resolvedArt)
+            assertTrue(
+                "Placeholder Dino Megazord still wired for $formId",
+                resolvedArt!!.spriteDrawableRes != com.example.R.drawable.img_zord_zord_dino_megazord_option_b,
+            )
+            val resolvedPkg = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(zordId, formId)
+            assertNotNull("Missing HD animation package for $formId", resolvedPkg)
+        }
+
+        // All 4 forms must resolve to 4 distinct Option B drawables and 4 distinct animation packages
+        val uniqueDrawables = expectedForms.map {
+            com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId, it)!!.spriteDrawableRes
+        }.toSet()
+        assertEquals(4, uniqueDrawables.size)
+        val uniquePackages = expectedForms.map {
+            com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(zordId, it)!!.entityId
+        }.toSet()
+        assertEquals(4, uniquePackages.size)
+
+        // All 3 alternate forms provide full 4-move combat suites
+        assertEquals(4, com.example.model.ZordModeChangeCatalog.movesForActiveForm(zordId, "torozord")?.size)
+        assertEquals(4, com.example.model.ZordModeChangeCatalog.movesForActiveForm(zordId, "mounted")?.size)
+        assertEquals(4, com.example.model.ZordModeChangeCatalog.movesForActiveForm(zordId, "toro_megazord")?.size)
     }
 }

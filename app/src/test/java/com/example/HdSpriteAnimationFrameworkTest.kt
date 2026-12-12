@@ -94,6 +94,11 @@ class HdSpriteAnimationFrameworkTest {
                 "zord_white_falcon",
                 "zord_astro_megaship",
                 "zord_astro_megazord",
+                "zord_thundersaurus",
+                "zord_torozord",
+                "zord_torozord_bull",
+                "zord_torozord_mounted",
+                "zord_torozord_megazord",
                 "time_force_pink",
                 "time_force_pink_v5",
                 "suit_time_force_pink_vector_cycle",
@@ -130,6 +135,7 @@ class HdSpriteAnimationFrameworkTest {
                 "suit_dino_white_super",
                 "suit_overdrive_blue_battlizer",
                 "suit_phantom_invisible",
+                "lost_galaxy_magna_defender",
             ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
         )
@@ -211,6 +217,10 @@ class HdSpriteAnimationFrameworkTest {
         assertEquals(
             "zord_robo_racer_battle",
             HdSpriteAnimationRegistry.resolveZordPackage("zord_robo_racer", "battle")?.entityId,
+        )
+        assertEquals(
+            "zord_thundersaurus",
+            HdSpriteAnimationRegistry.resolveZordPackage("zord_thundersaurus", "")?.entityId,
         )
 
         // Newly sheeted universal Rangers & alternate suits resolve cleanly
@@ -1094,6 +1104,37 @@ class HdSpriteAnimationFrameworkTest {
             assertEquals(0.5f, halfPhase, 0.015f)
             val fullWrap = HdSpriteAnimationRegistry.resolveLoopPhaseForSequence(seq, seq.totalDurationMs.toLong(), 0f)
             assertEquals(0.0f, fullWrap, 0.015f)
+        }
+    }
+
+    @Test
+    fun thundersaurusMegazord_restoresCanonicalNameOptionBArtworkAndAllTenAnimatedSheets() {
+        val zord = com.example.model.GameCatalog.getZord("zord_thundersaurus")
+        assertNotNull(zord)
+        assertEquals("Thundersaurus Megazord", zord!!.name)
+
+        // Zero legacy "Mega Thunder" display names remain in Zord catalog, Special Ops shop, Seasonal Pods, or Mastery passives
+        assertTrue(com.example.model.GameCatalog.zords.none { it.name.contains("Mega Thunder", ignoreCase = true) })
+        assertTrue(com.example.model.SpecialOpsCatalog.shopListings.none { it.title.contains("Mega Thunder", ignoreCase = true) })
+        assertTrue(com.example.model.SeasonalPodCatalog.pods.none { it.subtitle.contains("Mega Thunder", ignoreCase = true) })
+        assertTrue(com.example.model.ZordMasteryCatalog.passivesFor("zord_thundersaurus").none { it.name.contains("Mega Thunder", ignoreCase = true) })
+
+        // Approved Option B 1024x1024 master artwork is registered and locked
+        val artSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_thundersaurus")
+        assertNotNull("Thundersaurus Megazord Option B artwork must be registered", artSpec)
+        assertEquals("Thundersaurus Megazord", artSpec!!.title)
+        assertEquals(com.example.ui.hd2d.OverhaulAssetStage.APPROVED_LOCKED_PNG, artSpec.stage)
+        assertEquals(com.example.R.drawable.img_zord_zord_thundersaurus_option_b, artSpec.spriteDrawableRes)
+
+        // Full 10-sequence HD sprite-sheet animation package resolves cleanly
+        val pkg = HdSpriteAnimationRegistry.resolveZordPackage("zord_thundersaurus", "")
+        assertNotNull("Thundersaurus Megazord HD animation package must resolve", pkg)
+        assertEquals(HdEntityClass.MEGAZORD, pkg!!.entityClass)
+        assertEquals("Thundersaurus Megazord", pkg.displayName)
+        HdZordAnimState.entries.forEach { state ->
+            val seq = pkg.sequenceFor(state)
+            assertNotNull("Missing Thundersaurus sequence for $state", seq)
+            assertTrue("Expected positive frame count for $state", seq.atlas.frameCount > 0)
         }
     }
 }

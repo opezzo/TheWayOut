@@ -4131,7 +4131,9 @@ class CombatViewModel : ViewModel() {
      * to transformedSuitFormId, applies 9-stat combat shift + instant barrier & EP restore, and swaps
      * core moves without consuming the player's turn!
      */
-    fun performModeChange() {
+    fun performModeChange() = performModeChange(null)
+
+    fun performModeChange(targetFormId: String?) {
         val state = _battleState.value ?: return
         if (!state.isPlayerTurn || state.isAnimating || state.result != null) return
         val activeAlly = state.allies.getOrNull(state.activeAllyIndex) ?: return
@@ -4147,7 +4149,11 @@ class CombatViewModel : ViewModel() {
                 val isCurrentlyMaxCarrier = rawCurrentForm == CarrierZordMode.MAX_CARRIER.formId ||
                     rawCurrentForm == CarrierBattleEngine.TOR_MAX_CARRIER_BLACK_TIGER_FORM_ID
                 val currentFormId = if (isCurrentlyMaxCarrier) zordSpec.baseFormId else rawCurrentForm
-                val candidateNext = zordSpec.nextFormId(currentFormId)
+                val validExplicitTarget = targetFormId?.takeIf { candidate ->
+                    !candidate.equals(currentFormId, ignoreCase = true) &&
+                        zordSpec.allFormIds().any { it.equals(candidate, ignoreCase = true) }
+                }
+                val candidateNext = validExplicitTarget ?: zordSpec.nextFormId(currentFormId)
                 // Returning from Warrior Mode to Carrier restores Max Carrier visual ONLY if configured pre-battle
                 val nextFormId = if (activeAlly.isCarrierZord &&
                     activeAlly.carrierFormationBonusApplied &&
@@ -6902,6 +6908,13 @@ class CombatViewModel : ViewModel() {
                 } else {
                     GameCatalog.getRanger(m.rewardShardTargetId)?.name
                 }
+                val secondaryShardName = m.secondaryRewardShardTargetId?.takeIf { it.isNotBlank() && m.secondaryRewardShardAmount > 0 }?.let { targetId ->
+                    if (m.secondaryIsZordShardReward) {
+                        GameCatalog.getZord(targetId)?.name
+                    } else {
+                        GameCatalog.getRanger(targetId)?.name
+                    }
+                }
                 val currentAvgHp = if (state.allies.isNotEmpty()) {
                     state.allies.map { it.hp.toFloat() / it.maxHp.coerceAtLeast(1) }.average().toFloat()
                 } else 0f
@@ -6983,6 +6996,8 @@ class CombatViewModel : ViewModel() {
                         playerXpEarned = 110,
                         shardTargetName = shardName,
                         shardAmount = m.rewardShardAmount,
+                        secondaryShardTargetName = secondaryShardName,
+                        secondaryShardAmount = m.secondaryRewardShardAmount,
                         gemRewardText = gemRewardText,
                         starsEarned = starsEarned,
                         starCriteriaText = breakdown.summaryLabel,

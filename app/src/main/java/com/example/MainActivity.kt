@@ -1233,6 +1233,7 @@ private fun RangerSagaShell(
                 onUnleashComboById = combatViewModel::unleashComboById,
                 onCallZordStrike = combatViewModel::callPvpZordStrike,
                 onTriggerModeChange = combatViewModel::performModeChange,
+                onTriggerModeChangeForm = { targetFormId -> combatViewModel.performModeChange(targetFormId) },
                 onZordAttack = combatViewModel::performZordAttack,
                 onZordAction = combatViewModel::performZordAction,
                 onActivateZordArenaObject = combatViewModel::activateZordArenaObject,

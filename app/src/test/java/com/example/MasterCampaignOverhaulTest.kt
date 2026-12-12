@@ -380,9 +380,9 @@ class MasterCampaignOverhaulTest {
         val redDragonTx = ZordTransformationCatalog.specFor(redDragon.id)!!
         assertEquals(listOf("dragon", "robot"), redDragonTx.forms.map { it.formId })
 
-        // 2. Exactly the 11 audited alternate-form Zords support in-combat Mode Change
+        // 2. Exactly the 13 audited alternate-form Zords support in-combat Mode Change
         assertEquals(
-            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord", "zord_solaris_titan", "zord_mega_winger", "zord_white_tiger_megazord"),
+            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord", "zord_solaris_titan", "zord_mega_winger", "zord_white_tiger_megazord", "zord_artillatron", "zord_pyramidas"),
             ZordModeChangeCatalog.specsByZordId.keys,
         )
 

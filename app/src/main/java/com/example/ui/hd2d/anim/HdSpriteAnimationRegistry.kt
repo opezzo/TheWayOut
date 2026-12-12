@@ -131,6 +131,9 @@ object HdSpriteAnimationRegistry {
     val whiteFalconZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.whiteFalconZordPackage
     val astroMegashipZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegashipZordPackage
     val astroMegazordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegazordPackage
+    val lostGalaxyMagnaDefenderPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdInSpaceAndGalaxySpritePackages.lostGalaxyMagnaDefenderPackage,
+    )
     val inSpaceSilverPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
         HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.inSpaceSilverPackage),
     )
@@ -167,6 +170,7 @@ object HdSpriteAnimationRegistry {
     val megaWingerShipPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerShipPackage
     val megaWingerWarriorPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerWarriorPackage
     val deltaSquadMegazordPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.deltaSquadMegazordPackage
+    val thundersaurusMegazordPackage: HdCharacterAnimPackage = HdThundersaurusSpritePackage.thundersaurusMegazordPackage
     val timeForcePinkPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
         HdExistingRangerParitySheets.withDrawnParitySequences(HdTimeForcePinkFullBodyManifest.timeForcePinkBasePackage),
     )
@@ -231,7 +235,13 @@ object HdSpriteAnimationRegistry {
         "zord_white_falcon" to whiteFalconZordPackage,
         "zord_astro_megaship" to astroMegashipZordPackage,
         "zord_astro_megazord" to astroMegazordPackage,
-        // Solar Streak Megazord (Warrior & Train), Mega Winger (Warrior & Ship), and S.P.D. Delta Squad Megazord use newly approved Option B static sprites in ApprovedRangerArtworkRegistry.
+        "zord_thundersaurus" to thundersaurusMegazordPackage,
+        "lost_galaxy_magna_defender" to lostGalaxyMagnaDefenderPackage,
+        "zord_torozord" to HdInSpaceAndGalaxySpritePackages.torozordMegaDefenderPackage,
+        "zord_torozord_bull" to HdInSpaceAndGalaxySpritePackages.torozordBullPackage,
+        "zord_torozord_mounted" to HdInSpaceAndGalaxySpritePackages.torozordMountedPackage,
+        "zord_torozord_megazord" to HdInSpaceAndGalaxySpritePackages.torozordMegazordPackage,
+        // Solar Streak Megazord (Warrior & Train), Mega Winger (Warrior & Ship), and S.P.D. Delta Squad Megazord resolve through ApprovedRangerArtworkRegistry (or runtimeOverrides once approved animation sheets are supplied).
     ) + HdMmprAndDinoSpritePackages.allPackages + HdAlienZeoAndSpecialSpritePackages.allPackages + HdAlternateSuitSpritePackages.allPackages
 
     private val builtInEnemyPackages: Map<String, HdCharacterAnimPackage> =
@@ -466,6 +476,18 @@ object HdSpriteAnimationRegistry {
         if (zordId == "zord_delta_squad") {
             return runtimeOverrides["zord_delta_squad"]
         }
+        if (zordId == "zord_torozord") {
+            return when {
+                formId.equals("torozord", ignoreCase = true) || formId.equals("bull", ignoreCase = true) ->
+                    runtimeOverrides["zord_torozord_bull"] ?: builtInPackages["zord_torozord_bull"]
+                formId.equals("mounted", ignoreCase = true) ->
+                    runtimeOverrides["zord_torozord_mounted"] ?: builtInPackages["zord_torozord_mounted"]
+                formId.equals("toro_megazord", ignoreCase = true) || formId.equals("megazord", ignoreCase = true) ->
+                    runtimeOverrides["zord_torozord_megazord"] ?: builtInPackages["zord_torozord_megazord"]
+                else ->
+                    runtimeOverrides["zord_torozord"] ?: builtInPackages["zord_torozord"]
+            }
+        }
         val isBaseForm = formId.isBlank() ||
             formId.equals("standard", ignoreCase = true) ||
             formId.equals("classic", ignoreCase = true)
@@ -620,6 +642,7 @@ object HdSpriteAnimationRegistry {
         vfxKind: VfxKind? = null,
         abilityName: String? = null,
         isBlockingOrParrying: Boolean = false,
+        rangerId: String? = null,
     ): HdRangerAnimState {
         if (category == RangerAnimCategory.DEFEAT || pose == Hd2dRangerAnimPose.DEFEAT) {
             return HdRangerAnimState.DEFEAT
@@ -656,6 +679,26 @@ object HdSpriteAnimationRegistry {
             category == RangerAnimCategory.WEAPON_ATTACK ||
             category == RangerAnimCategory.SIGNATURE_ATTACK
         ) {
+            if (rangerId == "lost_galaxy_magna_defender") {
+                return when {
+                    vfxKind == VfxKind.COMBO -> HdRangerAnimState.COMBO_SEQUENCE
+                    vfxKind == VfxKind.ULTIMATE || lowerName.contains("nova judgment") || lowerName.contains("judgment") ->
+                        HdRangerAnimState.ULTIMATE_ABILITY // Blaster Mode finale
+                    vfxKind == VfxKind.GRID_POWER ||
+                        vfxKind == VfxKind.SPECIAL ||
+                        lowerName.contains("cannon") ||
+                        lowerName.contains("blaster beam") ||
+                        (lowerName.contains("blaster") && !lowerName.contains("saber") && !lowerName.contains("cleave")) ->
+                        HdRangerAnimState.UNIQUE_ABILITY // Blaster Mode ranged strike
+                    vfxKind == VfxKind.WEAPON_ABILITY ||
+                        category == RangerAnimCategory.WEAPON_ATTACK ||
+                        lowerName.contains("saber") ||
+                        lowerName.contains("sword") ||
+                        lowerName.contains("rend") ->
+                        HdRangerAnimState.WEAPON_ATTACK // Sword Mode slash
+                    else -> HdRangerAnimState.BASIC_GRID_ATTACK // Sword Mode strike
+                }
+            }
             val isExplicitNonUltimateVfx = vfxKind == VfxKind.GRID_POWER ||
                 vfxKind == VfxKind.SPECIAL ||
                 vfxKind == VfxKind.WEAPON_ABILITY
@@ -773,6 +816,7 @@ object HdSpriteAnimationRegistry {
         inCombat: Boolean = false,
         zordAttackType: ZordAttackType? = null,
         abilityName: String? = null,
+        zordId: String? = null,
     ): HdZordAnimState {
         if (isDefeat) return HdZordAnimState.DEFEAT_SHUTDOWN
         if (isVictory) return HdZordAnimState.VICTORY
@@ -780,6 +824,24 @@ object HdSpriteAnimationRegistry {
         if (isMoving) return HdZordAnimState.MOVEMENT_WALK
         if (isAttacking) {
             val lowerName = abilityName?.lowercase().orEmpty()
+            if (zordId == "zord_torozord") {
+                return when {
+                    zordAttackType == ZordAttackType.MEGAZORD_FINISHER ||
+                        lowerName.contains("knight axe") ||
+                        lowerName.contains("axe") ||
+                        lowerName.contains("crag breaker") ||
+                        lowerName.contains("sovereign") ||
+                        lowerName.contains("ram overdrive") ||
+                        lowerName.contains("cavalry lancer") -> HdZordAnimState.SPECIAL_ATTACK
+                    zordAttackType == ZordAttackType.BEAM_CANNON ||
+                        lowerName.contains("twin bull") ||
+                        lowerName.contains("sword") ||
+                        lowerName.contains("horizon") ||
+                        lowerName.contains("cavalry sweep") ||
+                        lowerName.contains("eye beam") -> HdZordAnimState.TAIL_ATTACK
+                    else -> HdZordAnimState.BASIC_ATTACK
+                }
+            }
             return when {
                 zordAttackType == ZordAttackType.MEGAZORD_FINISHER ||
                     lowerName.contains("overdrive") ||

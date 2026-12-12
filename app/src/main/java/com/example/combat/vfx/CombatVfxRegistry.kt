@@ -1503,6 +1503,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.ABYSSAL_MIRAGE,
         GridPowerVfxStyle.WOLF_SPIRIT_HOWL,
         GridPowerVfxStyle.JUDGMENT_EXECUTION,
+        GridPowerVfxStyle.MAGNA_BLASTER_CANNON,
         -> VfxElementType.DARKNESS
 
         // Pure Grid Power / Cyber / Sonic / Cosmic Energy (explicitly NOT elemental)

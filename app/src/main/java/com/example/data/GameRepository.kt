@@ -892,6 +892,9 @@ class GameRepository(
         performanceScore: Int,
         protectedAllyHpPct: Float?,
         usedModeChange: Boolean,
+        secondaryShardTargetId: String?,
+        secondaryShardAmount: Int,
+        secondaryIsZordShard: Boolean,
     ): Result<String?> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val userRef = db.collection("users").document(uid)
@@ -915,6 +918,7 @@ class GameRepository(
             val effCores = if (dailyFarmAllowed) coresDelta else 0
             val effPlayerXp = if (dailyFarmAllowed) playerXpDelta else 0
             val effShards = if (dailyFarmAllowed) shardAmount else 0
+            val effSecondaryShards = if (dailyFarmAllowed) secondaryShardAmount else 0
             val effGridCreds = if (dailyFarmAllowed) gridCredsDelta else 0
             val effMatX = if (dailyFarmAllowed) materialXDelta else 0
             val effMatY = if (dailyFarmAllowed) materialYDelta else 0
@@ -1256,6 +1260,65 @@ class GameRepository(
                                 "rangerId" to shardTargetId,
                                 "unlocked" to false,
                                 "shards" to totalShards.toLong(),
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                }
+            }
+            if (!secondaryShardTargetId.isNullOrBlank() && effSecondaryShards > 0) {
+                if (secondaryIsZordShard) {
+                    val secZordRef = userRef.collection("zords").document(secondaryShardTargetId)
+                    val secZordSnap = secZordRef.get().await()
+                    if (secZordSnap.exists()) {
+                        batch.update(
+                            secZordRef,
+                            mapOf(
+                                "shards" to FieldValue.increment(effSecondaryShards.toLong()),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            secZordRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to secondaryShardTargetId,
+                                "unlocked" to false,
+                                "shards" to effSecondaryShards.toLong(),
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                } else {
+                    val secRangerRef = userRef.collection("rangers").document(secondaryShardTargetId)
+                    val secRangerSnap = secRangerRef.get().await()
+                    if (secRangerSnap.exists()) {
+                        batch.update(
+                            secRangerRef,
+                            mapOf(
+                                "shards" to FieldValue.increment(effSecondaryShards.toLong()),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            secRangerRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to secondaryShardTargetId,
+                                "unlocked" to false,
+                                "shards" to effSecondaryShards.toLong(),
                                 "level" to 1L,
                                 "stars" to 1L,
                                 "prestigeLevel" to 0L,

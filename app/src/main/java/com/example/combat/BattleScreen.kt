@@ -181,6 +181,7 @@ fun BattleScreen(
     },
     onActivateZordArenaObject: () -> Unit = {},
     onTriggerModeChange: () -> Unit = {},
+    onTriggerModeChangeForm: (String) -> Unit = { _ -> onTriggerModeChange() },
     onSelectActiveZordAlly: (Int) -> Unit = {},
     onTriggerZordFusion: () -> Unit = {},
     onSeparateFusedZord: () -> Unit = {},
@@ -469,6 +470,7 @@ fun BattleScreen(
                     onZordAction = onZordAction,
                     onActivateZordArenaObject = onActivateZordArenaObject,
                     onTriggerModeChange = onTriggerModeChange,
+                    onTriggerModeChangeForm = onTriggerModeChangeForm,
                     onSelectActiveZordAlly = onSelectActiveZordAlly,
                     onTriggerZordFusion = onTriggerZordFusion,
                     onSeparateFusedZord = onSeparateFusedZord,
@@ -1348,6 +1350,7 @@ fun ZordCommandDeck(
     },
     onActivateZordArenaObject: () -> Unit = {},
     onTriggerModeChange: () -> Unit = {},
+    onTriggerModeChangeForm: (String) -> Unit = { _ -> onTriggerModeChange() },
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
     onComboMenuOpenChanged: (Boolean) -> Unit = {},
     onSelectActiveZordAlly: (Int) -> Unit = {},
@@ -1732,6 +1735,7 @@ fun ZordCommandDeck(
                     charge = activeZord.modeChangeCharge,
                     canAct = canAct,
                     onTriggerModeChange = onTriggerModeChange,
+                    onTriggerModeChangeForm = onTriggerModeChangeForm,
                 )
             }
 
@@ -3051,6 +3055,7 @@ private fun ZordModeChangeCommandBar(
     charge: Int,
     canAct: Boolean,
     onTriggerModeChange: () -> Unit,
+    onTriggerModeChangeForm: (String) -> Unit = { _ -> onTriggerModeChange() },
     modifier: Modifier = Modifier,
 ) {
     val progress by animateFloatAsState(
@@ -3059,15 +3064,8 @@ private fun ZordModeChangeCommandBar(
         label = "zordModeChangeProgress",
     )
     val isReady = charge >= spec.maxCharge
-    val isPrimaryAlternateActive = currentFormId.equals(spec.alternateFormId, ignoreCase = true)
-    val isSecondaryAlternateActive = !spec.secondaryAlternateFormId.isNullOrBlank() &&
-        currentFormId.equals(spec.secondaryAlternateFormId, ignoreCase = true)
-    val isAlternateActive = isPrimaryAlternateActive || isSecondaryAlternateActive
-    val activeFormLabel = when {
-        isPrimaryAlternateActive -> spec.alternateFormName
-        isSecondaryAlternateActive -> spec.secondaryAlternateFormName ?: spec.alternateFormName
-        else -> spec.baseFormName
-    }
+    val isAlternateActive = !currentFormId.equals(spec.baseFormId, ignoreCase = true)
+    val activeFormLabel = spec.formNameFor(currentFormId)
     val nextFormLabel = spec.targetFormName(currentFormId)
     val infiniteTransition = rememberInfiniteTransition(label = "zordModeChangePulse")
     val pulseScale by infiniteTransition.animateFloat(
@@ -3124,34 +3122,84 @@ private fun ZordModeChangeCommandBar(
                 )
             }
             if (isReady) {
-                Button(
-                    onClick = onTriggerModeChange,
-                    enabled = canAct,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = spec.primaryAuraColor,
-                        contentColor = Color.White,
-                        disabledContainerColor = SteelElevated,
-                        disabledContentColor = TextSecondary,
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 40.dp)
-                        .graphicsLayer {
-                            scaleX = pulseScale
-                            scaleY = pulseScale
+                if (spec.supportsDualChoiceModeChange) {
+                    val choices = spec.availableTargetFormIds(currentFormId)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        choices.forEachIndexed { idx, targetFormId ->
+                            val targetLabel = if (choices.size >= 3) {
+                                spec.shortLabelForForm(targetFormId)
+                            } else {
+                                spec.formNameFor(targetFormId)
+                            }
+                            val btnColor = when (idx % 3) {
+                                0 -> spec.primaryAuraColor
+                                1 -> spec.secondaryAuraColor
+                                else -> RangerCrimson
+                            }
+                            val btnTextColor = if (idx % 3 == 0) Color.Black else Color.White
+                            Button(
+                                onClick = { onTriggerModeChangeForm(targetFormId) },
+                                enabled = canAct,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = btnColor,
+                                    contentColor = btnTextColor,
+                                    disabledContainerColor = SteelElevated,
+                                    disabledContentColor = TextSecondary,
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .graphicsLayer {
+                                        scaleX = pulseScale
+                                        scaleY = pulseScale
+                                    }
+                                    .testTag("zord_mode_choice_$targetFormId"),
+                            ) {
+                                Text(
+                                    text = "⚡ ${targetLabel.uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                        .testTag("zord_mode_change_button"),
-                ) {
-                    Text(
-                        text = "⚡ SHIFT TO ${nextFormLabel.uppercase()} (FREE TURN)",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    }
+                } else {
+                    Button(
+                        onClick = onTriggerModeChange,
+                        enabled = canAct,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = spec.primaryAuraColor,
+                            contentColor = Color.White,
+                            disabledContainerColor = SteelElevated,
+                            disabledContentColor = TextSecondary,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = pulseScale
+                                scaleY = pulseScale
+                            }
+                            .testTag("zord_mode_change_button"),
+                    ) {
+                        Text(
+                            text = "⚡ SHIFT TO ${nextFormLabel.uppercase()} (FREE TURN)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             } else {
                 LinearProgressIndicator(
@@ -4697,6 +4745,9 @@ fun BattleResultOverlay(
                         if (summary.passXpEarned > 0) RewardLine("Season Pass Standing", "+${summary.passXpEarned}")
                         if (summary.shardAmount > 0 && summary.shardTargetName != null) {
                             RewardLine("${summary.shardTargetName} Shards", "+${summary.shardAmount}")
+                        }
+                        if (summary.secondaryShardAmount > 0 && summary.secondaryShardTargetName != null) {
+                            RewardLine("${summary.secondaryShardTargetName} Shards", "+${summary.secondaryShardAmount}")
                         }
                         if (!summary.gemRewardText.isNullOrBlank()) {
                             RewardLine("Upgrade Crystals", summary.gemRewardText)

@@ -76,6 +76,7 @@ object LootPodEligibilityPolicy {
             "mystic_gold",
             "ninja_green",
             "time_force_pink",
+            AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
         ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_RANGER_IDS + TerraVentureCatalog.confirmedExclusiveRangerIds
 
     /**
@@ -112,6 +113,7 @@ object LootPodEligibilityPolicy {
             "zord_super_zeo_megazord",
             AuricConquerorRules.GIANT_ZORD_ID,
             AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID,
+            AuricConquerorRules.TOROZORD_ID,
         ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_ZORD_IDS + TerraVentureCatalog.confirmedExclusiveZordIds
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {
@@ -195,7 +197,7 @@ object SeasonalPodCatalog {
             season = RangerSeason.NINJA_STORM,
             id = "pod_color_green",
             name = "Emerald Crystal Pod",
-            subtitle = "S.P.D. Green & Mystic Minotaur Shards • Mega Thunder Megazord Shards • Emerald Crystals",
+            subtitle = "S.P.D. Green & Mystic Minotaur Shards • Thundersaurus Megazord Shards • Emerald Crystals",
             signatureZordId = "zord_thundersaurus",
             crystalColors = listOf(GemColor.GREEN),
             accentColor = DragonEmerald,

@@ -51,8 +51,8 @@ class IdentityAndAssetAuditRobolectricTest {
 
     @Test
     fun all41RangerIdsArePreservedAndUnique() {
-        assertEquals(51, GameCatalog.rangers.size)
-        assertEquals(51, GameCatalog.rangers.map { it.id }.toSet().size)
+        assertEquals(53, GameCatalog.rangers.size)
+        assertEquals(53, GameCatalog.rangers.map { it.id }.toSet().size)
     }
 
     @Test
@@ -215,7 +215,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(50, locked.size)
+        assertEquals(52, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -566,9 +566,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 50 Locked Base Rangers + 50 Weapons
+        // 52 Locked Base Rangers + 52 Weapons
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(50, baseSpecs.size)
+        assertEquals(52, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -577,8 +577,8 @@ class IdentityAndAssetAuditRobolectricTest {
             assertNotNull("Failed to decode base Ranger weapon for ${spec.rangerId}", weapon)
         }
 
-        // 13 Locked Alternate Suits
-        assertEquals(13, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
+        // 14 Locked Alternate Suits
+        assertEquals(14, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
         listOf(
             "mmpr_green" to "suit_mmpr_green_metallic",
             "mmpr_green" to "suit_mmpr_green_white_tiger",
@@ -590,6 +590,7 @@ class IdentityAndAssetAuditRobolectricTest {
             "dino_yellow" to "suit_dino_yellow_super",
             "dino_white" to "suit_dino_white_super",
             "time_force_pink" to "suit_time_force_pink_vector_cycle",
+            "ranger_phantom" to "suit_phantom_invisible",
         ).forEach { (rangerId, suitId) ->
             val resolved = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
             assertNotNull("Alternate suit $suitId must resolve in ApprovedRangerArtworkRegistry", resolved)
@@ -648,7 +649,7 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_max_solarzord:vehicle",
             "zord_max_solarzord:warrior",
         )
-        assertEquals(47, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(56, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -700,7 +701,7 @@ class IdentityAndAssetAuditRobolectricTest {
         val modeChangeSuits = com.example.model.RangerModeChangeCatalog.allSpecs.map { it.transformedSuitFormId }.toSet()
         val allReachableSuitIds = passSuits + credSuits + expSuits + codexSuits + modeChangeSuits +
             BattlePassCatalog.suitForms.filter { it.unlockSourceLabel.isNotBlank() }.map { it.id }.toSet()
-        assertEquals(38, BattlePassCatalog.suitForms.size)
+        assertEquals(39, BattlePassCatalog.suitForms.size)
         BattlePassCatalog.suitForms.forEach { suit ->
             assertNotNull("Suit ${suit.id} must map to a valid RangerDef", GameCatalog.getRanger(suit.rangerId))
             assertTrue(
@@ -730,9 +731,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // All 50 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
+        // All 52 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(50, baseSpecs.size)
+        assertEquals(52, baseSpecs.size)
         baseSpecs.forEach { spec ->
             val bustRes = spec.helmetBustDrawableRes
             assertNotNull("Approved Ranger ${spec.rangerId} must have helmetBustDrawableRes", bustRes)
@@ -765,6 +766,7 @@ class IdentityAndAssetAuditRobolectricTest {
             "mystic_gold" to "suit_mystic_gold_ancient_mystic",
             "mystic_red" to "suit_mystic_red_battlizer",
             "time_force_pink" to "suit_time_force_pink_vector_cycle",
+            "ranger_phantom" to "suit_phantom_invisible",
         ).forEach { (rangerId, suitId) ->
             val resolved = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
             assertNotNull("Expected approved suit spec for $suitId", resolved)

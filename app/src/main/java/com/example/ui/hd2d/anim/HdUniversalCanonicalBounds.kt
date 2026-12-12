@@ -21,6 +21,7 @@ internal object HdUniversalCanonicalBounds {
         "ranger_turtle" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6797f, 0.7578f),
         "dairanger_red" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6641f, 0.7578f),
         "lost_galaxy_phoenix" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6875f, 0.7578f),
+        "lost_galaxy_magna_defender" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6953f, 0.7422f),
         "ranger_titanium" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7500f, 0.7578f),
         "jungle_purple" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6172f, 0.7578f),
         "overdrive_blue" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6875f, 0.7578f),

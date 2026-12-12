@@ -1,5 +1,6 @@
 package com.example.ui.hd2d
 
+import com.example.model.AuricConquerorRules
 import com.example.model.BattlePassCatalog
 import com.example.model.GameCatalog
 import com.example.model.SignatureWeaponCatalog
@@ -850,6 +851,18 @@ object RangerAnimationCatalog {
             victoryChoreographyName = "Quasar Saber Orion Condor Gale",
             energyMotif = RangerEnergyMotif.DRAGON_EMERALD,
             rhythmScale = 0.93f,
+        ),
+        AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID to RangerPersonalityAnimProfile(
+            rangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+            idleStance = RangerIdleStance.HEROIC_GUARD,
+            idleFlourish = RangerIdleFlourish.CAPE_BILLOW,
+            selectionFlourish = RangerSelectionFlourish.SWORD_SALUTE,
+            movementStyle = RangerMovementStyle.HEAVY_STOMP,
+            attackPosture = RangerAttackPosture.OVERHEAD_CLEAVE,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.GUARD_STANCE,
+            victoryChoreographyName = "Magna Blaster Cape Flourish",
+            energyMotif = RangerEnergyMotif.DRAGON_EMERALD,
+            rhythmScale = 1.04f,
         ),
     )
 

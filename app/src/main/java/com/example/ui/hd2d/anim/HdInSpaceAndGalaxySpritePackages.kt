@@ -1123,4 +1123,245 @@ object HdInSpaceAndGalaxySpritePackages {
             ),
         )
     }
+
+    val lostGalaxyMagnaDefenderPackage: HdCharacterAnimPackage by lazy {
+        val baseSeqs = buildRangerSequences(
+            prefix = "lost_galaxy_magna_defender",
+            basicAttackName = "Magna Defender Cleave",
+            weaponAttackName = "Magna Blaster: Saber Rend",
+            uniqueAbilityName = "Defender Grid Cannon",
+            ultimateAbilityName = "Magna Blaster: Nova Judgment!",
+            victoryName = "Magna Defender Sovereign Victory",
+            standardIdleRes = R.drawable.hd_anim_lost_galaxy_magna_defender_standard_idle,
+            standardIdleMd5 = "611c47aec6739d601816936ed2b988b4",
+            battleIdleRes = R.drawable.hd_anim_lost_galaxy_magna_defender_battle_idle,
+            battleIdleMd5 = "0ceb7822f115ecf73c707d1ee0040299",
+            basicAttackRes = R.drawable.hd_anim_lost_galaxy_magna_defender_basic_grid_attack,
+            basicAttackMd5 = "fd421c5041d4016fc720a6c1c336f0ed",
+            weaponAttackRes = R.drawable.hd_anim_lost_galaxy_magna_defender_weapon_attack,
+            weaponAttackMd5 = "284da0f2612a15461bcaed96dfbfe74e",
+            uniqueAbilityRes = R.drawable.hd_anim_lost_galaxy_magna_defender_unique_ability,
+            uniqueAbilityMd5 = "1b877b88c2986d02875473b5babaad6b",
+            ultimateAbilityRes = R.drawable.hd_anim_lost_galaxy_magna_defender_ultimate_ability,
+            ultimateAbilityMd5 = "f73214f55e6e2afd6a62fd70a2c8ddfa",
+            hitReactionRes = R.drawable.hd_anim_lost_galaxy_magna_defender_hit_reaction,
+            hitReactionMd5 = "d81b02eb72ba836023bb1a4790164d96",
+            victoryRes = R.drawable.hd_anim_lost_galaxy_magna_defender_victory,
+            victoryMd5 = "d4053ec5377c5a1a48e37ec045ac2e50",
+            defeatRes = R.drawable.hd_anim_lost_galaxy_magna_defender_defeat,
+            defeatMd5 = "3ccead24359667655b27596bcef19f6b",
+        ).toMutableMap()
+        val battleIdleSeq = baseSeqs.getValue(HdRangerAnimState.BATTLE_IDLE.stateKey)
+        val weaponSeq = baseSeqs.getValue(HdRangerAnimState.WEAPON_ATTACK.stateKey)
+        val victorySeq = baseSeqs.getValue(HdRangerAnimState.VICTORY.stateKey)
+        baseSeqs[HdRangerAnimState.BLOCK_REACTION.stateKey] = battleIdleSeq.copy(
+            stateKey = HdRangerAnimState.BLOCK_REACTION.stateKey,
+            displayName = "Aegis Guard Brace",
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+            frames = battleIdleSeq.frames.mapIndexed { idx, f ->
+                f.copy(
+                    durationMs = 64,
+                    vfxCue = HdVfxCueType.RANGER_AEGIS_BARRIER,
+                    vfxAnchorX = 0.56f,
+                    vfxAnchorY = 0.48f,
+                    vfxIntensity = if (idx in 2..5) 0.90f else 0.55f,
+                    isImpactFrame = idx == 3 || idx == 4,
+                )
+            },
+        )
+        baseSeqs[HdRangerAnimState.COMBO_SEQUENCE.stateKey] = weaponSeq.copy(
+            stateKey = HdRangerAnimState.COMBO_SEQUENCE.stateKey,
+            displayName = "Magna Blaster: Saber & Blast Chain",
+        )
+        baseSeqs[HdRangerAnimState.ENTRANCE.stateKey] = battleIdleSeq.copy(
+            stateKey = HdRangerAnimState.ENTRANCE.stateKey,
+            displayName = "Obsidian Cape Descent Entrance",
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        )
+        baseSeqs[HdRangerAnimState.ROLL_CALL.stateKey] = victorySeq.copy(
+            stateKey = HdRangerAnimState.ROLL_CALL.stateKey,
+            displayName = "Magna Defender! Terra Venture Roll Call",
+        )
+        HdCharacterAnimPackage(
+            entityId = "lost_galaxy_magna_defender",
+            entityClass = HdEntityClass.RANGER,
+            variantId = "classic",
+            displayName = "Mike — Magna Defender",
+            pivot = HdPivotPoint(0.50f, 0.922f, 0.922f, 1.0f),
+            defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
+            defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+            sourceMastersDirectory = "hd_anim_sources/lost_galaxy_magna_defender",
+            sequences = baseSeqs,
+        )
+    }
+
+    val torozordMegaDefenderPackage: HdCharacterAnimPackage by lazy {
+        HdCharacterAnimPackage(
+            entityId = "zord_torozord",
+            entityClass = HdEntityClass.MEGAZORD,
+            variantId = "mega_defender",
+            displayName = "Mega Defender (Giant Mode)",
+            pivot = HdPivotPoint(0.50f, 0.922f, 0.922f, 1.12f),
+            defaultIdleStateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
+            defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+            sourceMastersDirectory = "hd_anim_sources/zord_torozord",
+            sequences = buildZordSequences(
+                prefix = "zord_torozord",
+                walkName = "Mega Defender Heavy March",
+                basicName = "Mega Defender Horn Ram",
+                tailName = "Twin Bull Sword Whirlwind",
+                drillName = "Giant Knight Charge",
+                specialName = "Knight Axe: Giga-Toro Cleave",
+                victoryName = "Mega Defender Triumph",
+                idleRes = R.drawable.hd_anim_zord_torozord_idle_mechanical,
+                idleMd5 = "ff224078c360dd26743dcc4071b30c53",
+                stanceRes = R.drawable.hd_anim_zord_torozord_battle_stance,
+                stanceMd5 = "1a2f484327da2c0a0c6c747deed1a0c2",
+                walkRes = R.drawable.hd_anim_zord_torozord_movement_walk,
+                walkMd5 = "840e4539767c75d4097fc5875e307567",
+                basicRes = R.drawable.hd_anim_zord_torozord_basic_attack,
+                basicMd5 = "0bb60398cf42b58a48827d7f6cebc5df",
+                tailRes = R.drawable.hd_anim_zord_torozord_tail_attack,
+                tailMd5 = "80f4b826d31cb883cdde6e35766c1ca3",
+                drillRes = R.drawable.hd_anim_zord_torozord_drill_attack,
+                drillMd5 = "31e6a4f59f55ad8eee23130fcc18088b",
+                specialRes = R.drawable.hd_anim_zord_torozord_special_attack,
+                specialMd5 = "75c40485f69b2546d02060ab2f36e5f6",
+                hitRes = R.drawable.hd_anim_zord_torozord_hit_reaction,
+                hitMd5 = "5bd0fd833d27106d10560a5a347525df",
+                victoryRes = R.drawable.hd_anim_zord_torozord_victory,
+                victoryMd5 = "6f3d5d757322262afd30af3a7d6f20d4",
+                shutdownRes = R.drawable.hd_anim_zord_torozord_defeat_shutdown,
+                shutdownMd5 = "48ecf8859f69f580e9898a591c55dca3",
+            ),
+        )
+    }
+
+    val torozordBullPackage: HdCharacterAnimPackage by lazy {
+        HdCharacterAnimPackage(
+            entityId = "zord_torozord_bull",
+            entityClass = HdEntityClass.ZORD,
+            variantId = "torozord",
+            displayName = "Torozord (Bull Mode)",
+            pivot = HdPivotPoint(0.50f, 0.922f, 0.922f, 1.12f),
+            defaultIdleStateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
+            defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+            sourceMastersDirectory = "hd_anim_sources/zord_torozord_bull",
+            sequences = buildZordSequences(
+                prefix = "zord_torozord_bull",
+                walkName = "Taurus Armored Stampede",
+                basicName = "Taurus Iron Horn Stampede",
+                tailName = "Taurus Crimson Eye Beam",
+                drillName = "Golden Horn Gore",
+                specialName = "Obsidian Taurus Ram Overdrive",
+                victoryName = "Torozord Bull Roar",
+                idleRes = R.drawable.hd_anim_zord_torozord_bull_idle_mechanical,
+                idleMd5 = "095208b6e96d00722c1161f970314a6a",
+                stanceRes = R.drawable.hd_anim_zord_torozord_bull_battle_stance,
+                stanceMd5 = "30fb38f9b9b7ad80a68d52e18efdc3d3",
+                walkRes = R.drawable.hd_anim_zord_torozord_bull_movement_walk,
+                walkMd5 = "11a7c346d06cb82ad485940b490e95ca",
+                basicRes = R.drawable.hd_anim_zord_torozord_bull_basic_attack,
+                basicMd5 = "0926cf5a624ce845870546cee6f4fb04",
+                tailRes = R.drawable.hd_anim_zord_torozord_bull_tail_attack,
+                tailMd5 = "5553d4609a7131d0e752af1518886b4c",
+                drillRes = R.drawable.hd_anim_zord_torozord_bull_drill_attack,
+                drillMd5 = "03f615af5407ceaa111e22d59c0a621f",
+                specialRes = R.drawable.hd_anim_zord_torozord_bull_special_attack,
+                specialMd5 = "5de3da8a4b3103ada7a5458d70cfb76f",
+                hitRes = R.drawable.hd_anim_zord_torozord_bull_hit_reaction,
+                hitMd5 = "71cae90094da7a10759fed7aa824eb84",
+                victoryRes = R.drawable.hd_anim_zord_torozord_bull_victory,
+                victoryMd5 = "87429b671922a90fb4f89cb39b405445",
+                shutdownRes = R.drawable.hd_anim_zord_torozord_bull_defeat_shutdown,
+                shutdownMd5 = "91879d3c707c2fc0ea594d29743ce99d",
+            ),
+        )
+    }
+
+    val torozordMountedPackage: HdCharacterAnimPackage by lazy {
+        HdCharacterAnimPackage(
+            entityId = "zord_torozord_mounted",
+            entityClass = HdEntityClass.ZORD,
+            variantId = "mounted",
+            displayName = "Torozord (Mounted Mode)",
+            pivot = HdPivotPoint(0.50f, 0.922f, 0.922f, 1.14f),
+            defaultIdleStateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
+            defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+            sourceMastersDirectory = "hd_anim_sources/zord_torozord_mounted",
+            sequences = buildZordSequences(
+                prefix = "zord_torozord_mounted",
+                walkName = "Taurus Cavalry Gallop",
+                basicName = "Taurus Cavalry Trample",
+                tailName = "Mounted Twin Bull Cavalry Sweep",
+                drillName = "Saddle Horn Break",
+                specialName = "Twin Bull Cavalry Lancer",
+                victoryName = "Mounted Defender Triumph",
+                idleRes = R.drawable.hd_anim_zord_torozord_mounted_idle_mechanical,
+                idleMd5 = "46b91b40d5c6020b353c6923c9bb2214",
+                stanceRes = R.drawable.hd_anim_zord_torozord_mounted_battle_stance,
+                stanceMd5 = "7b95c42afae509c7a9254e13ff3ab66e",
+                walkRes = R.drawable.hd_anim_zord_torozord_mounted_movement_walk,
+                walkMd5 = "01bdd57084ade76f19ca2a2bdae004bd",
+                basicRes = R.drawable.hd_anim_zord_torozord_mounted_basic_attack,
+                basicMd5 = "7e0e88ccd25fafe3354c68aab225bca5",
+                tailRes = R.drawable.hd_anim_zord_torozord_mounted_tail_attack,
+                tailMd5 = "d46681e19aeec1c821db1b65b6d8f4dc",
+                drillRes = R.drawable.hd_anim_zord_torozord_mounted_drill_attack,
+                drillMd5 = "462775c4a96a43c0d4dfe73d4ccae9be",
+                specialRes = R.drawable.hd_anim_zord_torozord_mounted_special_attack,
+                specialMd5 = "213cd148f798721aa6bccec067392f6f",
+                hitRes = R.drawable.hd_anim_zord_torozord_mounted_hit_reaction,
+                hitMd5 = "c12bed57a9767bdb00aba275fc9d5027",
+                victoryRes = R.drawable.hd_anim_zord_torozord_mounted_victory,
+                victoryMd5 = "377cdd1869c16ace48faef91aa86040c",
+                shutdownRes = R.drawable.hd_anim_zord_torozord_mounted_defeat_shutdown,
+                shutdownMd5 = "a9f37a417068b71d88fcfcae9a95b041",
+            ),
+        )
+    }
+
+    val torozordMegazordPackage: HdCharacterAnimPackage by lazy {
+        HdCharacterAnimPackage(
+            entityId = "zord_torozord_megazord",
+            entityClass = HdEntityClass.MEGAZORD,
+            variantId = "toro_megazord",
+            displayName = "Defender Torozord (Toro Megazord)",
+            pivot = HdPivotPoint(0.50f, 0.922f, 0.922f, 1.16f),
+            defaultIdleStateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
+            defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+            sourceMastersDirectory = "hd_anim_sources/zord_torozord_megazord",
+            sequences = buildZordSequences(
+                prefix = "zord_torozord_megazord",
+                walkName = "Defender Torozord Titan Stride",
+                basicName = "Defender Torozord Titan Slam",
+                tailName = "Twin Bull Sword Horizon Spin",
+                drillName = "Chained Taurus Breaker",
+                specialName = "Knight Axe: Sovereign Crag Breaker",
+                victoryName = "Defender Torozord Victory",
+                idleRes = R.drawable.hd_anim_zord_torozord_megazord_idle_mechanical,
+                idleMd5 = "4e9f9df1a0aa88e18e87a55fbcbf8df5",
+                stanceRes = R.drawable.hd_anim_zord_torozord_megazord_battle_stance,
+                stanceMd5 = "e79bef1cf8e9c246b1b0b9fdda2c5ea2",
+                walkRes = R.drawable.hd_anim_zord_torozord_megazord_movement_walk,
+                walkMd5 = "50d2e110a95421626ef373baa59734a2",
+                basicRes = R.drawable.hd_anim_zord_torozord_megazord_basic_attack,
+                basicMd5 = "e68820db44ae7b97daa784dabbadbac7",
+                tailRes = R.drawable.hd_anim_zord_torozord_megazord_tail_attack,
+                tailMd5 = "33f1184b3e8c37d6b99030362fa74728",
+                drillRes = R.drawable.hd_anim_zord_torozord_megazord_drill_attack,
+                drillMd5 = "eb61258e457799634925b1019e0589ed",
+                specialRes = R.drawable.hd_anim_zord_torozord_megazord_special_attack,
+                specialMd5 = "7eabf6fb6fce1ba215141d791a6b15f5",
+                hitRes = R.drawable.hd_anim_zord_torozord_megazord_hit_reaction,
+                hitMd5 = "414dfb1c7aab2eaf9cc4e3f8762ebbf4",
+                victoryRes = R.drawable.hd_anim_zord_torozord_megazord_victory,
+                victoryMd5 = "7f93a03cdd579054de66cfab1b469598",
+                shutdownRes = R.drawable.hd_anim_zord_torozord_megazord_defeat_shutdown,
+                shutdownMd5 = "a7a008194fe573dffbdb8e1dac66a318",
+            ),
+        )
+    }
 }

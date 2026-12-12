@@ -88,6 +88,7 @@ object Hd2dSignatureWeaponRegistry {
         // Lost Galaxy (Earth Prime Act II Story Campaign & Template Asset)
         "lost_galaxy_green" to Hd2dWeaponStyle.QUASAR_SABER,
         "lost_galaxy_phoenix" to Hd2dWeaponStyle.PHOENIX_QUASAR_SABER,
+        "lost_galaxy_magna_defender" to Hd2dWeaponStyle.MAGNA_BLASTER,
         // Alien Rangers of Aquitar
         "alien_white" to Hd2dWeaponStyle.AQUITIAN_SABER,
         "alien_red" to Hd2dWeaponStyle.AQUITIAN_APE_KATANA,
@@ -108,7 +109,7 @@ object Hd2dSignatureWeaponRegistry {
         // Terra Venture Master Council Chosen
         "ranger_turtle" to Hd2dWeaponStyle.HERMES_SHIELD,
         "ranger_titanium" to Hd2dWeaponStyle.TITANIUM_LASER,
-        "ranger_phantom" to Hd2dWeaponStyle.DRIVE_DEFENDER,
+        "ranger_phantom" to Hd2dWeaponStyle.PHANTOM_NAVIGATOR,
         // Earth Prime Campaign Act I — Dairanger Red
         "dairanger_red" to Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
         // Operation Overdrive
@@ -270,10 +271,12 @@ fun Hd2dSignatureWeaponSprite(
                     )
                 }
             } else {
-                val weaponDrawableRes = if (alternateWeaponId == "wpn_time_force_pink_v5") {
-                    com.example.R.drawable.img_weapon_time_force_pink_v5_option_b
-                } else {
-                    approvedWeaponSpec?.weaponDrawableRes
+                val weaponDrawableRes = when (alternateWeaponId) {
+                    "wpn_time_force_pink_v5" -> com.example.R.drawable.img_weapon_time_force_pink_v5_option_b
+                    "wpn_lost_galaxy_magna_defender_sword" -> com.example.R.drawable.img_weapon_lost_galaxy_magna_defender_sword_option_b
+                    "wpn_zord_torozord_axe" -> com.example.R.drawable.img_weapon_zord_torozord_axe_option_b
+                    "wpn_zord_torozord_sword" -> com.example.R.drawable.img_weapon_zord_torozord_sword_option_b
+                    else -> approvedWeaponSpec?.weaponDrawableRes
                 }
                 val approvedWeaponBitmap = weaponDrawableRes?.let {
                     ApprovedRangerBitmapStore.loadDrawable(it)
@@ -1282,6 +1285,28 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(15, 8, 2, 3, Color.White)
             p(5, 13, 3, 4, outline); p(6, 13, 1, 3, obsidian)
             p(10, 13, 3, 3, outline); p(11, 13, 1, 2, obsidian)
+        }
+
+        Hd2dWeaponStyle.PHANTOM_NAVIGATOR -> {
+            // Phantom Ranger's Turbo Navigator Blaster: sleek matte obsidian & silver wrist-mounted scanner cannon with crimson Power Ruby core
+            p(2, 6, 14, 7, outline)
+            p(3, 7, 10, 5, obsidian)
+            p(4, 7, 8, 2, steelMid)
+            p(12, 7, 3, 5, steelDark)
+            p(14, 8, 2, 3, cyan)
+            p(7, 8, 2, 2, crimson)
+            p(4, 13, 4, 4, outline); p(5, 13, 2, 3, obsidian)
+        }
+
+        Hd2dWeaponStyle.MAGNA_BLASTER -> {
+            // Magna Defender's transforming Magna Blaster: obsidian-gold heavy bull-horned blaster with emerald energy core & fold-out saber bay
+            p(2, 6, 15, 7, outline)
+            p(3, 7, 11, 5, obsidian)
+            p(4, 7, 9, 2, goldBase)
+            p(12, 7, 4, 5, goldBright)
+            p(15, 8, 2, 3, emeraldBright)
+            p(7, 8, 2, 2, crimson)
+            p(4, 13, 4, 4, outline); p(5, 13, 2, 3, obsidian)
         }
     }
 

@@ -136,6 +136,10 @@ class AuditAndOverhaulIntegrationTest {
                     EarthPrimeCampaignCatalog.ACT_1_M8,
                     StoryDifficulty.NORMAL,
                 ) to 1L,
+                PerformanceRatingConfig.storyRecordKey(
+                    EarthPrimeCampaignCatalog.ACT_2_M10,
+                    StoryDifficulty.NORMAL,
+                ) to 1L,
             ),
         )
 
@@ -231,6 +235,10 @@ class AuditAndOverhaulIntegrationTest {
                         EarthPrimeCampaignCatalog.ACT_1_M8,
                         StoryDifficulty.NORMAL,
                     ) to 1L,
+                    PerformanceRatingConfig.storyRecordKey(
+                        EarthPrimeCampaignCatalog.ACT_2_M10,
+                        StoryDifficulty.NORMAL,
+                    ) to 1L,
                 ),
             ),
             ownedRangers = emptyList(),
@@ -319,6 +327,10 @@ class AuditAndOverhaulIntegrationTest {
                         EarthPrimeCampaignCatalog.ACT_1_M8,
                         StoryDifficulty.NORMAL,
                     ) to 1L,
+                    PerformanceRatingConfig.storyRecordKey(
+                        EarthPrimeCampaignCatalog.ACT_2_M10,
+                        StoryDifficulty.NORMAL,
+                    ) to 1L,
                 ),
             ),
             ownedRangers = emptyList(),
@@ -401,6 +413,10 @@ class AuditAndOverhaulIntegrationTest {
             activityBestStars = mapOf(
                 PerformanceRatingConfig.storyRecordKey(
                     EarthPrimeCampaignCatalog.ACT_1_M8,
+                    StoryDifficulty.NORMAL,
+                ) to 1L,
+                PerformanceRatingConfig.storyRecordKey(
+                    EarthPrimeCampaignCatalog.ACT_2_M10,
                     StoryDifficulty.NORMAL,
                 ) to 1L,
             ),

@@ -1767,6 +1767,9 @@ class GameViewModel(
                         performanceScore = summary.performanceBreakdown?.totalScore ?: 0,
                         protectedAllyHpPct = summary.protectedAllyHpPct,
                         usedModeChange = summary.usedModeChange,
+                        secondaryShardTargetId = if (summary.victory) m.secondaryRewardShardTargetId else null,
+                        secondaryShardAmount = if (summary.victory) m.secondaryRewardShardAmount else 0,
+                        secondaryIsZordShard = m.secondaryIsZordShardReward,
                     ).onSuccess { masteryMessage ->
                         if (masteryMessage != null) {
                             _statusBanner.value = masteryMessage

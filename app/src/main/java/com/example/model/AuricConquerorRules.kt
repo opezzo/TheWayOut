@@ -24,19 +24,27 @@ object AuricConquerorRules {
     const val NINJOR_RANGER_ID: String = "mmpr_ninjor"
     const val NINJOR_BATTLE_MODE_ZORD_ID: String = "zord_ninjor_battle_mode"
 
+    const val MAGNA_DEFENDER_RANGER_ID: String = "lost_galaxy_magna_defender"
+    const val TOROZORD_ID: String = "zord_torozord"
+    const val MAGNA_DEFENDER_WEAPON_ID: String = "wpn_lost_galaxy_magna_defender"
+
     const val FORMATION_REQUIREMENT_REASON: String =
         "Requires Auric the Conqueror in your active Ranger formation."
     const val NINJOR_FORMATION_REQUIREMENT_REASON: String =
         "Requires Ninjor in your active Ranger formation."
+    const val MAGNA_DEFENDER_FORMATION_REQUIREMENT_REASON: String =
+        "Requires Magna Defender in your active Ranger formation."
 
     private val giantFormRequiredRangerByZordId: Map<String, String> = mapOf(
         GIANT_ZORD_ID to RANGER_ID,
         NINJOR_BATTLE_MODE_ZORD_ID to NINJOR_RANGER_ID,
+        TOROZORD_ID to MAGNA_DEFENDER_RANGER_ID,
     )
 
     private val giantFormByRangerId: Map<String, String> = mapOf(
         RANGER_ID to GIANT_ZORD_ID,
         NINJOR_RANGER_ID to NINJOR_BATTLE_MODE_ZORD_ID,
+        MAGNA_DEFENDER_RANGER_ID to TOROZORD_ID,
     )
 
     /**
@@ -57,6 +65,10 @@ object AuricConquerorRules {
     fun isAuricGiant(zordId: String): Boolean = zordId == GIANT_ZORD_ID
 
     fun isNinjorBattleMode(zordId: String): Boolean = zordId == NINJOR_BATTLE_MODE_ZORD_ID
+
+    fun isMagnaDefender(rangerId: String?): Boolean = rangerId == MAGNA_DEFENDER_RANGER_ID
+
+    fun isTorozord(zordId: String): Boolean = zordId == TOROZORD_ID
 
     fun isCharacterGiantForm(zordId: String): Boolean = zordId in giantFormRequiredRangerByZordId
 
@@ -88,6 +100,7 @@ object AuricConquerorRules {
         return when (zordId) {
             GIANT_ZORD_ID -> FORMATION_REQUIREMENT_REASON
             NINJOR_BATTLE_MODE_ZORD_ID -> NINJOR_FORMATION_REQUIREMENT_REASON
+            TOROZORD_ID -> MAGNA_DEFENDER_FORMATION_REQUIREMENT_REASON
             else -> "Requires paired Ranger in your active Ranger formation."
         }
     }

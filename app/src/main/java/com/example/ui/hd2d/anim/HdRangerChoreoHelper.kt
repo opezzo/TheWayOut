@@ -260,6 +260,15 @@ object HdRangerChoreoHelper {
             attackDurationScale = 0.64f,
             idleSparkCue = HdVfxCueType.RANGER_SOLAR_SEAL,
         ),
+        "lost_galaxy_magna_defender" to HdRangerPackageChoreoSpec(
+            archetype = HdRangerChoreoArchetype.SWORDSMAN_SLASH,
+            basicCue = HdVfxCueType.RANGER_WEAPON_SLASH,
+            weaponCue = HdVfxCueType.RANGER_WEAPON_SLASH,
+            uniqueCue = HdVfxCueType.RANGER_LASER_BOLT,
+            ultimateCue = HdVfxCueType.RANGER_SEISMIC_CRUSH,
+            attackDurationScale = 0.70f,
+            idleSparkCue = HdVfxCueType.RANGER_GRID_SPARK,
+        ),
 
         // Mystic Force
         "mystic_blue" to HdRangerPackageChoreoSpec(

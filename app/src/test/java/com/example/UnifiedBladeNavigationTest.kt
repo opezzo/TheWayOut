@@ -123,7 +123,7 @@ class UnifiedBladeNavigationTest {
             OverhaulPipelineCatalog.resolveForZord("zord_stratoforce_megazord", "megazord")?.spriteDrawableRes,
             OverhaulPipelineCatalog.resolveForZord("zord_stratoforce_megazord")?.spriteDrawableRes,
         )
-        assertEquals(47, OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(56, OverhaulPipelineCatalog.buildReport().lockedZordPngs)
 
         // Verify in-game UI surfaces render Lost Galaxy Green & Phoenix Zords cleanly
         val baseData = buildTestDashboardData()
@@ -252,7 +252,7 @@ class UnifiedBladeNavigationTest {
 
     @Test
     fun rangerBiographyCatalog_coversAll49RangersWithAuthenticOrigins() {
-        assertEquals(51, GameCatalog.rangers.size)
+        assertEquals(53, GameCatalog.rangers.size)
         GameCatalog.rangers.forEach { ranger ->
             val bio = RangerBiographyCatalog.biographyFor(ranger)
             assertEquals(ranger.id, bio.rangerId)

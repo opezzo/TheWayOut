@@ -1487,6 +1487,9 @@ private fun resolveZordUnlockSource(zordId: String): String {
     if (zordId == "zord_ninjor_battle_mode") {
         return "Character Event • Temple of Power (Ninjor Battle Mode)"
     }
+    if (zordId == "zord_torozord") {
+        return "Character Event • Magna Defender (Torozord Giant Form)"
+    }
     if (zordId == "zord_dragonzord_battle_mode") {
         return "Locked • Retrieval Source Pending"
     }

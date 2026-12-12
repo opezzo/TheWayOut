@@ -206,7 +206,7 @@ class RangerExpansionAndRewardsTest {
         assertTrue(ZordCombinationCatalog.isCombinationEligible(combo, listOf(baseOwnedCrimson, baseOwnedNavy)))
         assertTrue(baseOwnedCrimson.unlocked && baseOwnedNavy.unlocked)
 
-        // Emerald Color Pod (NINJA_STORM slot) includes 2 green Rangers + Mega Thunder Megazord shards, while Beetle Zords drop in Solar & Aurelia Color Pods
+        // Emerald Color Pod (NINJA_STORM slot) includes 2 green Rangers + Thundersaurus Megazord shards, while Beetle Zords drop in Solar & Aurelia Color Pods
         val ninjaPodRangers = SeasonalPodCatalog.eligibleRangersFor(RangerSeason.NINJA_STORM).map { it.id }.toSet()
         assertEquals(
             setOf("spd_green", "mystic_green"),

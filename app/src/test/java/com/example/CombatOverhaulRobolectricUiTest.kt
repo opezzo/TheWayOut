@@ -309,6 +309,7 @@ class CombatOverhaulRobolectricUiTest {
         )
         val queue = vm.computeTurnOrderQueue(richState)
 
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             RangerSagaTheme {
                 ActiveCombatScreen(
@@ -325,7 +326,8 @@ class CombatOverhaulRobolectricUiTest {
                 )
             }
         }
-        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(100L)
 
         composeRule.onNodeWithTag("turn_indicator_system").assertIsDisplayed()
         composeRule.onNodeWithTag("turn_queue_rail").assertIsDisplayed()

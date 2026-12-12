@@ -498,77 +498,88 @@ fun CharacterEventCampaignCard(
                             color = MorphinGold,
                             fontWeight = FontWeight.ExtraBold,
                         )
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            campaign.missions.forEachIndexed { index, mission ->
-                                val stageStars = CampaignCatalog.earnedStarsForMission(mission.id, missionStars)
-                                val stageUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, mission, missionStars)
-                                val isSelected = index == selectedStageIndex
-                                val isFinalStage = mission.id == event.finalUnlockMissionId
-                                val borderColor = when {
-                                    isSelected -> CyberCyan
-                                    stageStars >= 3 -> MorphinGold
-                                    stageUnlocked -> event.accentColor
-                                    else -> BorderSteel
-                                }
-
-                                Surface(
-                                    color = if (isSelected) Color(0xFF0E2144) else CommandDeck,
-                                    border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
-                                    shape = RoundedCornerShape(12.dp),
-                                    onClick = { selectedStageIndex = index },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 68.dp)
-                                        .testTag("special_stage_node_${mission.missionCode.lowercase()}"),
+                            campaign.missions.chunked(3).forEach { rowMissions ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    rowMissions.forEach { mission ->
+                                        val index = campaign.missions.indexOf(mission)
+                                        val stageStars = CampaignCatalog.earnedStarsForMission(mission.id, missionStars)
+                                        val stageUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, mission, missionStars)
+                                        val isSelected = index == selectedStageIndex
+                                        val isFinalStage = mission.id == event.finalUnlockMissionId
+                                        val borderColor = when {
+                                            isSelected -> CyberCyan
+                                            stageStars >= 3 -> MorphinGold
+                                            stageUnlocked -> event.accentColor
+                                            else -> BorderSteel
+                                        }
+
+                                        Surface(
+                                            color = if (isSelected) Color(0xFF0E2144) else CommandDeck,
+                                            border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+                                            shape = RoundedCornerShape(12.dp),
+                                            onClick = { selectedStageIndex = index },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 68.dp)
+                                                .testTag("special_stage_node_${mission.missionCode.lowercase()}"),
                                         ) {
-                                            if (!stageUnlocked) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Lock,
-                                                    contentDescription = "Locked stage",
-                                                    tint = MetallicChrome,
-                                                    modifier = Modifier.size(12.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = mission.missionCode,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (isSelected) CyberCyan else TextPrimary,
-                                                fontWeight = FontWeight.ExtraBold,
-                                            )
-                                        }
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                ) {
+                                                    if (!stageUnlocked) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Lock,
+                                                            contentDescription = "Locked stage",
+                                                            tint = MetallicChrome,
+                                                            modifier = Modifier.size(12.dp),
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = mission.missionCode,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = if (isSelected) CyberCyan else TextPrimary,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                    )
+                                                }
 
-                                        Text(
-                                            text = if (isFinalStage) "BASE UNLOCK" else "STAGE ${index + 1}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isFinalStage) MorphinGold else TextSecondary,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-
-                                        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                            for (s in 1..3) {
-                                                Icon(
-                                                    imageVector = if (s <= stageStars) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                                                    contentDescription = null,
-                                                    tint = if (s <= stageStars) MorphinGold else BorderSteel,
-                                                    modifier = Modifier.size(13.dp),
+                                                Text(
+                                                    text = if (isFinalStage) "BASE UNLOCK" else "STAGE ${index + 1}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (isFinalStage) MorphinGold else TextSecondary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
                                                 )
+
+                                                Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    for (s in 1..3) {
+                                                        Icon(
+                                                            imageVector = if (s <= stageStars) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                                            contentDescription = null,
+                                                            tint = if (s <= stageStars) MorphinGold else BorderSteel,
+                                                            modifier = Modifier.size(13.dp),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
+                                    }
+                                    repeat((3 - rowMissions.size).coerceAtLeast(0)) {
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -797,9 +808,29 @@ private fun PostEventCrystalFarmingSubCard(
                     }
                 }
                 if (m.rewardShardAmount > 0) {
+                    val primaryName = if (m.isZordShardReward) {
+                        GameCatalog.getZord(m.rewardShardTargetId)?.name
+                    } else {
+                        GameCatalog.getRanger(m.rewardShardTargetId)?.name
+                    }
                     PostEventRewardPill(
-                        kind = CanonicalResourceKind.RANGER_SHARD,
-                        text = "+${m.rewardShardAmount} Shards",
+                        kind = if (m.isZordShardReward) CanonicalResourceKind.ZORD_SHARD else CanonicalResourceKind.RANGER_SHARD,
+                        text = if (m.secondaryRewardShardAmount > 0 && !primaryName.isNullOrBlank()) {
+                            "+${m.rewardShardAmount} $primaryName Shards"
+                        } else {
+                            "+${m.rewardShardAmount} Shards"
+                        },
+                    )
+                }
+                if (!m.secondaryRewardShardTargetId.isNullOrBlank() && m.secondaryRewardShardAmount > 0) {
+                    val secondaryName = if (m.secondaryIsZordShardReward) {
+                        GameCatalog.getZord(m.secondaryRewardShardTargetId)?.name ?: "Zord"
+                    } else {
+                        GameCatalog.getRanger(m.secondaryRewardShardTargetId)?.name ?: "Ranger"
+                    }
+                    PostEventRewardPill(
+                        kind = if (m.secondaryIsZordShardReward) CanonicalResourceKind.ZORD_SHARD else CanonicalResourceKind.RANGER_SHARD,
+                        text = "+${m.secondaryRewardShardAmount} $secondaryName Shards",
                     )
                 }
                 if (m.rewardCoins > 0) {

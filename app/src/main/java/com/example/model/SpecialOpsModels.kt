@@ -1332,7 +1332,7 @@ object SpecialOpsCatalog {
         ),
         SpecialOpsShopListing(
             id = "spec_shop_unlock_thundersaurus",
-            title = "Mega Thunder (Thundersaurus) Megazord",
+            title = "Thundersaurus Megazord",
             subtitle = "MEGAZORD UNLOCK • DINO THUNDER",
             description = "Commission the Dino Thunder Thundersaurus Megazord into your Zord Hangar. Converts into 25 shards if owned.",
             kind = SpecialOpsShopItemKind.ZORD_UNLOCK,
@@ -1346,7 +1346,7 @@ object SpecialOpsCatalog {
         ),
         SpecialOpsShopListing(
             id = "spec_shop_shards_thundersaurus",
-            title = "Mega Thunder Megazord Shards x10",
+            title = "Thundersaurus Megazord Shards x10",
             subtitle = "MEGAZORD SHARDS • 3/WEEK",
             description = "10 Thundersaurus Megazord shards for Star-Ups and Rank 100 mastery.",
             kind = SpecialOpsShopItemKind.ZORD_SHARDS,

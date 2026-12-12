@@ -56,6 +56,7 @@ object MaterialFarmingCatalog {
     const val NINJOR_FARM_MISSION_ID = "post_event_farm_mmpr_ninjor"
     const val MMPR_PINK_FARM_MISSION_ID = "post_event_farm_mmpr_pink"
     const val AURIC_FARM_MISSION_ID = "post_event_farm_zeo_auric"
+    const val MAGNA_DEFENDER_FARM_MISSION_ID = "post_event_farm_magna_defender"
 
     val materialEvents: List<MaterialFarmingEventDef> = listOf(
         MaterialFarmingEventDef(
@@ -422,6 +423,49 @@ object MaterialFarmingCatalog {
                 rewardShardAmount = 4,
                 isZordShardReward = false,
                 rewardGemColor = GemColor.GOLD,
+                rewardGemTier = GemTier.LARGE,
+                rewardGemAmount = 3,
+                bonusLowerTierGemAmount = 2,
+            ),
+        ),
+        PostEventFarmingMissionDef(
+            id = MAGNA_DEFENDER_FARM_MISSION_ID,
+            eventCampaignId = SpecialCampaignCatalog.MAGNA_DEFENDER_CAMPAIGN_ID,
+            requiredClearMissionId = SpecialCampaignCatalog.MAGNA_DEFENDER_FINAL_MISSION_ID,
+            featuredRangerId = SpecialCampaignCatalog.MAGNA_DEFENDER_RANGER_ID,
+            title = "Torozord & Magna Defender Relic Conduit",
+            subtitle = "10K High-Difficulty Farm • Drops Magna Defender & Torozord Shards + Black Crystals",
+            rewardPoolLabel = "+4 Magna Defender Shards • +4 Torozord Shards • +3 Black LG • +2 Black MD • +4 Alloys",
+            accentColor = DragonEmerald,
+            maxDailyRuns = 3,
+            missionDef = MissionDef(
+                id = MAGNA_DEFENDER_FARM_MISSION_ID,
+                title = "Torozord & Magna Defender Relic Conduit",
+                subtitle = "Post-Event 10K Farm • Magna Defender & Torozord Dual Shards",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                enemies = listOf(
+                    EnemyTemplate("pe_md_1", "Royal Stingwinger", false, 6200, 560, 290, 128, Color(0xFF64748B), OpponentTier.MINOR),
+                    EnemyTemplate("pe_md_2", "Villamax Shadow Echo", false, 9800, 675, 345, 138, RangerCrimson, OpponentTier.BOSS),
+                    EnemyTemplate("pe_md_3", "Swabbie Raider Elite", false, 6200, 560, 290, 126, Color(0xFF475569), OpponentTier.MINOR),
+                    EnemyTemplate("pe_md_4", "Scorpion Stinger Marksman", false, 5900, 590, 270, 134, DragonEmerald, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 850,
+                rewardCrystals = 65,
+                rewardKeys = 0,
+                rewardPassXp = 110,
+                rewardAlloys = 4,
+                rewardCores = 4,
+                rewardShardTargetId = SpecialCampaignCatalog.MAGNA_DEFENDER_RANGER_ID,
+                rewardShardAmount = 4,
+                isZordShardReward = false,
+                secondaryRewardShardTargetId = SpecialCampaignCatalog.TOROZORD_ID,
+                secondaryRewardShardAmount = 4,
+                secondaryIsZordShardReward = true,
+                rewardGemColor = GemColor.BLACK,
                 rewardGemTier = GemTier.LARGE,
                 rewardGemAmount = 3,
                 bonusLowerTierGemAmount = 2,

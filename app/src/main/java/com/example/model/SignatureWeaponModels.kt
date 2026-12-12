@@ -954,6 +954,21 @@ object SignatureWeaponCatalog {
             startEpBonus = 15,
             accentColor = Color(0xFFEC4899),
         ),
+        SignatureWeaponDef(
+            id = AuricConquerorRules.MAGNA_DEFENDER_WEAPON_ID,
+            rangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+            name = "Magna Blaster",
+            archetype = "Transforming Sword & Ion Blaster",
+            passiveTitle = "Dual-Mode Defender Armament",
+            passiveDescription = "Transforms seamlessly between close-range Saber Sword Mode during slashes and heavy emerald-gold Blaster Mode during ranged barrages and Ultimates.",
+            baseAtkBonus = 36,
+            baseHpBonus = 108,
+            baseDefBonus = 18,
+            baseSpdBonus = 9,
+            critRateBonusPercent = 14,
+            startEpBonus = 15,
+            accentColor = Color(0xFF10B981),
+        ),
     )
 
     val storyTemplateWeapons: List<SignatureWeaponDef> = emptyList()

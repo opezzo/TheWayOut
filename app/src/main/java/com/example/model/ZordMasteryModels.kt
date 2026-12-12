@@ -564,8 +564,8 @@ object ZordMasteryCatalog {
                 zordId = "zord_thundersaurus",
                 slotIndex = 3,
                 unlockRank = 100,
-                name = "Mega Thunder Apex Roar",
-                description = "Ignites all Thunderzord cores simultaneously (+14% ATK, +12% HP, +6 Charge/turn, +14% Finisher).",
+                name = "Thundersaurus Apex Roar",
+                description = "Ignites all Dino Zord cores simultaneously (+14% ATK, +12% HP, +6 Charge/turn, +14% Finisher).",
                 accentColor = Color(0xFFFF5400),
                 baseHpBonusPct = 0.12f,
                 baseAtkBonusPct = 0.14f,
@@ -885,6 +885,12 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_ninjor_bm_50", "zord_ninjor_battle_mode", 1, 50, "Flame-N Spirit Reactor", "Blazing golden Flame-N chest crest accelerates combat charge (+7 SPD, +5 Charge/turn, +9% ATK).", MorphinGold, baseAtkBonusPct = 0.09f, baseSpdBonus = 7, baseChargePerTurn = 5),
             ZordPassiveAbilityDef("zp_ninjor_bm_75", "zord_ninjor_battle_mode", 2, 75, "Samurai Armor Resonance", "Gilded pauldrons and silver limbs fortify counter-strikes (+12% DEF, +13% Finisher).", Color(0xFF394072), baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.13f),
             ZordPassiveAbilityDef("zp_ninjor_bm_100", "zord_ninjor_battle_mode", 3, 100, "Guardian of Power Battle Mode", "Peak Megazord-scale Temple samurai mastery (+14% HP, +16% ATK, +13% DEF, +16% Finisher).", RangerCrimson, baseHpBonusPct = 0.14f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.13f, baseFinisherBonusPct = 0.16f),
+        ),
+        AuricConquerorRules.TOROZORD_ID to listOf(
+            ZordPassiveAbilityDef("zp_torozord_25", AuricConquerorRules.TOROZORD_ID, 0, 25, "Obsidian Taurus Hide", "Heavy black-gold armor & shoulder chains absorb colossal impacts (+11% HP, +11% DEF).", MorphinGold, baseHpBonusPct = 0.11f, baseDefBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_torozord_50", AuricConquerorRules.TOROZORD_ID, 1, 50, "Quad-Form Taurus Reactor", "Emerald hexagon cores accelerate Mode Change across Mega Defender, Bull, Mounted, and Toro Megazord (+7 SPD, +6 Charge/turn, +9% ATK).", DragonEmerald, baseAtkBonusPct = 0.09f, baseSpdBonus = 7, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_torozord_75", AuricConquerorRules.TOROZORD_ID, 2, 75, "Twin Bull & Knight Axe Mastery", "Sharpens both summoned weapons during battle (+14% ATK, +14% Finisher).", RangerCrimson, baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.14f),
+            ZordPassiveAbilityDef("zp_torozord_100", AuricConquerorRules.TOROZORD_ID, 3, 100, "Defender Torozord Sovereignty", "Peak Mega Defender, Torozord Bull, Mounted, and Defender Torozord mastery (+16% HP, +17% ATK, +15% DEF, +18% Finisher).", MorphinGold, baseHpBonusPct = 0.16f, baseAtkBonusPct = 0.17f, baseDefBonusPct = 0.15f, baseFinisherBonusPct = 0.18f),
         ),
         "zord_tor_shuttle" to listOf(
             ZordPassiveAbilityDef("zp_tor_25", "zord_tor_shuttle", 0, 25, "Hexagonal Jade Carapace", "Fortified emerald-gold tortoise shell plating (+12% HP, +12% DEF).", Color(0xFF0F5A38), baseHpBonusPct = 0.12f, baseDefBonusPct = 0.12f),

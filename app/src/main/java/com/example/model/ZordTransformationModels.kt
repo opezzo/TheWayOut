@@ -543,6 +543,73 @@ object ZordTransformationCatalog {
                 ),
             ),
         ),
+        AuricConquerorRules.TOROZORD_ID to TransformableZordSpec(
+            zordId = AuricConquerorRules.TOROZORD_ID,
+            defaultFormId = "mega_defender",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "mega_defender",
+                    displayName = "Mega Defender",
+                    shortLabel = "MEGA DEFENDER",
+                    roleTag = "Giant Knight Mode",
+                    description = "Magna Defender's towering giant warrior mode (matching Ninjor & Auric Giant Mode), agile in melee and deploying Twin Bull Sword whirlwinds.",
+                    accentColor = DragonEmerald,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.05f,
+                        attackPct = 0.09f,
+                        speedPct = 0.06f,
+                        defensePct = 0.06f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+                ZordFormDef(
+                    formId = "torozord",
+                    displayName = "Torozord (Bull Mode)",
+                    shortLabel = "BULL MODE",
+                    roleTag = "Armored Obsidian Taurus",
+                    description = "Standalone quadrupedal golden-horned mechanical bull Zord smashing enemy lines with crimson optical beams and unstoppable horn stampedes.",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.10f,
+                        defensePct = 0.12f,
+                        rangedDefensePct = 0.10f,
+                        speedPct = -0.04f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+                ZordFormDef(
+                    formId = "mounted",
+                    displayName = "Torozord (Mounted Mode)",
+                    shortLabel = "MOUNTED MODE",
+                    roleTag = "Taurus Cavalry Assault",
+                    description = "Mega Defender riding atop Torozord Bull Mode for high-velocity cavalry charges and mounted Twin Bull Sword sweeps.",
+                    accentColor = Color(0xFFF59E0B),
+                    additiveStatMods = AdditiveStatModifiers(
+                        speedPct = 0.11f,
+                        attackPct = 0.10f,
+                        accuracyPct = 0.08f,
+                        defensePct = 0.04f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+                ZordFormDef(
+                    formId = "toro_megazord",
+                    displayName = "Defender Torozord (Toro Megazord)",
+                    shortLabel = "TORO MEGAZORD",
+                    roleTag = "Combined Taurus Megazord",
+                    description = "Combined Megazord uniting Mega Defender and Torozord with chained silver-gold armor and devastating Knight Axe finishers.",
+                    accentColor = RangerCrimson,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.12f,
+                        attackPct = 0.13f,
+                        defensePct = 0.11f,
+                        specialAttackPct = 0.10f,
+                        speedPct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+            ),
+        ),
     )
 
     const val GALACTABEAST_FORM_ID = "beast"
@@ -555,11 +622,14 @@ object ZordTransformationCatalog {
     fun isGalactabeast(zordId: String): Boolean = zordId in galactabeastZordIds
 
     /**
-     * Canonically, all Galactabeast Zords enter every battle in Beast Form before
-     * mode-changing into their Zord or Megazord forms, regardless of Hangar selection.
+     * Canonically, all Galactabeast Zords enter every battle in Beast Form and Torozord always
+     * enters every battle in Mega Defender Mode before mode-changing in combat.
      */
-    fun battleStartFormIdFor(zordId: String, preferredFormId: String?): String? =
-        if (isGalactabeast(zordId)) GALACTABEAST_FORM_ID else preferredFormId
+    fun battleStartFormIdFor(zordId: String, preferredFormId: String?): String? = when {
+        zordId == AuricConquerorRules.TOROZORD_ID -> "mega_defender"
+        isGalactabeast(zordId) -> GALACTABEAST_FORM_ID
+        else -> preferredFormId
+    }
 
     fun isTransformable(zordId: String): Boolean = zordId in specsByZordId || zordId == "zord_astro_megaship"
 

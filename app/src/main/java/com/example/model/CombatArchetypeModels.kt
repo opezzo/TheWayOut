@@ -790,6 +790,12 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.SPEED,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
         ),
+        AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.VANGUARD,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.ATTACK,
+        ),
     )
 
     /**
@@ -932,6 +938,13 @@ object ArchetypeCatalog {
             secondary = CombatArchetype.INFILTRATOR,
             primaryPositive = CombatStatType.ATTACK,
             secondaryPositive = CombatStatType.SPEED,
+        ),
+        // Torozord (Magna Defender Giant Form): Independent Dual-Archetype Vanguard/Sentinel -> +Attack (Twin Bull Sword & Knight Axe) & +Defense (Taurus Obsidian Plate)
+        AuricConquerorRules.TOROZORD_ID to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.SENTINEL,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.DEFENSE,
         ),
         // Established Rank-100 Combinations (strictly preserved)
         "combo_mega_dragonzord" to ArchetypeProfile(

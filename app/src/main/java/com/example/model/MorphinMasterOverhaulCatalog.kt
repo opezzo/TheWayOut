@@ -79,7 +79,14 @@ object MorphinMasterOverhaulCatalog {
         (p.squadIds.size + p.unlockedSuitIds.size).coerceIn(0, t)
     }
     private val unlockedZordsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        p.multiZordIds.size.coerceIn(0, t)
+        maxOf(
+            p.multiZordIds.size.toLong(),
+            p.combatStats["zords_unlocked"] ?: 0L,
+            minOf(
+                p.combatStats["zord_upgrades"] ?: 0L,
+                (p.combatStats["zord_deploys"] ?: 0L) + p.multiZordIds.size.toLong(),
+            ),
+        ).coerceIn(0L, t.toLong()).toInt()
     }
     private val moveUpgradesEval: (PlayerProfile, Int) -> Int = { p, t ->
         (p.combatStats["move_upgrades"] ?: 0L).coerceIn(0L, t.toLong()).toInt()

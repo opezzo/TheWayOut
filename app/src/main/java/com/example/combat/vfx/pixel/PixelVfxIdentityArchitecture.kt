@@ -147,6 +147,7 @@ object VfxVisualIdentityResolver {
         Hd2dWeaponStyle.DRIVE_DEFENDER,
         Hd2dWeaponStyle.TITANIUM_LASER,
         Hd2dWeaponStyle.V5_VECTOR_WEAPON,
+        Hd2dWeaponStyle.PHANTOM_NAVIGATOR,
         -> VfxParticleShape.MECHANICAL_SPARK
         Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
         Hd2dWeaponStyle.SWORD_OF_AURIC,
@@ -198,6 +199,7 @@ object VfxVisualIdentityResolver {
         Hd2dWeaponStyle.PHOENIX_QUASAR_SABER,
         Hd2dWeaponStyle.TYRANNO_STAFF,
         Hd2dWeaponStyle.DRAGO_SWORD,
+        Hd2dWeaponStyle.MAGNA_BLASTER,
         -> VfxParticleShape.FLAME_TONGUE
     }
 

@@ -743,6 +743,8 @@ object RangerNineStatCatalog {
         "overdrive_blue" to CombatStats(hp = 1010, speed = 114, accuracy = 112, attack = 145, defense = 85, rangedAttack = 158, rangedDefense = 92, specialAttack = 150, specialDefense = 98),
         // Jen Scotts (Time Force Pink): Chrono Sabers / V5 Vector Weapon / Vector Cycle commander — elite Speed, Ranged ATK, Accuracy & dual-weapon lethality.
         "time_force_pink" to CombatStats(hp = 980, speed = 122, accuracy = 118, attack = 158, defense = 90, rangedAttack = 164, rangedDefense = 98, specialAttack = 156, specialDefense = 102),
+        // Mike Corbett (Magna Defender): Armored obsidian knight wielding transforming Magna Blaster (Sword Mode / Blaster Mode) — formidable HP, Defense & versatile Melee/Ranged strike output.
+        AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID to CombatStats(hp = 1120, speed = 108, accuracy = 114, attack = 172, defense = 116, rangedAttack = 164, rangedDefense = 112, specialAttack = 166, specialDefense = 110),
     )
 
     /**
@@ -819,6 +821,8 @@ object ZordNineStatCatalog {
         "zord_auric_giant" to CombatStats(hp = 3540, speed = 88, accuracy = 106, attack = 336, defense = 194, rangedAttack = 268, rangedDefense = 186, specialAttack = 344, specialDefense = 192),
         // Ninjor Battle Mode (Giant Megazord-Scale Samurai Form): High-tempo Temple samurai striker — strong ATK/SPD/Special ATK balanced with peer Megazords.
         "zord_ninjor_battle_mode" to CombatStats(hp = 3420, speed = 96, accuracy = 108, attack = 352, defense = 186, rangedAttack = 284, rangedDefense = 182, specialAttack = 348, specialDefense = 188),
+        // Torozord (Magna Defender Giant Form): Armored Taurus colossus shifting between Mega Defender, Torozord Bull, and Mounted Modes.
+        AuricConquerorRules.TOROZORD_ID to CombatStats(hp = 3640, speed = 96, accuracy = 110, attack = 362, defense = 202, rangedAttack = 310, rangedDefense = 194, specialAttack = 356, specialDefense = 196),
         // Tor the Shuttle Zord (Master Kaku Exclusive Carrier Zord): Colossal tortoise bastion — supreme HP/DEF/R.DEF fortress with twin shoulder cannons.
         "zord_tor_shuttle" to CombatStats(hp = 3720, speed = 84, accuracy = 104, attack = 312, defense = 212, rangedAttack = 334, rangedDefense = 208, specialAttack = 328, specialDefense = 204),
         // Artillatron (Turbo Carrier Zord): Heavy articulated Turbo hangar carrier — high HP/DEF/Ranged gatling firepower & artillery claw.

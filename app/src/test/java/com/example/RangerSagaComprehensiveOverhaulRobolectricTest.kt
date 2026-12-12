@@ -293,8 +293,8 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
             shapesSeen.size >= 4,
         )
         assertEquals(
-            "Floor 6 Grand Citadel must be 10x10",
-            10,
+            "Floor 6 Grand Citadel must be 20x10",
+            20,
             MachineMoonBaseFloorCatalog.floors.last().gridWidth,
         )
 

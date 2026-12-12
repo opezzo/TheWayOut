@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import com.example.R
 import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
@@ -102,6 +103,11 @@ object SpecialCampaignCatalog {
     const val AURIC_RANGER_ID = "zeo_auric"
     const val AURIC_CAMPAIGN_ID = "sp_zeo_auric"
     const val AURIC_FINAL_MISSION_ID = "special_zeo_auric_m3"
+
+    const val MAGNA_DEFENDER_RANGER_ID = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID
+    const val MAGNA_DEFENDER_CAMPAIGN_ID = "sp_magna_defender"
+    const val MAGNA_DEFENDER_FINAL_MISSION_ID = "special_magna_defender_m6"
+    const val TOROZORD_ID = AuricConquerorRules.TOROZORD_ID
 
     const val WHITE_FALCON_ZORD_ID = "zord_white_falcon"
     const val WHITE_FALCON_CAMPAIGN_ID = "sp_zord_white_falcon"
@@ -837,6 +843,234 @@ object SpecialCampaignCatalog {
             startingShards = 0L,
         ),
         unlockSummary = "Complete Stage AU-3 to unlock Auric the Conqueror at Base Rank (Lv. 1 • 1★ — No Upgrades) & permanently unlock Post-Event Gold Crystal Farm. Event Exclusive — Not in Loot Pods.",
+    )
+
+    val magnaDefenderCampaign: CampaignChapterDef = CampaignChapterDef(
+        id = MAGNA_DEFENDER_CAMPAIGN_ID,
+        chapterNumber = 0,
+        title = "Vengeance & Honor: Magna Defender Awakening",
+        eraLabel = "LOST GALAXY • HIGH-DIFFICULTY 10K EVENT",
+        villainFaction = "Scorpius & Trakeena's Scorpion Stinger",
+        synopsis = "Deep within Terra Venture and Mirinoi's volcanic rifts, Scorpius's elite generals are converging on the ancient Torozord shrine! Endure all 6 high-difficulty 10,000-Power trials and defeat Trakeena & Titanisaur in Stage MD-6 to unlock base Magna Defender (Lv. 1 • 1★ • No Upgrades), Torozord Giant Form, and the daily 3/day Magna Defender & Torozord Shard Farm.",
+        requiredPreviousStars = 0,
+        prerequisiteBossMissionId = null,
+        accentColor = DragonEmerald,
+        missions = listOf(
+            CampaignMissionDef(
+                id = "special_magna_defender_m1",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                missionCode = "MD-1",
+                missionIndex = 0,
+                title = "Mirinoi Crater Breach",
+                subtitle = "Repel Scorpius's vanguard Swabbies and Stingwingers encroaching on the ancient obsidian cavern.",
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                opponents = listOf(
+                    CampaignOpponentDef("md_swabbie_1", "Stingwinger Shock Trooper", OpponentTier.MINOR, "Scorpion Stinger", 5200, 480, 240, 122, Color(0xFF64748B)),
+                    CampaignOpponentDef("md_swabbie_2", "Swabbie Marauder", OpponentTier.MINOR, "Scorpion Stinger", 5400, 490, 245, 124, Color(0xFF475569)),
+                    CampaignOpponentDef("md_radster", "Radster Assassin", OpponentTier.MAJOR, "Scorpion Stinger", 7400, 560, 275, 130, DragonEmerald),
+                ),
+                rewardCoins = 950,
+                rewardCrystals = 90,
+                rewardKeys = 1,
+                rewardPassXp = 180,
+                rewardAlloys = 5,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 600,
+                firstThreeStarCrystals = 60,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_magna_defender_m2",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                missionCode = "MD-2",
+                missionIndex = 1,
+                title = "Torozord Cavern Seal",
+                subtitle = "Break through Furio's stone warriors guarding the buried horned colossus Torozord.",
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                opponents = listOf(
+                    CampaignOpponentDef("md_sting_elite_2", "Armored Stingwinger", OpponentTier.MINOR, "Scorpion Stinger", 5600, 510, 260, 124, Color(0xFF64748B)),
+                    CampaignOpponentDef("md_impostra", "Impostra Saboteur", OpponentTier.MAJOR, "Scorpion Stinger", 7600, 580, 285, 132, Color(0xFF8B5CF6)),
+                    CampaignOpponentDef("md_furio", "Furio the Stone Brute", OpponentTier.BOSS, "Scorpion Stinger", 9200, 620, 320, 128, Color(0xFFF59E0B)),
+                ),
+                rewardCoins = 1050,
+                rewardCrystals = 100,
+                rewardKeys = 1,
+                rewardPassXp = 200,
+                rewardAlloys = 6,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 650,
+                firstThreeStarCrystals = 65,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_magna_defender_m3",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                missionCode = "MD-3",
+                missionIndex = 2,
+                title = "Duel of the Shark Honor",
+                subtitle = "Cross blades with Treacheron and his elite royal Stingwinger phalanx inside Terra Venture's Mountain Dome.",
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                opponents = listOf(
+                    CampaignOpponentDef("md_swabbie_3", "Mountain Dome Stingwinger", OpponentTier.MINOR, "Scorpion Stinger", 5800, 525, 265, 126, Color(0xFF475569)),
+                    CampaignOpponentDef("md_brunt", "Brunt Enforcer", OpponentTier.MAJOR, "Scorpion Stinger", 8000, 590, 300, 128, CyberCyan),
+                    CampaignOpponentDef("md_treacheron", "General Treacheron", OpponentTier.BOSS, "Scorpion Stinger", 9800, 650, 330, 134, RangerBlue),
+                ),
+                rewardCoins = 1150,
+                rewardCrystals = 110,
+                rewardKeys = 2,
+                rewardPassXp = 220,
+                rewardAlloys = 7,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 700,
+                firstThreeStarCrystals = 75,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_magna_defender_m4",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                missionCode = "MD-4",
+                missionIndex = 3,
+                title = "Lights of Orion Crossfire",
+                subtitle = "Outmaneuver Deviot's relentless cyber-assassins and Villamax's swordsmanship under siege.",
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                opponents = listOf(
+                    CampaignOpponentDef("md_keonta", "Keonta Striker", OpponentTier.MAJOR, "Scorpion Stinger", 7900, 610, 290, 134, Color(0xFFEC4899)),
+                    CampaignOpponentDef("md_deviot", "Deviot Commander", OpponentTier.BOSS, "Scorpion Stinger", 9600, 665, 325, 136, Color(0xFF7C3AED)),
+                    CampaignOpponentDef("md_villamax", "Villamax Honorable Duelist", OpponentTier.BOSS, "Scorpion Stinger", 10200, 680, 340, 138, RangerCrimson),
+                ),
+                rewardCoins = 1250,
+                rewardCrystals = 120,
+                rewardKeys = 2,
+                rewardPassXp = 240,
+                rewardAlloys = 8,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 750,
+                firstThreeStarCrystals = 80,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_magna_defender_m5",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                missionCode = "MD-5",
+                missionIndex = 4,
+                title = "Scorpion Stinger Command Deck",
+                subtitle = "Storm Scorpius's throne chamber as the colossal bio-titan Mutiny & Barbarax block the final gate.",
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                opponents = listOf(
+                    CampaignOpponentDef("md_barbarax", "Barbarax Ironwarden", OpponentTier.MAJOR, "Scorpion Stinger", 8600, 635, 320, 130, MorphinGold),
+                    CampaignOpponentDef("md_captain_mutiny", "Captain Mutiny", OpponentTier.BOSS, "Scorpion Stinger", 10400, 690, 345, 136, Color(0xFFEA580C)),
+                    CampaignOpponentDef("md_scorpius", "Emperor Scorpius", OpponentTier.BOSS, "Scorpion Stinger", 11200, 710, 360, 134, DragonEmerald),
+                ),
+                rewardCoins = 1400,
+                rewardCrystals = 135,
+                rewardKeys = 2,
+                rewardPassXp = 270,
+                rewardAlloys = 9,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 850,
+                firstThreeStarCrystals = 90,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = MAGNA_DEFENDER_FINAL_MISSION_ID,
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                missionCode = "MD-6",
+                missionIndex = 5,
+                title = "Redemption of Mike Corbett",
+                subtitle = "Shatter Trakeena's Insectoid Armor & the Giant Titanisaur Dreadnought to unlock Base Magna Defender (Lv. 1) & Torozord!",
+                recommendedPower = 10_000,
+                recommendedLevel = 95,
+                opponents = listOf(
+                    CampaignOpponentDef("md_royal_sting", "Royal Hive Stingwinger", OpponentTier.MAJOR, "Scorpion Stinger", 8800, 645, 330, 136, Color(0xFF64748B)),
+                    CampaignOpponentDef("md_trakeena", "Trakeena (Armored Queen)", OpponentTier.BOSS, "Scorpion Stinger", 12200, 740, 375, 142, RangerCrimson),
+                ),
+                giantBoss = CampaignOpponentDef(
+                    id = "md_giant_titanisaur",
+                    name = "Giant Titanisaur Destroyer",
+                    tier = OpponentTier.GIANT_BOSS,
+                    faction = "Scorpion Stinger",
+                    hp = 26000,
+                    atk = 860,
+                    def = 420,
+                    spd = 116,
+                    color = DragonEmerald,
+                ),
+                rewardCoins = 1800,
+                rewardCrystals = 180,
+                rewardKeys = 3,
+                rewardPassXp = 340,
+                rewardAlloys = 12,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 1100,
+                firstThreeStarCrystals = 120,
+                firstThreeStarShards = 0,
+            ),
+        ),
+        starChests = listOf(
+            ChapterStarChestDef(
+                id = "chest_sp_magna_defender_6",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                requiredStars = 6,
+                title = "Defender Armory Cache",
+                powerCoins = 1100,
+                morphinCrystals = 110,
+                supplyKeys = 2,
+                zordAlloys = 6,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_magna_defender_12",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                requiredStars = 12,
+                title = "Taurus Horn Reliquary",
+                powerCoins = 1800,
+                morphinCrystals = 180,
+                supplyKeys = 3,
+                zordAlloys = 10,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_magna_defender_18",
+                chapterId = MAGNA_DEFENDER_CAMPAIGN_ID,
+                requiredStars = 18,
+                title = "Magna Defender Sovereign Vault",
+                powerCoins = 2600,
+                morphinCrystals = 260,
+                supplyKeys = 4,
+                zordAlloys = 14,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+        ),
+    )
+
+    val magnaDefenderEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
+        id = MAGNA_DEFENDER_CAMPAIGN_ID,
+        featuredRangerId = MAGNA_DEFENDER_RANGER_ID,
+        eventBadge = "10K HIGH-DIFFICULTY • 6-MISSION EVENT",
+        bannerRes = R.drawable.img_pixel_events_banner,
+        accentColor = DragonEmerald,
+        chapter = magnaDefenderCampaign,
+        finalUnlockMissionId = MAGNA_DEFENDER_FINAL_MISSION_ID,
+        baseUnlockSpec = BaseCharacterUnlockSpec(
+            level = 1L,
+            stars = 1L,
+            startingShards = 0L,
+        ),
+        unlockSummary = "Complete Stage MD-6 to unlock Magna Defender at Base Level 1 (Lv. 1 • 1★ — No Upgrades), pair-unlock Torozord Giant Form, & open the 3/day 10K Ranger & Zord Gem/Shard Farm. Event Exclusive — Not in Loot Pods.",
     )
 
     val whiteFalconZordCampaign: CampaignChapterDef = CampaignChapterDef(
@@ -1695,6 +1929,7 @@ object SpecialCampaignCatalog {
         ninjorEvent,
         mmprPinkEvent,
         zeoAuricEvent,
+        magnaDefenderEvent,
     )
 
     /**

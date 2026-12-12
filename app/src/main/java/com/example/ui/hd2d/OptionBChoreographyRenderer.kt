@@ -415,6 +415,21 @@ object OptionBChoreographyRenderer {
             victoryPoseVariant = Hd2dVictoryPoseVariant.LEADER_SALUTE,
             durationScale = 0.90f,
         ),
+        "lost_galaxy_magna_defender" to OptionBRangerChoreoProfile(
+            rangerId = "lost_galaxy_magna_defender",
+            archetype = HdRangerChoreoArchetype.SWORDSMAN_SLASH,
+            weaponRole = OptionBWeaponVisualRole.BLADE_SLASH,
+            basicCue = HdVfxCueType.RANGER_WEAPON_SLASH,
+            weaponCue = HdVfxCueType.RANGER_WEAPON_SLASH,
+            uniqueCue = HdVfxCueType.RANGER_LASER_BOLT,
+            ultimateCue = HdVfxCueType.RANGER_SEISMIC_CRUSH,
+            idleSparkCue = HdVfxCueType.RANGER_GRID_SPARK,
+            attackPosture = RangerAttackPosture.OVERHEAD_CLEAVE,
+            movementStyle = RangerMovementStyle.HEAVY_STOMP,
+            idleFlourish = RangerIdleFlourish.CAPE_BILLOW,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.GUARD_STANCE,
+            durationScale = 0.96f,
+        ),
     )
 
     fun resolveProfile(

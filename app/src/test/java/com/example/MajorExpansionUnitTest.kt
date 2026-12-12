@@ -218,7 +218,7 @@ class MajorExpansionUnitTest {
 
     @Test
     fun allThirtyRangersHaveDistinctHelmetsWeaponChoreographiesAndFullProgressData() {
-        assertEquals(51, GameCatalog.rangers.size)
+        assertEquals(53, GameCatalog.rangers.size)
         val helmetStyles = mutableSetOf<Any>()
         val choreographies = mutableSetOf<Hd2dWeaponChoreography>()
 
@@ -236,7 +236,7 @@ class MajorExpansionUnitTest {
         }
 
         // Every single Ranger has an individualized helmet & multiple weapon choreographies are represented
-        assertEquals(51, helmetStyles.size)
+        assertEquals(53, helmetStyles.size)
         assertTrue("Expected at least 5 distinct weapon attack choreographies", choreographies.size >= 5)
     }
 
@@ -310,12 +310,13 @@ class MajorExpansionUnitTest {
         val ninjorAlienComboSummary = TeamSynergyEngine.evaluateSquad(listOf("mmpr_ninjor", "alien_white"))
         assertEquals("combo_ninjor_alien_alliance", ninjorAlienComboSummary.primaryCombo.id)
 
-        // In Space Silver, Ninjor, MMPR Pink, and Auric Events + Post-Event Farms active, while In Space Blue remains preserved
-        assertEquals(4, SpecialCampaignCatalog.eventCampaigns.size)
+        // In Space Silver, Ninjor, MMPR Pink, Auric, and Magna Defender Events + Post-Event Farms active, while In Space Blue remains preserved
+        assertEquals(5, SpecialCampaignCatalog.eventCampaigns.size)
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID))
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID))
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.MMPR_PINK_CAMPAIGN_ID))
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.AURIC_CAMPAIGN_ID))
+        assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.MAGNA_DEFENDER_CAMPAIGN_ID))
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
     }
 

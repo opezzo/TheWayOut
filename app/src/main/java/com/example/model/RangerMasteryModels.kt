@@ -1687,6 +1687,35 @@ object RangerMasteryCatalog {
                 bonusDamagePct = 0.24f,
             ),
         ),
+        AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_lost_galaxy_magna_defender_50",
+                rangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+                unlockLevel = 50,
+                name = "Magna Blaster Dual-Form Calibration",
+                tagline = "Ancient Defender Honor",
+                description = "Harmonizes Saber and Blaster modes for +16% DEF, +14% ATK, and +14 Start EP.",
+                mechanic = UniqueAbilityMechanic.TURN_EP_SURGE,
+                accentColor = DragonEmerald,
+                atkBonusPct = 0.14f,
+                defBonusPct = 0.16f,
+                startEpBonus = 14,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_lost_galaxy_magna_defender_100",
+                rangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+                unlockLevel = 100,
+                name = "Magna Vow of Torozord",
+                tagline = "Unbreakable Galaxy Knight",
+                description = "Channels Mike Corbett's and the ancient Defender's resolve: +22% HP, +22% ATK, +20% Armor Pierce, and +26% Grid Power & Ultimate fury.",
+                mechanic = UniqueAbilityMechanic.ARMOR_PIERCE,
+                accentColor = MorphinGold,
+                hpBonusPct = 0.22f,
+                atkBonusPct = 0.22f,
+                armorPiercePct = 0.20f,
+                bonusDamagePct = 0.26f,
+            ),
+        ),
     )
 
     fun uniqueAbilitiesFor(rangerId: String): Pair<RangerUniqueAbilityDef, RangerUniqueAbilityDef> {

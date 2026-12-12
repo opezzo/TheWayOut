@@ -69,6 +69,8 @@ enum class Hd2dHelmetStyle {
     TITANIUM_VISOR,
     OVERDRIVE_BLUE_HELMET,
     TIME_FORCE_PINK,
+    PHANTOM_ELTARIAN,
+    MAGNA_DEFENDER_TAURUS,
 }
 
 enum class Hd2dChestStyle {
@@ -155,6 +157,8 @@ enum class Hd2dWeaponStyle {
     DRIVE_DEFENDER,
     CHRONO_SABERS,
     V5_VECTOR_WEAPON,
+    PHANTOM_NAVIGATOR,
+    MAGNA_BLASTER,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -209,6 +213,8 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.SATELLITE_STUNNER,
     Hd2dWeaponStyle.TITANIUM_LASER,
     Hd2dWeaponStyle.V5_VECTOR_WEAPON,
+    Hd2dWeaponStyle.PHANTOM_NAVIGATOR,
+    Hd2dWeaponStyle.MAGNA_BLASTER,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
     Hd2dWeaponStyle.DRAGON_DAGGER,
@@ -1029,10 +1035,10 @@ object Hd2dRangerRegistry {
         ),
         "ranger_phantom" to Hd2dRangerVisualSpec(
             rangerId = "ranger_phantom",
-            helmetStyle = Hd2dHelmetStyle.TITANIUM_VISOR,
+            helmetStyle = Hd2dHelmetStyle.PHANTOM_ELTARIAN,
             chestStyle = Hd2dChestStyle.SOLARIS_PLATE,
             capeStyle = Hd2dCapeStyle.NONE,
-            weaponStyle = Hd2dWeaponStyle.DRIVE_DEFENDER,
+            weaponStyle = Hd2dWeaponStyle.PHANTOM_NAVIGATOR,
             palette = buildHd2dPalette(
                 baseSuit = Color(0xFF1A1F2B),
                 trimColor = Color(0xFFCBD5E1),
@@ -1041,6 +1047,22 @@ object Hd2dRangerRegistry {
                 bloomAccent = Color(0xFFDC2626),
             ).copy(
                 visorGlint = Color(0xFFEF4444),
+            ),
+        ),
+        "lost_galaxy_magna_defender" to Hd2dRangerVisualSpec(
+            rangerId = "lost_galaxy_magna_defender",
+            helmetStyle = Hd2dHelmetStyle.MAGNA_DEFENDER_TAURUS,
+            chestStyle = Hd2dChestStyle.SOLARIS_PLATE,
+            capeStyle = Hd2dCapeStyle.MYSTIC_CAPE,
+            weaponStyle = Hd2dWeaponStyle.MAGNA_BLASTER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1A1E28),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0A1424),
+                weaponGlow = DragonEmerald,
+                bloomAccent = RangerCrimson,
+            ).copy(
+                visorGlint = DragonEmerald,
             ),
         ),
     )

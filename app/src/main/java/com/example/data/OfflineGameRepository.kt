@@ -620,8 +620,19 @@ class OfflineGameRepository(
     }
 
     private fun persistSnapshot(snapshot: OfflineSaveSnapshot) {
-        storage.writeStateJson(json.encodeToString(snapshot))
-        snapshotFlow.value = snapshot
+        val unlockedZordsCount = snapshot.zords.count { it.unlocked }.toLong()
+        val recordedUnlocked = snapshot.profile.combatStats["zords_unlocked"] ?: 0L
+        val synced = if (unlockedZordsCount > recordedUnlocked) {
+            snapshot.copy(
+                profile = snapshot.profile.copy(
+                    combatStats = snapshot.profile.combatStats + ("zords_unlocked" to unlockedZordsCount),
+                ),
+            )
+        } else {
+            snapshot
+        }
+        storage.writeStateJson(json.encodeToString(synced))
+        snapshotFlow.value = synced
     }
 
     private suspend fun <T> mutateSnapshot(block: (OfflineSaveSnapshot) -> Pair<OfflineSaveSnapshot, T>): Result<T> =
@@ -826,6 +837,9 @@ class OfflineGameRepository(
         performanceScore: Int,
         protectedAllyHpPct: Float?,
         usedModeChange: Boolean,
+        secondaryShardTargetId: String?,
+        secondaryShardAmount: Int,
+        secondaryIsZordShard: Boolean,
     ): Result<String?> = mutateSnapshot { snap ->
         val p = snap.profile
         val todayKey = DailyMissionCatalog.currentUtcDateKey()
@@ -848,6 +862,7 @@ class OfflineGameRepository(
         val effCores = if (dailyFarmAllowed) coresDelta else 0
         val effPlayerXp = if (dailyFarmAllowed) playerXpDelta else 0
         val effShards = if (dailyFarmAllowed) shardAmount else 0
+        val effSecondaryShards = if (dailyFarmAllowed) secondaryShardAmount else 0
         val effGridCreds = if (dailyFarmAllowed) gridCredsDelta else 0
         val effMatX = if (dailyFarmAllowed) materialXDelta else 0
         val effMatY = if (dailyFarmAllowed) materialYDelta else 0
@@ -1123,6 +1138,17 @@ class OfflineGameRepository(
             } else if (unlockedEvent == null || shardTargetId != unlockedEvent.featuredRangerId) {
                 nextRangers = updateOrAddRanger(nextRangers, shardTargetId) { current ->
                     current.copy(shards = current.shards + totalShards)
+                }
+            }
+        }
+        if (!secondaryShardTargetId.isNullOrBlank() && effSecondaryShards > 0) {
+            if (secondaryIsZordShard) {
+                nextZords = updateOrAddZord(nextZords, secondaryShardTargetId) { current ->
+                    current.copy(shards = current.shards + effSecondaryShards)
+                }
+            } else {
+                nextRangers = updateOrAddRanger(nextRangers, secondaryShardTargetId) { current ->
+                    current.copy(shards = current.shards + effSecondaryShards)
                 }
             }
         }

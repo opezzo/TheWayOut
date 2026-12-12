@@ -233,6 +233,7 @@ enum class GridPowerVfxStyle(val label: String) {
     TITANIUM_SOLAR_LASER("Titanium Solar Laser"),
     TIME_STRIKE("Time Strike"),
     POWER_RUBY_BEAM("Power Ruby Beam"),
+    MAGNA_BLASTER_CANNON("Magna Blaster Final Shot"),
 }
 
 /**

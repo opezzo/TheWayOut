@@ -42,20 +42,49 @@ data class ZordModeChangeSpec(
     val secondaryTransformationTitle: String? = null,
     val secondaryTransformationCallout: String? = null,
     val secondaryAlternateMoves: List<ZordCombatMoveDef> = emptyList(),
+    val tertiaryAlternateFormId: String? = null,
+    val tertiaryAlternateFormName: String? = null,
+    val tertiaryTransformationTitle: String? = null,
+    val tertiaryTransformationCallout: String? = null,
+    val tertiaryAlternateMoves: List<ZordCombatMoveDef> = emptyList(),
+    val supportsDualChoiceModeChange: Boolean = false,
 ) {
+    fun allFormIds(): List<String> =
+        listOfNotNull(baseFormId, alternateFormId, secondaryAlternateFormId, tertiaryAlternateFormId)
+
+    fun availableTargetFormIds(currentFormId: String): List<String> =
+        allFormIds().filterNot { it.equals(currentFormId, ignoreCase = true) }
+
+    fun formNameFor(formId: String): String = when {
+        formId.equals(alternateFormId, ignoreCase = true) -> alternateFormName
+        secondaryAlternateFormId != null && formId.equals(secondaryAlternateFormId, ignoreCase = true) ->
+            secondaryAlternateFormName ?: alternateFormName
+        tertiaryAlternateFormId != null && formId.equals(tertiaryAlternateFormId, ignoreCase = true) ->
+            tertiaryAlternateFormName ?: alternateFormName
+        else -> baseFormName
+    }
+
+    fun shortLabelForForm(formId: String): String =
+        ZordTransformationCatalog.activeFormFor(zordId, formId)?.shortLabel
+            ?: when {
+                formId.equals(alternateFormId, ignoreCase = true) -> shortBadgeLabel
+                secondaryAlternateFormId != null && formId.equals(secondaryAlternateFormId, ignoreCase = true) ->
+                    (secondaryAlternateFormName ?: alternateFormName).uppercase()
+                tertiaryAlternateFormId != null && formId.equals(tertiaryAlternateFormId, ignoreCase = true) ->
+                    (tertiaryAlternateFormName ?: alternateFormName).uppercase()
+                else -> baseFormName.uppercase()
+            }
+
     fun nextFormId(currentFormId: String): String {
         if (zordId == SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID &&
             SpecialOpsWeaponCatalog.isBlackTigerFormId(currentFormId)
         ) {
             return SpecialOpsWeaponCatalog.toggleBlackTigerFormId(currentFormId)
         }
-        val hasThird = !secondaryAlternateFormId.isNullOrBlank()
-        if (hasThird) {
-            return when {
-                currentFormId.equals(baseFormId, ignoreCase = true) -> alternateFormId
-                currentFormId.equals(alternateFormId, ignoreCase = true) -> secondaryAlternateFormId!!
-                else -> baseFormId
-            }
+        val forms = allFormIds()
+        if (forms.size > 2) {
+            val idx = forms.indexOfFirst { it.equals(currentFormId, ignoreCase = true) }
+            return if (idx >= 0) forms[(idx + 1) % forms.size] else alternateFormId
         }
         return if (currentFormId.equals(alternateFormId, ignoreCase = true) && allowBidirectionalSwap) {
             baseFormId
@@ -71,12 +100,7 @@ data class ZordModeChangeSpec(
         ) {
             return if (SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(next)) "Warrior Mode" else "Tiger Mode"
         }
-        return when {
-            next.equals(alternateFormId, ignoreCase = true) -> alternateFormName
-            secondaryAlternateFormId != null && next.equals(secondaryAlternateFormId, ignoreCase = true) ->
-                secondaryAlternateFormName ?: alternateFormName
-            else -> baseFormName
-        }
+        return formNameFor(next)
     }
 
     fun calloutForTarget(targetFormId: String): Pair<String, String> {
@@ -94,6 +118,8 @@ data class ZordModeChangeSpec(
                 transformationTitle to transformationCallout
             secondaryAlternateFormId != null && targetFormId.equals(secondaryAlternateFormId, ignoreCase = true) ->
                 (secondaryTransformationTitle ?: transformationTitle) to (secondaryTransformationCallout ?: transformationCallout)
+            tertiaryAlternateFormId != null && targetFormId.equals(tertiaryAlternateFormId, ignoreCase = true) ->
+                (tertiaryTransformationTitle ?: transformationTitle) to (tertiaryTransformationCallout ?: transformationCallout)
             else -> reverseTransformationTitle to reverseTransformationCallout
         }
     }
@@ -734,6 +760,213 @@ object ZordModeChangeCatalog {
             allowBidirectionalSwap = true,
             alternateMoves = emptyList(), // Routed via ZordCombatReworkCatalog.profileFor(zordId, activeFormId)
         ),
+
+        // =====================================================================
+        // 12. TOROZORD: 4-WAY MODE CHANGE
+        //     MEGA DEFENDER <-> TOROZORD BULL <-> MOUNTED MODE <-> TORO MEGAZORD
+        // =====================================================================
+        ZordModeChangeSpec(
+            zordId = AuricConquerorRules.TOROZORD_ID,
+            baseFormId = "mega_defender",
+            baseFormName = "Mega Defender",
+            alternateFormId = "torozord",
+            alternateFormName = "Torozord Bull",
+            shortBadgeLabel = "BULL MODE",
+            transformationTitle = "TOROZORD — BULL MODE!",
+            transformationCallout = "Torozord charges onto the battlefield in Armored Bull Mode!",
+            reverseTransformationTitle = "MEGA DEFENDER — GIANT MODE!",
+            reverseTransformationCallout = "Magna Defender towers into Giant Mega Defender Mode!",
+            primaryAuraColor = MorphinGold,
+            secondaryAuraColor = DragonEmerald,
+            instantBarrierPctMaxHp = 0.20f,
+            instantEnRestore = 24,
+            allowBidirectionalSwap = true,
+            supportsDualChoiceModeChange = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.PHYSICAL_ATTACK.actionKey,
+                    name = "Taurus Iron Horn Stampede",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 24,
+                    multiplier = 1.34f,
+                    breaksGuard = true,
+                    description = "Unarmed obsidian bull charge slamming golden horns straight through enemy armor (+24 EN).",
+                    megazordCategory = MegazordActionCategory.PHYSICAL_ATTACK,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.SPECIAL_ATTACK.actionKey,
+                    name = "Taurus Crimson Eye Beam",
+                    role = ZordMoveSlotRole.SPECIAL,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.RANGED,
+                    energyCost = 20,
+                    baseEnergyGain = 8,
+                    multiplier = 2.24f,
+                    inflictsBurn = true,
+                    breaksGuard = true,
+                    armorPiercePct = 0.16f,
+                    description = "Fires a searing twin crimson laser beam from Torozord's bull optics to scorch giant foes.",
+                    megazordCategory = MegazordActionCategory.SPECIAL_ATTACK,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.DEFENSE.actionKey,
+                    name = "Taurus Bastion Plating",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 16,
+                    baseEnergyGain = 14,
+                    multiplier = 0.85f,
+                    shieldPercent = 0.28f,
+                    stabilizesComponent = true,
+                    description = "Braces massive gilded bull shoulders into fortress stance (+28% Shield & Stabilize Components).",
+                    megazordCategory = MegazordActionCategory.DEFENSE,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.FINISHER.actionKey,
+                    name = "Obsidian Taurus Ram Overdrive!",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 3.58f,
+                    armorPiercePct = 0.26f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Ignites Torozord's golden horns in blazing crimson energy for a full-momentum bull gore finisher!",
+                    megazordCategory = MegazordActionCategory.FINISHER,
+                ),
+            ),
+            secondaryAlternateFormId = "mounted",
+            secondaryAlternateFormName = "Mounted Mode",
+            secondaryTransformationTitle = "TOROZORD — MOUNTED CHARGE!",
+            secondaryTransformationCallout = "Mega Defender leaps astride Torozord for Mounted Cavalry Assault!",
+            secondaryAlternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.PHYSICAL_ATTACK.actionKey,
+                    name = "Taurus Cavalry Trample",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 24,
+                    multiplier = 1.35f,
+                    armorPiercePct = 0.12f,
+                    description = "High-speed mounted charge trampling enemy defenses as Mega Defender commands the saddle (+24 EN).",
+                    megazordCategory = MegazordActionCategory.PHYSICAL_ATTACK,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.SPECIAL_ATTACK.actionKey,
+                    name = "Mounted Twin Bull Cavalry Sweep",
+                    role = ZordMoveSlotRole.SPECIAL,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 20,
+                    baseEnergyGain = 8,
+                    multiplier = 2.30f,
+                    breaksGuard = true,
+                    armorPiercePct = 0.18f,
+                    description = "Mega Defender spins the double-ended Twin Bull Sword from astride Torozord at full gallop.",
+                    megazordCategory = MegazordActionCategory.SPECIAL_ATTACK,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.DEFENSE.actionKey,
+                    name = "Golden Saddle Brace",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 16,
+                    baseEnergyGain = 14,
+                    multiplier = 0.88f,
+                    shieldPercent = 0.25f,
+                    stabilizesComponent = true,
+                    description = "Synchronizes rider and bull plating to deflect counter-strikes (+25% Shield & Stabilize).",
+                    megazordCategory = MegazordActionCategory.DEFENSE,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.FINISHER.actionKey,
+                    name = "Twin Bull Cavalry Lancer!",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 3.66f,
+                    armorPiercePct = 0.28f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Charges at blinding speed with Twin Bull Sword leveled into a golden cavalry lance finisher!",
+                    megazordCategory = MegazordActionCategory.FINISHER,
+                ),
+            ),
+            tertiaryAlternateFormId = "toro_megazord",
+            tertiaryAlternateFormName = "Toro Megazord",
+            tertiaryTransformationTitle = "DEFENDER TOROZORD — COMBINE!",
+            tertiaryTransformationCallout = "Mega Defender & Torozord combine into Defender Torozord Megazord!",
+            tertiaryAlternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.PHYSICAL_ATTACK.actionKey,
+                    name = "Defender Torozord Titan Slam",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 24,
+                    multiplier = 1.38f,
+                    breaksGuard = true,
+                    description = "Crushing combined-Megazord gauntlet strike backed by horned bull momentum (+24 EN).",
+                    megazordCategory = MegazordActionCategory.PHYSICAL_ATTACK,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.SPECIAL_ATTACK.actionKey,
+                    name = "Twin Bull Sword Horizon Spin",
+                    role = ZordMoveSlotRole.SPECIAL,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 20,
+                    baseEnergyGain = 8,
+                    multiplier = 2.34f,
+                    inflictsBurn = true,
+                    breaksGuard = true,
+                    armorPiercePct = 0.18f,
+                    description = "Deploys the double-ended Twin Bull Sword in a blazing emerald-gold whirlwind cleave.",
+                    megazordCategory = MegazordActionCategory.SPECIAL_ATTACK,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.DEFENSE.actionKey,
+                    name = "Chained Obsidian Fortress",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 16,
+                    baseEnergyGain = 14,
+                    multiplier = 0.90f,
+                    shieldPercent = 0.26f,
+                    stabilizesComponent = true,
+                    description = "Reinforces Defender Torozord's silver chest chains & teal hex pauldrons (+26% Shield & Stabilize).",
+                    megazordCategory = MegazordActionCategory.DEFENSE,
+                ),
+                ZordCombatMoveDef(
+                    actionKey = MegazordActionCategory.FINISHER.actionKey,
+                    name = "Knight Axe: Sovereign Crag Breaker!",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 3.74f,
+                    armorPiercePct = 0.30f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Summons Defender Torozord's colossal golden Knight Axe at full charge for an earth-shattering finisher!",
+                    megazordCategory = MegazordActionCategory.FINISHER,
+                ),
+            ),
+        ),
     ).associateBy { it.zordId }
 
     val auditedSingleFormZordIds: Set<String> = setOf(
@@ -778,6 +1011,9 @@ object ZordModeChangeCatalog {
             spec.secondaryAlternateFormId != null &&
                 activeFormId.equals(spec.secondaryAlternateFormId, ignoreCase = true) &&
                 spec.secondaryAlternateMoves.isNotEmpty() -> spec.secondaryAlternateMoves
+            spec.tertiaryAlternateFormId != null &&
+                activeFormId.equals(spec.tertiaryAlternateFormId, ignoreCase = true) &&
+                spec.tertiaryAlternateMoves.isNotEmpty() -> spec.tertiaryAlternateMoves
             else -> null // Base form uses ZordCombatReworkCatalog.profileFor(zordId, activeFormId).moves
         }
     }

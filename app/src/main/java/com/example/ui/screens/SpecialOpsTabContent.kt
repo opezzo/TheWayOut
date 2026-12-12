@@ -511,7 +511,7 @@ fun SpecialOpsTabContent(
                                 color = DragonEmerald,
                             )
                             Text(
-                                text = "Exchange Spec Ops Crystals for the Green Samurai Ranger, Samurai Star Zord, unassigned Megazords (Dragonzord Battle Mode, Mega Thunder, Delta Squad, Shogun Megazord), and weekly supplies.",
+                                text = "Exchange Spec Ops Crystals for the Green Samurai Ranger, Samurai Star Zord, unassigned Megazords (Dragonzord Battle Mode, Thundersaurus Megazord, Delta Squad, Shogun Megazord), and weekly supplies.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                             )

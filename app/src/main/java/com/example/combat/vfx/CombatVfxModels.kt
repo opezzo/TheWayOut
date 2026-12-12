@@ -151,6 +151,8 @@ enum class VfxWeaponFamily(val displayName: String) {
             Hd2dWeaponStyle.SATELLITE_STUNNER,
             Hd2dWeaponStyle.DRIVE_DEFENDER,
             Hd2dWeaponStyle.V5_VECTOR_WEAPON,
+            Hd2dWeaponStyle.PHANTOM_NAVIGATOR,
+            Hd2dWeaponStyle.MAGNA_BLASTER,
             -> BLASTER
 
             Hd2dWeaponStyle.TYRANNO_STAFF,

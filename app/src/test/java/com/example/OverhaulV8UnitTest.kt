@@ -81,7 +81,7 @@ class OverhaulV8UnitTest {
         assertEquals(2, inSquadOnly.size)
 
         val turboSeasonOnly = RosterOrganizer.filterAndSort(entries, RosterFilterState(seasonFilter = RangerSeason.TURBO))
-        assertEquals(6, turboSeasonOnly.size)
+        assertEquals(7, turboSeasonOnly.size)
 
         val redColorOnly = RosterOrganizer.filterAndSort(entries, RosterFilterState(colorFilter = GemColor.RED))
         assertTrue(redColorOnly.isNotEmpty())
@@ -93,7 +93,7 @@ class OverhaulV8UnitTest {
 
         // Grouping by season preserves all entries and counts ownership accurately
         val groups = RosterOrganizer.groupBySeason(entries)
-        assertTrue(groups.any { it.season == RangerSeason.TURBO && it.entries.size == 6 && it.ownedCount == 1 })
+        assertTrue(groups.any { it.season == RangerSeason.TURBO && it.entries.size == 7 && it.ownedCount == 1 })
         assertEquals(entries.size, groups.sumOf { it.entries.size })
     }
 

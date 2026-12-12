@@ -1168,6 +1168,44 @@ object OptionBRangerChibiRenderer {
                 )
                 layer.fillDiamond(ox(4f), oy(-11f), (2.0f * sx).roundToInt().coerceAtLeast(2), (2.0f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
             }
+            Hd2dHelmetStyle.PHANTOM_ELTARIAN -> {
+                // Phantom Ranger: stealth silver brow fin crest + glowing crimson Power Ruby emitter
+                layer.fillPolygon(
+                    intArrayOf(ox(-8f), ox(5f), ox(13f), ox(2f)),
+                    intArrayOf(oy(-12f), oy(-17f), oy(-11f), oy(-8f)),
+                    OPTION_B_INK_ARGB,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(-6f), ox(5f), ox(11f), ox(2f)),
+                    intArrayOf(oy(-12f), oy(-16f), oy(-11f), oy(-9f)),
+                    OPTION_B_SILVER_HI,
+                )
+                layer.fillEllipse(ox(5f).toFloat(), oy(-12f).toFloat(), 2.2f * sx, 2.2f * sy, 0xFFDC2626.toInt())
+            }
+            Hd2dHelmetStyle.MAGNA_DEFENDER_TAURUS -> {
+                // Magna Defender: swept golden Taurus bull horns + obsidian brow crest + emerald gem
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(-6f), ox(-3f), ox(-7f)),
+                    intArrayOf(oy(-16f), oy(-19f), oy(-13f), oy(-11f)),
+                    OPTION_B_INK_ARGB,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(-10f), ox(-6f), ox(-4f), ox(-7f)),
+                    intArrayOf(oy(-15f), oy(-18f), oy(-13f), oy(-12f)),
+                    pal.trimHighlight,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(11f), ox(15f), ox(9f), ox(7f)),
+                    intArrayOf(oy(-13f), oy(-18f), oy(-15f), oy(-11f)),
+                    OPTION_B_INK_ARGB,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(10f), ox(14f), ox(9f), ox(8f)),
+                    intArrayOf(oy(-13f), oy(-17f), oy(-14f), oy(-12f)),
+                    pal.trimHighlight,
+                )
+                layer.fillDiamond(ox(3f), oy(-12f), (2.4f * sx).roundToInt().coerceAtLeast(2), (2.4f * sy).roundToInt().coerceAtLeast(2), 0xFF10B981.toInt())
+            }
             else -> {
                 // Sculpted gold/silver forehead emblem
                 layer.fillDiamond(ox(4f), oy(-10f), (4.5f * sx).roundToInt().coerceAtLeast(2), (3.5f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)
@@ -1692,6 +1730,26 @@ object OptionBRangerChibiRenderer {
                     OPTION_B_WHITE_HI,
                 )
                 layer.fillDiamond(ox(0f), oy(-11f), (2.0f * sx).roundToInt().coerceAtLeast(2), (2.0f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.PHANTOM_ELTARIAN -> {
+                // Phantom Ranger: silver stealth brow cowling + crimson Power Ruby diamond on forehead
+                layer.fillRoundRect(ox(-9f), oy(-15f), (18 * sx).roundToInt(), (5 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillRoundRect(ox(-8f), oy(-14f), (16 * sx).roundToInt(), (3 * sy).roundToInt(), 1, OPTION_B_SILVER_HI)
+                layer.fillDiamond(ox(0f), oy(-12f), (2.4f * sx).roundToInt().coerceAtLeast(2), (2.4f * sy).roundToInt().coerceAtLeast(2), 0xFFDC2626.toInt())
+            }
+            Hd2dHelmetStyle.MAGNA_DEFENDER_TAURUS -> {
+                // Magna Defender: symmetrical swept golden Taurus horns + emerald forehead crystal
+                layer.fillPolygon(
+                    intArrayOf(ox(-13f), ox(-8f), ox(-5f), ox(-9f)),
+                    intArrayOf(oy(-17f), oy(-13f), oy(-10f), oy(-11f)),
+                    pal.trimHighlight,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(13f), ox(8f), ox(5f), ox(9f)),
+                    intArrayOf(oy(-17f), oy(-13f), oy(-10f), oy(-11f)),
+                    pal.trimHighlight,
+                )
+                layer.fillDiamond(ox(0f), oy(-12f), (2.6f * sx).roundToInt().coerceAtLeast(2), (2.6f * sy).roundToInt().coerceAtLeast(2), 0xFF10B981.toInt())
             }
             else -> {
                 layer.fillDiamond(ox(0f), oy(-10f), (4.0f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)
