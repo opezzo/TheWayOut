@@ -19,7 +19,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_mode_transform,
                 resourceName = "hd_anim_mystic_red_mode_transform",
-                md5Hash = "dc107f1f9f32b32edef0d6670e2da7ee",
+                md5Hash = "71ee1c4c4a26e6eb2a1b6391cb3e4f72",
                 atlasWidthPx = 2048,
                 atlasHeightPx = 1536,
                 columns = 8,

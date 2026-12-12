@@ -189,7 +189,7 @@ fun RangerDetailScreen(
     val element = firestoreRanger.elementEnum()
 
     val suitForms = remember(def.id) { BattlePassCatalog.equippableSuitsForRanger(def.id) }
-    val modeChangeSpec = remember(def.id) { RangerModeChangeCatalog.specFor(def.id) }
+    val modeChangeSpecs = remember(def.id) { RangerModeChangeCatalog.specsFor(def.id) }
     val equippedSuit = BattlePassCatalog.equippedSuitForRanger(data.profile, def.id)
 
     val equippedAlternateWeaponId = remember(def.id, owned, data.profile) {
@@ -516,11 +516,16 @@ fun RangerDetailScreen(
                             mastery = mastery,
                         )
 
-                        if (modeChangeSpec != null) {
+                        modeChangeSpecs.forEachIndexed { index, spec ->
                             RangerModeChangeShowcaseCard(
-                                spec = modeChangeSpec,
+                                spec = spec,
                                 baseDef = def,
-                                isUnlocked = RangerModeChangeCatalog.isModeChangeUnlocked(def.id, data.profile),
+                                isUnlocked = RangerModeChangeCatalog.isSpecUnlocked(spec, data.profile),
+                                cardTestTag = if (index == 0) {
+                                    "ranger_mode_change_showcase_card"
+                                } else {
+                                    "ranger_mode_change_showcase_card_${spec.transformedSuitFormId}"
+                                },
                             )
                         }
                     }
@@ -1741,12 +1746,13 @@ private fun RangerModeChangeShowcaseCard(
     spec: RangerModeChangeSpec,
     baseDef: RangerDef,
     isUnlocked: Boolean = true,
+    cardTestTag: String = "ranger_mode_change_showcase_card",
     modifier: Modifier = Modifier,
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("ranger_mode_change_showcase_card"),
+            .testTag(cardTestTag),
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.5.dp, spec.primaryAuraColor.copy(alpha = if (isUnlocked) 0.85f else 0.45f)),
         colors = CardDefaults.cardColors(containerColor = CommandDeck),
@@ -1774,7 +1780,11 @@ private fun RangerModeChangeShowcaseCard(
                     )
                     Column {
                         Text(
-                            text = if (isUnlocked) "MODE CHANGES • IN-BATTLE TRANSFORMATION" else "MODE CHANGES • LOCKED BATTLIZER",
+                            text = if (isUnlocked) {
+                                "MODE CHANGES • IN-BATTLE TRANSFORMATION"
+                            } else {
+                                "MODE CHANGES • LOCKED ${spec.shortBadgeLabel}"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isUnlocked) spec.primaryAuraColor else MorphinGold,
                             fontWeight = FontWeight.ExtraBold,

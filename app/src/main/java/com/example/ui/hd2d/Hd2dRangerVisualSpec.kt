@@ -1201,14 +1201,18 @@ object Hd2dRangerRegistry {
     ): Hd2dRangerVisualSpec = when (suitFormId) {
         "suit_mmpr_red_dragon_shield" -> base.copy(
             suitFormId = suitFormId,
+            isMetallic = true,
             chestStyle = Hd2dChestStyle.DRAGON_SHIELD,
             hasDragonArmorCuffs = true,
             palette = buildHd2dPalette(
-                baseSuit = RangerCrimson,
+                baseSuit = Color(0xFFE53935),
                 trimColor = MorphinGold,
                 visorColor = Color(0xFF101820),
                 weaponGlow = MorphinGold,
                 bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFFFCDD2),
+                trimHighlight = Color.White,
             ),
         )
         "suit_mmpr_green_metallic" -> base.copy(
@@ -1236,48 +1240,6 @@ object Hd2dRangerRegistry {
                 bloomAccent = MorphinGold,
             ).copy(
                 visorGlint = Color(0xFFFFD54F),
-            ),
-        )
-        "suit_mmpr_green_white_tiger" -> base.copy(
-            suitFormId = suitFormId,
-            helmetStyle = Hd2dHelmetStyle.WHITE_TIGER,
-            chestStyle = Hd2dChestStyle.WHITE_TIGER_SHIELD,
-            weaponStyle = Hd2dWeaponStyle.SABA_SABER,
-            hasWhiteTigerTrim = true,
-            palette = buildHd2dPalette(
-                baseSuit = Color(0xFFF3F6FC),
-                trimColor = MorphinGold,
-                visorColor = Color(0xFF12161E),
-                weaponGlow = Color(0xFFFFF59D),
-                bloomAccent = MorphinGold,
-            ),
-        )
-        "suit_mmpr_red_metallic" -> base.copy(
-            suitFormId = suitFormId,
-            isMetallic = true,
-            palette = buildHd2dPalette(
-                baseSuit = Color(0xFFE53935),
-                trimColor = Color(0xFFE8F1FA),
-                visorColor = Color(0xFF101820),
-                weaponGlow = Color(0xFFFFE082),
-                bloomAccent = Color(0xFFFF8A80),
-            ).copy(
-                highlight = Color(0xFFFFCDD2),
-                trimHighlight = Color.White,
-            ),
-        )
-        "suit_spd_shadow_swat" -> base.copy(
-            suitFormId = suitFormId,
-            hasSwatTacticalVest = true,
-            palette = buildHd2dPalette(
-                baseSuit = Color(0xFF132238),
-                trimColor = MorphinGold,
-                visorColor = Color(0xFF062328),
-                weaponGlow = Color(0xFF69F0AE),
-                bloomAccent = DragonEmerald,
-            ).copy(
-                visorMid = Color(0xFF00838F),
-                visorGlint = Color(0xFF69F0AE),
             ),
         )
         "suit_jungle_purple_master" -> base.copy(

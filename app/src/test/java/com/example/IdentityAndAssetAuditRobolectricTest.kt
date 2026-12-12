@@ -270,7 +270,7 @@ class IdentityAndAssetAuditRobolectricTest {
         }
 
         // Verify Phase 2 MMPR Green alternate suits & Phase 3 Dragonzord Option B PNGs
-        listOf("suit_mmpr_green_metallic", "suit_mmpr_green_white_tiger").forEach { suitId ->
+        listOf("suit_mmpr_green_metallic").forEach { suitId ->
             val suitSpec = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", suitId)
             assertNotNull("Expected locked Option B suit spec for $suitId", suitSpec)
             val suitImg = context.resources.openRawResource(suitSpec!!.spriteDrawableRes).use {
@@ -577,18 +577,26 @@ class IdentityAndAssetAuditRobolectricTest {
             assertNotNull("Failed to decode base Ranger weapon for ${spec.rangerId}", weapon)
         }
 
-        // 14 Locked Alternate Suits
-        assertEquals(14, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
+        // 22 Locked Alternate Suits
+        assertEquals(22, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
         listOf(
+            "mmpr_red" to "suit_mmpr_red_dragon_shield",
+            "mmpr_blue" to "suit_mmpr_blue_metallic",
+            "mmpr_pink" to "suit_mmpr_pink_metallic",
+            "mmpr_white" to "suit_mmpr_white_metallic",
             "mmpr_green" to "suit_mmpr_green_metallic",
-            "mmpr_green" to "suit_mmpr_green_white_tiger",
             "mmpr_ninjor" to "suit_mmpr_ninjor_classic_shinobi",
             "mmpr_ninjor" to "suit_mmpr_ninjor_battle",
             "ninja_green" to "suit_ninja_green_super_samurai",
+            "ninja_crimson" to "suit_ninja_crimson_plate",
+            "ninja_navy" to "suit_ninja_navy_plate",
             "dino_red" to "suit_dino_red_super",
             "dino_black" to "suit_dino_black_super",
             "dino_yellow" to "suit_dino_yellow_super",
             "dino_white" to "suit_dino_white_super",
+            "mystic_green" to "suit_mystic_green_legend",
+            "mystic_blue" to "suit_mystic_blue_legend",
+            "mystic_red" to "suit_mystic_red_legend",
             "time_force_pink" to "suit_time_force_pink_vector_cycle",
             "ranger_phantom" to "suit_phantom_invisible",
         ).forEach { (rangerId, suitId) ->
@@ -649,7 +657,7 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_max_solarzord:vehicle",
             "zord_max_solarzord:warrior",
         )
-        assertEquals(56, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(58, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -701,7 +709,7 @@ class IdentityAndAssetAuditRobolectricTest {
         val modeChangeSuits = com.example.model.RangerModeChangeCatalog.allSpecs.map { it.transformedSuitFormId }.toSet()
         val allReachableSuitIds = passSuits + credSuits + expSuits + codexSuits + modeChangeSuits +
             BattlePassCatalog.suitForms.filter { it.unlockSourceLabel.isNotBlank() }.map { it.id }.toSet()
-        assertEquals(39, BattlePassCatalog.suitForms.size)
+        assertEquals(36, BattlePassCatalog.suitForms.size)
         BattlePassCatalog.suitForms.forEach { suit ->
             assertNotNull("Suit ${suit.id} must map to a valid RangerDef", GameCatalog.getRanger(suit.rangerId))
             assertTrue(
@@ -754,17 +762,25 @@ class IdentityAndAssetAuditRobolectricTest {
 
         // All approved Alternate Suits must expose uniform 256x256 transparent floating helmet bust PNGs
         listOf(
+            "mmpr_red" to "suit_mmpr_red_dragon_shield",
+            "mmpr_blue" to "suit_mmpr_blue_metallic",
+            "mmpr_pink" to "suit_mmpr_pink_metallic",
+            "mmpr_white" to "suit_mmpr_white_metallic",
             "mmpr_green" to "suit_mmpr_green_metallic",
-            "mmpr_green" to "suit_mmpr_green_white_tiger",
             "mmpr_ninjor" to "suit_mmpr_ninjor_classic_shinobi",
             "mmpr_ninjor" to "suit_mmpr_ninjor_battle",
             "ninja_green" to "suit_ninja_green_super_samurai",
+            "ninja_crimson" to "suit_ninja_crimson_plate",
+            "ninja_navy" to "suit_ninja_navy_plate",
             "dino_red" to "suit_dino_red_super",
             "dino_black" to "suit_dino_black_super",
             "dino_yellow" to "suit_dino_yellow_super",
             "dino_white" to "suit_dino_white_super",
             "mystic_gold" to "suit_mystic_gold_ancient_mystic",
             "mystic_red" to "suit_mystic_red_battlizer",
+            "mystic_green" to "suit_mystic_green_legend",
+            "mystic_blue" to "suit_mystic_blue_legend",
+            "mystic_red" to "suit_mystic_red_legend",
             "time_force_pink" to "suit_time_force_pink_vector_cycle",
             "ranger_phantom" to "suit_phantom_invisible",
         ).forEach { (rangerId, suitId) ->

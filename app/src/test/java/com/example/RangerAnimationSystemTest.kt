@@ -391,20 +391,19 @@ class RangerAnimationSystemTest {
             }
         }
 
-        // Unapproved alternate suit forms must not be overwritten by the standard locked PNG
-        assertNull(ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red", "suit_mmpr_red_dragon_shield"))
+        // Retired red metallic alternate suit must remain removed; combined Metallic Dragon Armor resolves to locked Option B PNG
+        assertNull(ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red", "suit_mmpr_red_metallic"))
+        val metallicDragonSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red", "suit_mmpr_red_dragon_shield")
+        assertNotNull("Metallic Dragon Armor should resolve to locked Option B PNG", metallicDragonSuit)
+        assertEquals("gallery/suits/suit_mmpr_red_dragon_shield/option_b.png", metallicDragonSuit!!.sourceArtifactFile)
+        assertEquals("c6d1f0766c984e2749e9ff52176b7e73", metallicDragonSuit.sourceMd5)
 
         // Approved Phase 2 MMPR Green alternate suit forms resolve to their bespoke locked Option B PNGs
         val metallicGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_metallic")
         assertNotNull("Metallic Emerald Armor should resolve to locked Option B PNG", metallicGreenSuit)
         assertEquals("gallery/suits/suit_mmpr_green_metallic/option_b.png", metallicGreenSuit!!.sourceArtifactFile)
         assertEquals("725d1e69db4f7741eb2658b3cf3b773c", metallicGreenSuit.sourceMd5)
-
-        val whiteTigerGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_white_tiger")
-        assertNotNull("White Tiger Paradigm should resolve to locked Option B PNG", whiteTigerGreenSuit)
-        assertEquals("gallery/suits/suit_mmpr_green_white_tiger/option_b.png", whiteTigerGreenSuit!!.sourceArtifactFile)
-        assertEquals("35a470b8484012be89858c621338cf4b", whiteTigerGreenSuit.sourceMd5)
-        assertEquals("wpn_suit_mmpr_green_white_tiger", whiteTigerGreenSuit.weaponId)
+        assertNull("White Tiger Paradigm suit was removed from the game", ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_white_tiger"))
 
         // Approved Phase 3 MMPR & Ninja Storm Zord & Megazord PNGs resolve to their locked 1024x1024 Option B PNGs & scale rules
         val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
@@ -447,8 +446,8 @@ class RangerAnimationSystemTest {
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
         assertEquals(53, pipelineReport.lockedBaseRangers)
-        assertEquals(14, pipelineReport.lockedSuitFormPngs)
-        assertEquals(56, pipelineReport.lockedZordPngs)
+        assertEquals(22, pipelineReport.lockedSuitFormPngs)
+        assertEquals(58, pipelineReport.lockedZordPngs)
 
         val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")
         assertNotNull("Turbo Megazord should resolve to locked Option B PNG", turboMegazordSpec)

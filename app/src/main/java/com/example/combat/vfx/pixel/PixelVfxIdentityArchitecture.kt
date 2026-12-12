@@ -104,6 +104,8 @@ object VfxVisualIdentityResolver {
         "mmpr_white" to VfxVisualIdentityProfile("char_mmpr_white", MorphinGold, Color.White, CyberCyan, VfxParticleShape.STAR_CROSS),
         "spd_shadow" to VfxVisualIdentityProfile("char_spd_shadow", CyberCyan, RangerBlue, Color.White, VfxParticleShape.HEX_SHARD),
         "mystic_red" to VfxVisualIdentityProfile("char_mystic_red", Color(0xFFFF4500), Color(0xFFFFB300), Color(0xFFFFF59D), VfxParticleShape.FLAME_TONGUE),
+        "mystic_blue" to VfxVisualIdentityProfile("char_mystic_blue", Color(0xFF0288D1), CyberCyan, Color(0xFFE1F5FE), VfxParticleShape.HYDRO_DROP),
+        "mystic_green" to VfxVisualIdentityProfile("char_mystic_green", Color(0xFF2E7D32), DragonEmerald, Color(0xFFC8E6C9), VfxParticleShape.ROCK_CHUNK),
         "time_force_pink" to VfxVisualIdentityProfile("char_time_force_pink", Color(0xFFEC4899), Color(0xFFF472B6), Color(0xFFFDF2F8), VfxParticleShape.HEX_SHARD),
     )
 

@@ -580,8 +580,8 @@ private fun CodexRangerEntryCard(
                         }
                     }
                 }
-                val modeChangeSpec = remember(ranger.id) { RangerModeChangeCatalog.specFor(ranger.id) }
-                if (modeChangeSpec != null) {
+                val modeChangeSpecs = remember(ranger.id) { RangerModeChangeCatalog.specsFor(ranger.id) }
+                modeChangeSpecs.forEach { modeChangeSpec ->
                     Surface(
                         color = ArcadeCabinetDark,
                         border = BorderStroke(1.dp, modeChangeSpec.primaryAuraColor.copy(alpha = 0.72f)),

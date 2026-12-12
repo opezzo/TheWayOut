@@ -18,12 +18,22 @@ enum class CredExchangeCategory(val label: String) {
     SUPPLIES("SUPPLIES"),
 }
 
+enum class CredExchangePaymentCurrency(
+    val label: String,
+    val shortCode: String,
+    val unitName: String,
+) {
+    GRID_CREDS("GRID CREDS", "CR", "Creds"),
+    MORPHIN_CRYSTALS("MORPHIN CRYSTALS", "MC", "Morphin Crystals"),
+}
+
 data class CredExchangeOfferDef(
     val id: String,
     val title: String,
     val subtitle: String,
     val category: CredExchangeCategory,
     val credPricePerUnit: Long,
+    val crystalPricePerUnit: Long = credPricePerUnit * 2L,
     val rewardUnitAmount: Long,
     val maxQuantityPerPurchase: Int = 10,
     val visualKind: RewardCardVisualKind,
@@ -31,7 +41,18 @@ data class CredExchangeOfferDef(
     val gemColor: GemColor? = null,
     val gemTier: GemTier? = null,
     val zordMaterialId: ZordMaterialId? = null,
-)
+) {
+    fun supportsCurrency(currency: CredExchangePaymentCurrency): Boolean = when (currency) {
+        CredExchangePaymentCurrency.GRID_CREDS -> credPricePerUnit > 0L
+        CredExchangePaymentCurrency.MORPHIN_CRYSTALS ->
+            crystalPricePerUnit > 0L && id != "cred_ex_morphin_crystals"
+    }
+
+    fun unitPriceFor(currency: CredExchangePaymentCurrency): Long = when (currency) {
+        CredExchangePaymentCurrency.GRID_CREDS -> credPricePerUnit
+        CredExchangePaymentCurrency.MORPHIN_CRYSTALS -> crystalPricePerUnit
+    }
+}
 
 data class CredExchangeReceipt(
     val offer: CredExchangeOfferDef,
@@ -39,6 +60,8 @@ data class CredExchangeReceipt(
     val totalCredsSpent: Long,
     val totalResourceGranted: Long,
     val updatedProfile: PlayerProfile,
+    val paymentCurrency: CredExchangePaymentCurrency = CredExchangePaymentCurrency.GRID_CREDS,
+    val totalCostSpent: Long = totalCredsSpent,
 ) {
     fun toNotificationEvent(id: Long = System.nanoTime()): RewardNotificationEvent {
         val label = when {
@@ -50,7 +73,7 @@ data class CredExchangeReceipt(
         return RewardNotificationEvent(
             id = id,
             title = "EXCHANGE COMPLETE",
-            subtitle = "Spent $totalCredsSpent Creds • Received +$totalResourceGranted ${offer.title}",
+            subtitle = "Spent $totalCostSpent ${paymentCurrency.unitName} • Received +$totalResourceGranted ${offer.title}",
             items = listOf(
                 RewardToastItem(
                     kind = offer.visualKind,
@@ -70,9 +93,9 @@ data class CredExchangeReceipt(
 /**
  * Credits Resource Exchange catalog embedded inside the Ranger Tab beneath Pods.
  *
- * Uses strictly the existing Grid Creds currency ([PlayerProfile.gridCreds]) to purchase
- * existing Ranger & Zord progression materials — never modifies Pods, never introduces a new
- * currency, and never adds material-to-material conversions.
+ * Uses existing Grid Creds ([PlayerProfile.gridCreds]) or Morphin Crystals ([PlayerProfile.morphinCrystals])
+ * to purchase existing Ranger & Zord progression materials — never modifies Pods and never introduces
+ * a new currency.
  */
 object CredResourceExchangeCatalog {
 
@@ -84,6 +107,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Ranger training, move ranks & signature weapon forging",
             category = CredExchangeCategory.RANGER_MATERIALS,
             credPricePerUnit = 15L,
+            crystalPricePerUnit = 35L,
             rewardUnitAmount = 1500L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.POWER_COINS,
@@ -95,6 +119,7 @@ object CredResourceExchangeCatalog {
             subtitle = "High-grade Ranger level training & prestige catalyst",
             category = CredExchangeCategory.RANGER_MATERIALS,
             credPricePerUnit = 20L,
+            crystalPricePerUnit = 45L,
             rewardUnitAmount = 6L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.UPGRADE_CORES,
@@ -106,6 +131,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Premium Grid energy crystals for Pods & upgrades",
             category = CredExchangeCategory.RANGER_MATERIALS,
             credPricePerUnit = 25L,
+            crystalPricePerUnit = 0L,
             rewardUnitAmount = 60L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.MORPHIN_CRYSTALS,
@@ -118,6 +144,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Reinforced alloys for Zord chassis & Megazord ranks",
             category = CredExchangeCategory.ZORD_MATERIALS,
             credPricePerUnit = 20L,
+            crystalPricePerUnit = 45L,
             rewardUnitAmount = 8L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_ALLOYS,
@@ -129,6 +156,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Armor/actuator parts for Zord components & passives",
             category = CredExchangeCategory.ZORD_MATERIALS,
             credPricePerUnit = 18L,
+            crystalPricePerUnit = 40L,
             rewardUnitAmount = 12L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_MATERIAL,
@@ -141,6 +169,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Armor plating parts for Zord components & passives",
             category = CredExchangeCategory.ZORD_MATERIALS,
             credPricePerUnit = 18L,
+            crystalPricePerUnit = 40L,
             rewardUnitAmount = 12L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_MATERIAL,
@@ -153,6 +182,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Grid conduit parts for Zord components & passives",
             category = CredExchangeCategory.ZORD_MATERIALS,
             credPricePerUnit = 18L,
+            crystalPricePerUnit = 40L,
             rewardUnitAmount = 12L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_MATERIAL,
@@ -166,6 +196,7 @@ object CredResourceExchangeCatalog {
             subtitle = "Keys used to unlock Seasonal Supply Pods",
             category = CredExchangeCategory.SUPPLIES,
             credPricePerUnit = 30L,
+            crystalPricePerUnit = 70L,
             rewardUnitAmount = 2L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.SUPPLY_KEYS,
@@ -181,6 +212,7 @@ object CredResourceExchangeCatalog {
                 subtitle = "Move Ranks 2–5 & early Weapon Forge (${gemColor.label})",
                 category = CredExchangeCategory.COLOR_CRYSTALS,
                 credPricePerUnit = 12L,
+                crystalPricePerUnit = 25L,
                 rewardUnitAmount = 6L,
                 maxQuantityPerPurchase = 10,
                 visualKind = RewardCardVisualKind.COLOR_CRYSTAL,
@@ -194,6 +226,7 @@ object CredResourceExchangeCatalog {
                 subtitle = "Move Ranks 6–10 & mid Weapon Forge (${gemColor.label})",
                 category = CredExchangeCategory.COLOR_CRYSTALS,
                 credPricePerUnit = 22L,
+                crystalPricePerUnit = 50L,
                 rewardUnitAmount = 4L,
                 maxQuantityPerPurchase = 10,
                 visualKind = RewardCardVisualKind.COLOR_CRYSTAL,
@@ -207,6 +240,7 @@ object CredResourceExchangeCatalog {
                 subtitle = "Move Ranks 11–15 & high Weapon Forge (${gemColor.label})",
                 category = CredExchangeCategory.COLOR_CRYSTALS,
                 credPricePerUnit = 34L,
+                crystalPricePerUnit = 80L,
                 rewardUnitAmount = 3L,
                 maxQuantityPerPurchase = 10,
                 visualKind = RewardCardVisualKind.COLOR_CRYSTAL,
@@ -220,6 +254,7 @@ object CredResourceExchangeCatalog {
                 subtitle = "Move Ranks 16–20 & Lv.50 Weapon Forge (${gemColor.label})",
                 category = CredExchangeCategory.COLOR_CRYSTALS,
                 credPricePerUnit = 48L,
+                crystalPricePerUnit = 110L,
                 rewardUnitAmount = 2L,
                 maxQuantityPerPurchase = 10,
                 visualKind = RewardCardVisualKind.COLOR_CRYSTAL,
@@ -249,6 +284,14 @@ object CredResourceExchangeCatalog {
         else -> 0L
     }
 
+    fun availableCurrencyBalance(
+        profile: PlayerProfile,
+        currency: CredExchangePaymentCurrency,
+    ): Long = when (currency) {
+        CredExchangePaymentCurrency.GRID_CREDS -> profile.gridCreds
+        CredExchangePaymentCurrency.MORPHIN_CRYSTALS -> profile.morphinCrystals
+    }
+
     /**
      * Pure deterministic validation and profile transformation for Credits Resource Exchange.
      * Shared across Firestore transactions and Offline local persistence for 100% parity.
@@ -257,44 +300,59 @@ object CredResourceExchangeCatalog {
         profile: PlayerProfile,
         offerId: String,
         quantity: Int,
+        paymentCurrency: CredExchangePaymentCurrency = CredExchangePaymentCurrency.GRID_CREDS,
     ): Result<CredExchangeReceipt> {
         val offer = getOffer(offerId)
             ?: return Result.failure(IllegalArgumentException("Unknown Credits Exchange resource"))
         if (quantity !in 1..offer.maxQuantityPerPurchase) {
             return Result.failure(IllegalArgumentException("Quantity must be between 1 and ${offer.maxQuantityPerPurchase}"))
         }
-        val totalCost = offer.credPricePerUnit * quantity.toLong()
-        if (profile.gridCreds < totalCost) {
+        if (!offer.supportsCurrency(paymentCurrency)) {
             return Result.failure(
-                IllegalStateException("Insufficient Creds! Need $totalCost Creds (have ${profile.gridCreds})."),
+                IllegalArgumentException("${offer.title} cannot be purchased using ${paymentCurrency.unitName}."),
+            )
+        }
+        val unitPrice = offer.unitPriceFor(paymentCurrency)
+        val totalCost = unitPrice * quantity.toLong()
+        val availableBalance = availableCurrencyBalance(profile, paymentCurrency)
+        if (availableBalance < totalCost) {
+            return Result.failure(
+                IllegalStateException(
+                    "Insufficient ${paymentCurrency.unitName}! Need $totalCost ${paymentCurrency.unitName} (have $availableBalance).",
+                ),
             )
         }
         val totalGrant = offer.rewardUnitAmount * quantity.toLong()
-        val nextCreds = profile.gridCreds - totalCost
+        val profileAfterSpend = when (paymentCurrency) {
+            CredExchangePaymentCurrency.GRID_CREDS ->
+                profile.copy(gridCreds = profile.gridCreds - totalCost)
+            CredExchangePaymentCurrency.MORPHIN_CRYSTALS ->
+                profile.copy(morphinCrystals = profile.morphinCrystals - totalCost)
+        }
 
         val nextProfile = when {
             offer.gemColor != null && offer.gemTier != null -> {
                 val gemKey = offer.gemColor.crystalKey(offer.gemTier)
-                val nextGems = profile.colorGems.toMutableMap()
+                val nextGems = profileAfterSpend.colorGems.toMutableMap()
                 nextGems[gemKey] = (nextGems[gemKey] ?: 0L) + totalGrant
-                profile.copy(gridCreds = nextCreds, colorGems = nextGems)
+                profileAfterSpend.copy(colorGems = nextGems)
             }
             offer.zordMaterialId != null -> {
                 val matKey = offer.zordMaterialId.key
-                val nextMats = profile.zordMaterials.toMutableMap()
+                val nextMats = profileAfterSpend.zordMaterials.toMutableMap()
                 nextMats[matKey] = (nextMats[matKey] ?: 0L) + totalGrant
-                profile.copy(gridCreds = nextCreds, zordMaterials = nextMats)
+                profileAfterSpend.copy(zordMaterials = nextMats)
             }
             offer.id == "cred_ex_power_coins" ->
-                profile.copy(gridCreds = nextCreds, powerCoins = profile.powerCoins + totalGrant)
+                profileAfterSpend.copy(powerCoins = profileAfterSpend.powerCoins + totalGrant)
             offer.id == "cred_ex_upgrade_cores" ->
-                profile.copy(gridCreds = nextCreds, upgradeCores = profile.upgradeCores + totalGrant)
+                profileAfterSpend.copy(upgradeCores = profileAfterSpend.upgradeCores + totalGrant)
             offer.id == "cred_ex_morphin_crystals" ->
-                profile.copy(gridCreds = nextCreds, morphinCrystals = profile.morphinCrystals + totalGrant)
+                profileAfterSpend.copy(morphinCrystals = profileAfterSpend.morphinCrystals + totalGrant)
             offer.id == "cred_ex_zord_alloys" ->
-                profile.copy(gridCreds = nextCreds, zordAlloys = profile.zordAlloys + totalGrant)
+                profileAfterSpend.copy(zordAlloys = profileAfterSpend.zordAlloys + totalGrant)
             offer.id == "cred_ex_supply_keys" ->
-                profile.copy(gridCreds = nextCreds, supplyKeys = profile.supplyKeys + totalGrant)
+                profileAfterSpend.copy(supplyKeys = profileAfterSpend.supplyKeys + totalGrant)
             else -> return Result.failure(IllegalStateException("Unsupported exchange offer: ${offer.id}"))
         }
 
@@ -302,9 +360,11 @@ object CredResourceExchangeCatalog {
             CredExchangeReceipt(
                 offer = offer,
                 quantity = quantity,
-                totalCredsSpent = totalCost,
+                totalCredsSpent = if (paymentCurrency == CredExchangePaymentCurrency.GRID_CREDS) totalCost else 0L,
                 totalResourceGranted = totalGrant,
                 updatedProfile = nextProfile,
+                paymentCurrency = paymentCurrency,
+                totalCostSpent = totalCost,
             ),
         )
     }

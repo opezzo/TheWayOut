@@ -1134,6 +1134,7 @@ fun ActiveCombatScreen(
                     onUnleashComboById = onUnleashComboById,
                     onCallZordStrike = onCallZordStrike,
                     onTriggerModeChange = onTriggerModeChange,
+                    onTriggerModeChangeForm = onTriggerModeChangeForm,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                     onIntelMenuOpenChanged = { isIntelMenuOpen = it },
                     onComboMenuOpenChanged = { isComboMenuOpen = it },

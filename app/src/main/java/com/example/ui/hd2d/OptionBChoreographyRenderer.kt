@@ -478,18 +478,25 @@ object OptionBChoreographyRenderer {
 
         // Suit-form & alternate weapon overrides preserve distinct combat flavor
         return when {
-            suitFormId == "suit_mmpr_green_white_tiger" -> base.copy(
-                archetype = HdRangerChoreoArchetype.SWORDSMAN_SLASH,
-                weaponRole = OptionBWeaponVisualRole.BLADE_SLASH,
-                basicCue = HdVfxCueType.RANGER_SOLAR_SEAL,
-                weaponCue = HdVfxCueType.RANGER_WEAPON_SLASH,
-                uniqueCue = HdVfxCueType.RANGER_SOLAR_SEAL,
-                ultimateCue = HdVfxCueType.RANGER_SOLAR_SEAL,
-                idleSparkCue = HdVfxCueType.RANGER_SOLAR_SEAL,
-            )
             suitFormId == "suit_mmpr_red_dragon_shield" -> base.copy(
                 blockCue = HdVfxCueType.RANGER_AEGIS_BARRIER,
                 ultimateCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                idleSparkCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+            )
+            suitFormId == "suit_mmpr_blue_metallic" -> base.copy(
+                weaponCue = HdVfxCueType.RANGER_THUNDER_ARC,
+                ultimateCue = HdVfxCueType.RANGER_THUNDER_ARC,
+                idleSparkCue = HdVfxCueType.RANGER_THUNDER_ARC,
+            )
+            suitFormId == "suit_mmpr_pink_metallic" -> base.copy(
+                weaponCue = HdVfxCueType.RANGER_LASER_BOLT,
+                uniqueCue = HdVfxCueType.RANGER_SONIC_RING,
+                idleSparkCue = HdVfxCueType.RANGER_SONIC_RING,
+            )
+            suitFormId == "suit_mmpr_white_metallic" -> base.copy(
+                uniqueCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                ultimateCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                idleSparkCue = HdVfxCueType.RANGER_SOLAR_SEAL,
             )
             suitFormId == "suit_overdrive_blue_battlizer" -> base.copy(
                 basicCue = HdVfxCueType.RANGER_SONIC_RING,
@@ -501,6 +508,52 @@ object OptionBChoreographyRenderer {
                 basicCue = HdVfxCueType.RANGER_SHADOW_SLASH,
                 uniqueCue = HdVfxCueType.RANGER_SHADOW_SLASH,
                 blockCue = HdVfxCueType.RANGER_SHADOW_SLASH,
+            )
+            suitFormId == "suit_ninja_crimson_plate" -> base.copy(
+                archetype = HdRangerChoreoArchetype.BLASTER_MARKSMAN,
+                basicCue = HdVfxCueType.RANGER_THUNDER_ARC,
+                weaponCue = HdVfxCueType.RANGER_LASER_BOLT,
+                uniqueCue = HdVfxCueType.RANGER_THUNDER_ARC,
+                ultimateCue = HdVfxCueType.RANGER_PYRO_FLARE,
+                idleSparkCue = HdVfxCueType.RANGER_THUNDER_ARC,
+            )
+            suitFormId == "suit_ninja_navy_plate" -> base.copy(
+                archetype = HdRangerChoreoArchetype.BLASTER_MARKSMAN,
+                basicCue = HdVfxCueType.RANGER_THUNDER_ARC,
+                weaponCue = HdVfxCueType.RANGER_LASER_BOLT,
+                uniqueCue = HdVfxCueType.RANGER_THUNDER_ARC,
+                ultimateCue = HdVfxCueType.RANGER_SEISMIC_CRUSH,
+                idleSparkCue = HdVfxCueType.RANGER_THUNDER_ARC,
+            )
+            suitFormId == "suit_mystic_green_legend" -> base.copy(
+                archetype = HdRangerChoreoArchetype.LANCE_POLEARM,
+                basicCue = HdVfxCueType.RANGER_SEISMIC_CRUSH,
+                weaponCue = HdVfxCueType.RANGER_WEAPON_SLASH,
+                uniqueCue = HdVfxCueType.RANGER_SEISMIC_CRUSH,
+                ultimateCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                blockCue = HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK,
+                modeTransformCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                idleSparkCue = HdVfxCueType.RANGER_SEISMIC_CRUSH,
+            )
+            suitFormId == "suit_mystic_blue_legend" -> base.copy(
+                archetype = HdRangerChoreoArchetype.LANCE_POLEARM,
+                basicCue = HdVfxCueType.RANGER_HYDRO_WAVE,
+                weaponCue = HdVfxCueType.RANGER_HYDRO_WAVE,
+                uniqueCue = HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK,
+                ultimateCue = HdVfxCueType.RANGER_HYDRO_WAVE,
+                blockCue = HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK,
+                modeTransformCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                idleSparkCue = HdVfxCueType.RANGER_HYDRO_WAVE,
+            )
+            suitFormId == "suit_mystic_red_legend" -> base.copy(
+                archetype = HdRangerChoreoArchetype.LANCE_POLEARM,
+                basicCue = HdVfxCueType.RANGER_PYRO_FLARE,
+                weaponCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                uniqueCue = HdVfxCueType.RANGER_PYRO_FLARE,
+                ultimateCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                blockCue = HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK,
+                modeTransformCue = HdVfxCueType.RANGER_SOLAR_SEAL,
+                idleSparkCue = HdVfxCueType.RANGER_PYRO_FLARE,
             )
             suitFormId?.endsWith("_super") == true -> base.copy(
                 ultimateCue = HdVfxCueType.RANGER_RESONANCE_SURGE,

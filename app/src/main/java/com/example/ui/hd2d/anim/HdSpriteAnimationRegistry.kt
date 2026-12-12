@@ -349,6 +349,18 @@ object HdSpriteAnimationRegistry {
         suitFormId: String? = null,
         equippedAlternateWeaponId: String? = null,
     ): HdCharacterAnimPackage? {
+        if (rangerId == "mmpr_red" && suitFormId.equals("suit_mmpr_red_dragon_shield", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_red_dragon_shield"] ?: HdAlternateSuitSpritePackages.suitMmprRedDragonShieldPackage
+        }
+        if (rangerId == "mmpr_blue" && suitFormId.equals("suit_mmpr_blue_metallic", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_blue_metallic"] ?: HdAlternateSuitSpritePackages.suitMmprBlueMetallicPackage
+        }
+        if (rangerId == "mmpr_pink" && suitFormId.equals("suit_mmpr_pink_metallic", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_pink_metallic"] ?: HdAlternateSuitSpritePackages.suitMmprPinkMetallicPackage
+        }
+        if (rangerId == "mmpr_white" && suitFormId.equals("suit_mmpr_white_metallic", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_white_metallic"] ?: HdAlternateSuitSpritePackages.suitMmprWhiteMetallicPackage
+        }
         if (rangerId == "mmpr_green" && suitFormId.equals("suit_mmpr_green_metallic", ignoreCase = true)) {
             return runtimeOverrides["suit_mmpr_green_metallic"] ?: mmprGreenMetallicPackage
         }
@@ -361,14 +373,20 @@ object HdSpriteAnimationRegistry {
         if (rangerId == "mystic_red" && suitFormId.equals("suit_mystic_red_battlizer", ignoreCase = true)) {
             return runtimeOverrides["mystic_red_battlizer"] ?: mysticRedBattlizerPackage
         }
+        if (rangerId == "mystic_red" && suitFormId.equals("suit_mystic_red_legend", ignoreCase = true)) {
+            return runtimeOverrides["suit_mystic_red_legend"] ?: HdAlternateSuitSpritePackages.suitMysticRedLegendPackage
+        }
+        if (rangerId == "mystic_blue" && suitFormId.equals("suit_mystic_blue_legend", ignoreCase = true)) {
+            return runtimeOverrides["suit_mystic_blue_legend"] ?: HdAlternateSuitSpritePackages.suitMysticBlueLegendPackage
+        }
+        if (rangerId == "mystic_green" && suitFormId.equals("suit_mystic_green_legend", ignoreCase = true)) {
+            return runtimeOverrides["suit_mystic_green_legend"] ?: HdAlternateSuitSpritePackages.suitMysticGreenLegendPackage
+        }
         if (rangerId == "mystic_gold" && suitFormId.equals("suit_mystic_gold_ancient_mystic", ignoreCase = true)) {
             return runtimeOverrides["mystic_gold_ancient"] ?: mysticGoldAncientPackage
         }
         if (rangerId == "time_force_pink" && suitFormId.equals("suit_time_force_pink_vector_cycle", ignoreCase = true)) {
             return runtimeOverrides["suit_time_force_pink_vector_cycle"] ?: timeForcePinkVectorCyclePackage
-        }
-        if (rangerId == "mmpr_green" && suitFormId.equals("suit_mmpr_green_white_tiger", ignoreCase = true)) {
-            return runtimeOverrides["suit_mmpr_green_white_tiger"] ?: HdAlternateSuitSpritePackages.suitMmprGreenWhiteTigerPackage
         }
         if (rangerId == "mmpr_ninjor" && suitFormId.equals("suit_mmpr_ninjor_classic_shinobi", ignoreCase = true)) {
             return runtimeOverrides["suit_mmpr_ninjor_classic_shinobi"] ?: HdAlternateSuitSpritePackages.suitMmprNinjorClassicShinobiPackage
@@ -393,6 +411,12 @@ object HdSpriteAnimationRegistry {
         }
         if (rangerId == "ranger_phantom" && suitFormId.equals("suit_phantom_invisible", ignoreCase = true)) {
             return runtimeOverrides["suit_phantom_invisible"] ?: HdAlternateSuitSpritePackages.suitPhantomInvisiblePackage
+        }
+        if (rangerId == "ninja_crimson" && suitFormId.equals("suit_ninja_crimson_plate", ignoreCase = true)) {
+            return runtimeOverrides["suit_ninja_crimson_plate"] ?: HdAlternateSuitSpritePackages.suitNinjaCrimsonPlatePackage
+        }
+        if (rangerId == "ninja_navy" && suitFormId.equals("suit_ninja_navy_plate", ignoreCase = true)) {
+            return runtimeOverrides["suit_ninja_navy_plate"] ?: HdAlternateSuitSpritePackages.suitNinjaNavyPlatePackage
         }
         val isBaseClassicSuit = suitFormId.isNullOrBlank() ||
             suitFormId.equals("classic", ignoreCase = true) ||

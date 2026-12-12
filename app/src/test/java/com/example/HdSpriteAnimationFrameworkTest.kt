@@ -126,7 +126,6 @@ class HdSpriteAnimationFrameworkTest {
                 "overdrive_blue",
                 "ranger_phantom",
                 "mystic_gold",
-                "suit_mmpr_green_white_tiger",
                 "suit_mmpr_ninjor_classic_shinobi",
                 "suit_mmpr_ninjor_battle",
                 "suit_dino_red_super",
@@ -135,6 +134,15 @@ class HdSpriteAnimationFrameworkTest {
                 "suit_dino_white_super",
                 "suit_overdrive_blue_battlizer",
                 "suit_phantom_invisible",
+                "suit_ninja_crimson_plate",
+                "suit_ninja_navy_plate",
+                "suit_mmpr_red_dragon_shield",
+                "suit_mmpr_blue_metallic",
+                "suit_mmpr_pink_metallic",
+                "suit_mmpr_white_metallic",
+                "suit_mystic_green_legend",
+                "suit_mystic_blue_legend",
+                "suit_mystic_red_legend",
                 "lost_galaxy_magna_defender",
             ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
@@ -158,6 +166,18 @@ class HdSpriteAnimationFrameworkTest {
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_yellow", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_pink", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_blue_centurion", null))
+        assertEquals(
+            "suit_mystic_green_legend",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mystic_green", "suit_mystic_green_legend")?.entityId,
+        )
+        assertEquals(
+            "suit_mystic_blue_legend",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mystic_blue", "suit_mystic_blue_legend")?.entityId,
+        )
+        assertEquals(
+            "suit_mystic_red_legend",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mystic_red", "suit_mystic_red_legend")?.entityId,
+        )
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("lost_galaxy_green", null))
         assertEquals(
             "lost_galaxy_green_orion",
@@ -237,10 +257,35 @@ class HdSpriteAnimationFrameworkTest {
             HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_ninjor", "suit_mmpr_ninjor_battle")?.entityId,
         )
 
+        assertEquals(
+            "suit_ninja_crimson_plate",
+            HdSpriteAnimationRegistry.resolveRangerPackage("ninja_crimson", "suit_ninja_crimson_plate")?.entityId,
+        )
+        assertEquals(
+            "suit_ninja_navy_plate",
+            HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", "suit_ninja_navy_plate")?.entityId,
+        )
+        assertEquals(
+            "suit_mmpr_red_dragon_shield",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_red", "suit_mmpr_red_dragon_shield")?.entityId,
+        )
+        assertEquals(
+            "suit_mmpr_blue_metallic",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_blue", "suit_mmpr_blue_metallic")?.entityId,
+        )
+        assertEquals(
+            "suit_mmpr_pink_metallic",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_pink", "suit_mmpr_pink_metallic")?.entityId,
+        )
+        assertEquals(
+            "suit_mmpr_white_metallic",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_white", "suit_mmpr_white_metallic")?.entityId,
+        )
+
         // Unknown alternate costumes and non-registered Zords must remain untouched
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "drakkon"))
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "armored"))
-        assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", "suit_ninja_navy_plate"))
+        assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", "suit_spd_shadow_swat"))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "battle"))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord_battle_mode", ""))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dino_megazord", ""))
@@ -305,7 +350,7 @@ class HdSpriteAnimationFrameworkTest {
 
         thunderRangerPackages.forEach { pkg ->
             assertEquals(HdEntityClass.RANGER, pkg.entityClass)
-            assertEquals(13, pkg.sequences.size)
+            assertEquals(14, pkg.sequences.size)
             standardRanges.forEach { (state, range) ->
                 val seq = pkg.sequences[state.stateKey]
                 assertNotNull("Missing ${pkg.entityId} sequence: $state", seq)
@@ -843,7 +888,24 @@ class HdSpriteAnimationFrameworkTest {
 
     @Test
     fun modeChangeSystem_coversAllFiveRangersAndProperlyExcludesSuits() {
-        assertEquals(12, RangerModeChangeCatalog.allSpecs.size)
+        assertEquals(21, RangerModeChangeCatalog.allSpecs.size)
+
+        val mmprRedDragon = RangerModeChangeCatalog.specFor("mmpr_red")
+        assertNotNull("MMPR Red Metallic Dragon Armor Mode spec must exist", mmprRedDragon)
+        assertEquals("suit_mmpr_red_dragon_shield", mmprRedDragon!!.transformedSuitFormId)
+        assertEquals(1.0f, mmprRedDragon.atkMultiplier, 0.001f)
+
+        val mmprBlueMetallic = RangerModeChangeCatalog.specFor("mmpr_blue")
+        assertNotNull("MMPR Blue Metallic Mode spec must exist", mmprBlueMetallic)
+        assertEquals("suit_mmpr_blue_metallic", mmprBlueMetallic!!.transformedSuitFormId)
+
+        val mmprPinkMetallic = RangerModeChangeCatalog.specFor("mmpr_pink")
+        assertNotNull("MMPR Pink Metallic Mode spec must exist", mmprPinkMetallic)
+        assertEquals("suit_mmpr_pink_metallic", mmprPinkMetallic!!.transformedSuitFormId)
+
+        val mmprWhiteMetallic = RangerModeChangeCatalog.specFor("mmpr_white")
+        assertNotNull("MMPR White Metallic Mode spec must exist", mmprWhiteMetallic)
+        assertEquals("suit_mmpr_white_metallic", mmprWhiteMetallic!!.transformedSuitFormId)
 
         val mmprGreenMetallic = RangerModeChangeCatalog.specFor("mmpr_green")
         assertNotNull("MMPR Green Metallic Mode spec must exist", mmprGreenMetallic)
@@ -890,6 +952,19 @@ class HdSpriteAnimationFrameworkTest {
 
         val tfPinkEquippable = BattlePassCatalog.equippableSuitsForRanger("time_force_pink")
         assertTrue(tfPinkEquippable.none { it.id == "suit_time_force_pink_vector_cycle" })
+
+        val mysticGreenEquippable = BattlePassCatalog.equippableSuitsForRanger("mystic_green")
+        assertTrue(mysticGreenEquippable.none { it.id == "suit_mystic_green_legend" })
+
+        val mysticBlueEquippable = BattlePassCatalog.equippableSuitsForRanger("mystic_blue")
+        assertTrue(mysticBlueEquippable.none { it.id == "suit_mystic_blue_legend" })
+
+        val mysticRedEquippable = BattlePassCatalog.equippableSuitsForRanger("mystic_red")
+        assertTrue(mysticRedEquippable.none { it.id == "suit_mystic_red_legend" })
+
+        assertEquals(2, RangerModeChangeCatalog.specsFor("mystic_red").size)
+        assertEquals("suit_mystic_red_battlizer", RangerModeChangeCatalog.specsFor("mystic_red")[0].transformedSuitFormId)
+        assertEquals("suit_mystic_red_legend", RangerModeChangeCatalog.specsFor("mystic_red")[1].transformedSuitFormId)
 
         // VFX kind mapping
         val dummyUnit = com.example.combat.CombatUnit(

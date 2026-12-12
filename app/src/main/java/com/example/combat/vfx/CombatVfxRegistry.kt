@@ -1426,12 +1426,12 @@ object CombatVfxRegistry {
         val nameLower = event.abilityName?.lowercase().orEmpty()
         if (nameLower.isNotBlank()) {
             when {
-                nameLower.contains("inferno") || nameLower.contains("blaze") || nameLower.contains("flame") || nameLower.contains("flare") || nameLower.contains("eruption") -> return VfxElementType.FIRE
+                nameLower.contains("inferno") || nameLower.contains("blaze") || nameLower.contains("flame") || nameLower.contains("flare") || nameLower.contains("eruption") || nameLower.contains("phoenix") -> return VfxElementType.FIRE
                 nameLower.contains("lightning") || nameLower.contains("volt") || nameLower.contains("thunder") || nameLower.contains("ion") || nameLower.contains("static") -> return VfxElementType.LIGHTNING
                 nameLower.contains("frost") || nameLower.contains("cryo") || nameLower.contains("ice") -> return VfxElementType.ICE
-                nameLower.contains("tidal") || nameLower.contains("hydro") || nameLower.contains("deluge") || nameLower.contains("aquitar") || nameLower.contains("wave") -> return VfxElementType.WATER
+                nameLower.contains("tidal") || nameLower.contains("hydro") || nameLower.contains("deluge") || nameLower.contains("aquitar") || nameLower.contains("wave") || nameLower.contains("mermaid") -> return VfxElementType.WATER
                 nameLower.contains("cyclone") || nameLower.contains("gale") || nameLower.contains("wind") || nameLower.contains("slipstream") || nameLower.contains("tempest") -> return VfxElementType.WIND
-                nameLower.contains("quake") || nameLower.contains("fissure") || nameLower.contains("mountain") || nameLower.contains("seismic") || nameLower.contains("dune") -> return VfxElementType.EARTH
+                nameLower.contains("quake") || nameLower.contains("fissure") || nameLower.contains("mountain") || nameLower.contains("seismic") || nameLower.contains("dune") || nameLower.contains("briar") || nameLower.contains("verdant") || nameLower.contains("minotaur") -> return VfxElementType.EARTH
                 nameLower.contains("solar") || nameLower.contains("prism") || nameLower.contains("starlight") || nameLower.contains("sanctuary") -> return VfxElementType.LIGHT
                 nameLower.contains("shadow") || nameLower.contains("corrupt") || nameLower.contains("dark") || nameLower.contains("abyss") -> return VfxElementType.DARKNESS
                 nameLower.contains("venom") || nameLower.contains("poison") || nameLower.contains("toxin") -> return VfxElementType.POISON

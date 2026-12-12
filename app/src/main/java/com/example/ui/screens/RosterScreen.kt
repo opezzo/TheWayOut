@@ -156,7 +156,7 @@ fun RosterScreen(
     onOpenSupplyPod: (Boolean) -> Unit,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
     isPurchasingCredExchange: Boolean = false,
-    onPurchaseCredExchange: (String, Int) -> Unit = { _, _ -> },
+    onPurchaseCredExchange: (String, Int, com.example.model.CredExchangePaymentCurrency) -> Unit = { _, _, _ -> },
     onDismissLootOutcome: () -> Unit,
     rosterSession: RosterUiTempState? = null,
     onUpdateRosterSession: ((RosterUiTempState) -> RosterUiTempState) -> Unit = {},
@@ -1935,7 +1935,7 @@ private fun SupplyPodsTab(
     data: GameDashboardData,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit,
     isPurchasingCredExchange: Boolean,
-    onPurchaseCredExchange: (String, Int) -> Unit,
+    onPurchaseCredExchange: (String, Int, com.example.model.CredExchangePaymentCurrency) -> Unit,
     credExchangeSession: CredExchangeUiTempState? = null,
     onUpdateCredExchangeSession: ((CredExchangeUiTempState) -> CredExchangeUiTempState) -> Unit = {},
 ) {

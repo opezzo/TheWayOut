@@ -488,6 +488,7 @@ fun BattleScreen(
                     onUnleashComboById = onUnleashComboById,
                     onCallZordStrike = onCallZordStrike,
                     onTriggerModeChange = onTriggerModeChange,
+                    onTriggerModeChangeForm = onTriggerModeChangeForm,
                 )
             }
         }
@@ -572,6 +573,7 @@ fun RangerCommandDeck(
     onUnleashComboById: (String) -> Unit = { onUnleashCombo() },
     onCallZordStrike: () -> Unit,
     onTriggerModeChange: () -> Unit = {},
+    onTriggerModeChangeForm: (String) -> Unit = { _ -> onTriggerModeChange() },
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
     onIntelMenuOpenChanged: (Boolean) -> Unit = {},
     onComboMenuOpenChanged: (Boolean) -> Unit = {},
@@ -580,7 +582,20 @@ fun RangerCommandDeck(
 ) {
     val activeUnit = state.allies.getOrNull(state.activeAllyIndex)
     val rangerDef = activeUnit?.let { GameCatalog.getRanger(it.id) }
-    val modeChangeSpec = activeUnit?.takeIf { it.modeChangeUnlocked }?.let { com.example.model.RangerModeChangeCatalog.specFor(it.id) }
+    val modeChangeOptions = activeUnit?.takeIf { it.modeChangeUnlocked }?.let { unit ->
+        val allForRanger = com.example.model.RangerModeChangeCatalog.specsFor(unit.id)
+        if (unit.unlockedModeChangeSuitIds.isNotEmpty()) {
+            allForRanger.filter { spec ->
+                unit.unlockedModeChangeSuitIds.any { it.equals(spec.transformedSuitFormId, ignoreCase = true) }
+            }.ifEmpty { allForRanger }
+        } else {
+            allForRanger
+        }
+    }.orEmpty()
+    val modeChangeSpec = activeUnit?.let { unit ->
+        com.example.model.RangerModeChangeCatalog.specBySuitFormId(unit.suitFormId)
+            ?: modeChangeOptions.firstOrNull()
+    }
     val activeMoves = activeUnit?.moves?.ifEmpty { rangerDef?.moves.orEmpty() }
         ?: rangerDef?.moves.orEmpty()
     val canAct = state.isPlayerTurn && !state.isAnimating && state.result == null && activeUnit != null
@@ -1001,10 +1016,12 @@ fun RangerCommandDeck(
                     if (modeChangeSpec != null && activeUnit != null) {
                         ModeChangeCommandBar(
                             spec = modeChangeSpec,
+                            availableSpecs = modeChangeOptions.ifEmpty { listOf(modeChangeSpec) },
                             charge = activeUnit.modeChangeCharge,
                             isTransformed = activeUnit.isModeChanged,
                             canAct = canAct,
                             onTriggerModeChange = onTriggerModeChange,
+                            onTriggerModeChangeForm = onTriggerModeChangeForm,
                             modifier = Modifier.testTag("mode_change_dock_section"),
                         )
                     }
@@ -2906,10 +2923,12 @@ private fun WeaponAbilityActionButton(
 @Composable
 fun ModeChangeCommandBar(
     spec: com.example.model.RangerModeChangeSpec,
+    availableSpecs: List<com.example.model.RangerModeChangeSpec> = listOf(spec),
     charge: Int,
     isTransformed: Boolean,
     canAct: Boolean,
     onTriggerModeChange: () -> Unit,
+    onTriggerModeChangeForm: (String) -> Unit = { _ -> onTriggerModeChange() },
     modifier: Modifier = Modifier,
 ) {
     val progress by animateFloatAsState(
@@ -2918,6 +2937,7 @@ fun ModeChangeCommandBar(
         label = "modeChangeChargeProgress",
     )
     val isReady = !isTransformed && charge >= 100
+    val hasMultipleModes = availableSpecs.size > 1
     val infiniteTransition = rememberInfiniteTransition(label = "modeChangePulse")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -2959,10 +2979,10 @@ fun ModeChangeCommandBar(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = if (isTransformed) {
-                            "⚡ ${spec.modeName.uppercase()} ACTIVE"
-                        } else {
-                            "MODE CHANGE: ${spec.modeName.uppercase()}"
+                        text = when {
+                            isTransformed -> "⚡ ${spec.modeName.uppercase()} ACTIVE"
+                            hasMultipleModes -> "MODE CHANGE: ${availableSpecs.size} FORMS READY"
+                            else -> "MODE CHANGE: ${spec.modeName.uppercase()}"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
@@ -2996,34 +3016,73 @@ fun ModeChangeCommandBar(
                     modifier = Modifier.testTag("mode_change_active_badge"),
                 )
             } else if (isReady) {
-                Button(
-                    onClick = onTriggerModeChange,
-                    enabled = canAct,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = spec.primaryAuraColor,
-                        contentColor = ObsidianVoid,
-                        disabledContainerColor = SteelElevated,
-                        disabledContentColor = TextSecondary,
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(38.dp)
-                        .graphicsLayer {
-                            scaleX = pulseScale
-                            scaleY = pulseScale
+                if (hasMultipleModes) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        availableSpecs.forEach { option ->
+                            Button(
+                                onClick = { onTriggerModeChangeForm(option.transformedSuitFormId) },
+                                enabled = canAct,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = option.primaryAuraColor,
+                                    contentColor = Color.White,
+                                    disabledContainerColor = SteelElevated,
+                                    disabledContentColor = TextSecondary,
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .graphicsLayer {
+                                        scaleX = pulseScale
+                                        scaleY = pulseScale
+                                    }
+                                    .testTag("mode_change_choice_${option.transformedSuitFormId}"),
+                            ) {
+                                Text(
+                                    text = "⚡ ${option.modeName.uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                        .testTag("mode_change_button"),
-                ) {
-                    Text(
-                        text = "⚡ TRIGGER ${spec.modeName.uppercase()} (${spec.transformationTitle})",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    }
+                } else {
+                    Button(
+                        onClick = onTriggerModeChange,
+                        enabled = canAct,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = spec.primaryAuraColor,
+                            contentColor = ObsidianVoid,
+                            disabledContainerColor = SteelElevated,
+                            disabledContentColor = TextSecondary,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .graphicsLayer {
+                                scaleX = pulseScale
+                                scaleY = pulseScale
+                            }
+                            .testTag("mode_change_button"),
+                    ) {
+                        Text(
+                            text = "⚡ TRIGGER ${spec.modeName.uppercase()} (${spec.transformationTitle})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             } else {
                 LinearProgressIndicator(

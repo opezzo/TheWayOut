@@ -45,12 +45,14 @@ internal object HdExistingRangerParitySheets {
                 HdRangerAnimState.BLOCK_REACTION to SheetRef(R.drawable.hd_anim_ninja_crimson_block_reaction, "hd_anim_ninja_crimson_block_reaction", "b37813452bd74f9b401e029f4b6643ef", "Aegis Guard Brace"),
                 HdRangerAnimState.COMBO_SEQUENCE to SheetRef(R.drawable.hd_anim_ninja_crimson_combo_sequence, "hd_anim_ninja_crimson_combo_sequence", "e91239cd376a12c8e34c6c500d95c500", "Crimson Thunder Staff Chain"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_ninja_crimson_entrance, "hd_anim_ninja_crimson_entrance", "df69f66e7a9718522c778459c52ac3d5", "Thunder Lightning Drop Entrance"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_ninja_crimson_mode_transform, "hd_anim_ninja_crimson_mode_transform", "3135202ae7ee3c9945db12897197b09a", "Crimson Thunder Battlized Transformation"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_ninja_crimson_roll_call, "hd_anim_ninja_crimson_roll_call", "3ada95eaa64c6ac1566891d6d1da9128", "Power of Thunder! Crimson Ranger Roll Call"),
             )),
             "ninja_navy" to ParityDef(HdVfxCueType.RANGER_THUNDER_ARC, HdVfxCueType.RANGER_SEISMIC_CRUSH, linkedMapOf(
                 HdRangerAnimState.BLOCK_REACTION to SheetRef(R.drawable.hd_anim_ninja_navy_block_reaction, "hd_anim_ninja_navy_block_reaction", "694d1c02b8f1ae71e03d24e9c895f477", "Aegis Guard Brace"),
                 HdRangerAnimState.COMBO_SEQUENCE to SheetRef(R.drawable.hd_anim_ninja_navy_combo_sequence, "hd_anim_ninja_navy_combo_sequence", "8c250a6e43f8fd8470bc420f576a6aaf", "Navy Antler Impact Chain"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_ninja_navy_entrance, "hd_anim_ninja_navy_entrance", "da6647264d25ab97cadd0d4e62bb7f8b", "Storm Surge Heavy Entrance"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_ninja_navy_mode_transform, "hd_anim_ninja_navy_mode_transform", "e1120b4bed6ddcbe3b61159c990e2b17", "Navy Thunder Battlized Transformation"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_ninja_navy_roll_call, "hd_anim_ninja_navy_roll_call", "fc2da6cefc639e95742d7fe7c028510b", "Power of Thunder! Navy Ranger Roll Call"),
             )),
             "ninja_red" to ParityDef(HdVfxCueType.RANGER_WIND_CYCLONE, HdVfxCueType.RANGER_PYRO_FLARE, linkedMapOf(
@@ -171,12 +173,14 @@ internal object HdExistingRangerParitySheets {
                 HdRangerAnimState.BLOCK_REACTION to SheetRef(R.drawable.hd_anim_mystic_blue_block_reaction, "hd_anim_mystic_blue_block_reaction", "a440d679128c9567e1c61d152504a1a4", "Aegis Guard Brace"),
                 HdRangerAnimState.COMBO_SEQUENCE to SheetRef(R.drawable.hd_anim_mystic_blue_combo_sequence, "hd_anim_mystic_blue_combo_sequence", "f1d5d42c0aa6f3dd463f0dbf766e05c6", "Magi Staff Water-Spiral Chain"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mystic_blue_entrance, "hd_anim_mystic_blue_entrance", "e712367c996b613220035764d72de80f", "Fluid as the Sea! Mist Drift Entrance"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mystic_blue_mode_transform, "hd_anim_mystic_blue_mode_transform", "4b144e74f0bf24fba2dc965ea170b0d3", "Legend Warrior Mermaid Mode Transformation"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mystic_blue_roll_call, "hd_anim_mystic_blue_roll_call", "adf0e4d994791525d72940e2285f26cd", "Fluid as the Sea! Blue Mystic Ranger Roll Call"),
             )),
             "mystic_green" to ParityDef(HdVfxCueType.RANGER_SEISMIC_CRUSH, HdVfxCueType.RANGER_WEAPON_SLASH, linkedMapOf(
                 HdRangerAnimState.BLOCK_REACTION to SheetRef(R.drawable.hd_anim_mystic_green_block_reaction, "hd_anim_mystic_green_block_reaction", "2a7bc0ae48b0412f426d08329cb755cf", "Aegis Guard Brace"),
                 HdRangerAnimState.COMBO_SEQUENCE to SheetRef(R.drawable.hd_anim_mystic_green_combo_sequence, "hd_anim_mystic_green_combo_sequence", "b7605fda6e618f29a82aff6c0e26fe47", "Magi Staff Axe Vine-Cleave Chain"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mystic_green_entrance, "hd_anim_mystic_green_entrance", "d5685a21ae3b9d63f18c7ed1e813f63a", "Strong as a Tree! Root-Rise Entrance"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mystic_green_mode_transform, "hd_anim_mystic_green_mode_transform", "bc0d56e3fa7079c23b213efa8a36d753", "Legend Warrior Minotaur Mode Transformation"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mystic_green_roll_call, "hd_anim_mystic_green_roll_call", "5e6f50d5c8ca5ed9ee977f0726f9585e", "Strong as a Tree! Green Mystic Ranger Roll Call"),
             )),
             "mystic_gold_ancient" to ParityDef(HdVfxCueType.RANGER_SOLAR_SEAL, HdVfxCueType.RANGER_PYRO_FLARE, linkedMapOf(

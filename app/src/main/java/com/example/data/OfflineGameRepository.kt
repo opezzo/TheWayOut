@@ -3080,11 +3080,13 @@ class OfflineGameRepository(
         profile: PlayerProfile,
         offerId: String,
         quantity: Int,
+        paymentCurrency: com.example.model.CredExchangePaymentCurrency,
     ): Result<com.example.model.CredExchangeReceipt> = mutateSnapshot { snap ->
         val applied = com.example.model.CredResourceExchangeCatalog.applyExchange(
             profile = snap.profile.toDomain(),
             offerId = offerId,
             quantity = quantity,
+            paymentCurrency = paymentCurrency,
         ).getOrThrow()
         val u = applied.updatedProfile
         val nextDto = snap.profile.copy(

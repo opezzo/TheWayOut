@@ -4260,7 +4260,23 @@ class CombatViewModel : ViewModel() {
             return
         }
 
-        val spec = com.example.model.RangerModeChangeCatalog.specFor(activeAlly.id) ?: return
+        val catalogSpecs = com.example.model.RangerModeChangeCatalog.specsFor(activeAlly.id)
+        if (catalogSpecs.isEmpty()) return
+        val unlockedSpecs = if (activeAlly.unlockedModeChangeSuitIds.isNotEmpty()) {
+            catalogSpecs.filter { spec ->
+                activeAlly.unlockedModeChangeSuitIds.any { it.equals(spec.transformedSuitFormId, ignoreCase = true) }
+            }
+        } else if (activeAlly.modeChangeUnlocked) {
+            val profileUnlocked = com.example.model.RangerModeChangeCatalog.unlockedSpecsFor(activeAlly.id, activeProfileSnapshot)
+            profileUnlocked.ifEmpty { catalogSpecs }
+        } else {
+            emptyList()
+        }
+        val spec = if (!targetFormId.isNullOrBlank()) {
+            unlockedSpecs.firstOrNull { it.transformedSuitFormId.equals(targetFormId, ignoreCase = true) }
+        } else {
+            unlockedSpecs.firstOrNull()
+        } ?: return
         if (!activeAlly.modeChangeUnlocked || activeAlly.isModeChanged || activeAlly.modeChangeCharge < spec.maxCharge) return
 
         viewModelScope.launch {
@@ -7664,6 +7680,11 @@ class CombatViewModel : ViewModel() {
                 com.example.model.RangerModeChangeCatalog.isModeChangeUnlocked(def.id, profile)
             } else {
                 false
+            },
+            unlockedModeChangeSuitIds = if (isAlly) {
+                com.example.model.RangerModeChangeCatalog.unlockedSpecsFor(def.id, profile).map { it.transformedSuitFormId }
+            } else {
+                emptyList()
             },
             equippedAlternateWeaponId = equippedAltWeaponId,
             equippedAuraId = if (isAlly && profile != null) com.example.model.ProfileCatalog.effectiveVfxForRanger(profile, def.id) else "",

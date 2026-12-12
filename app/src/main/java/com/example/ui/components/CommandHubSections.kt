@@ -62,12 +62,15 @@ import com.example.model.BattlePassCatalog
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
+import com.example.model.MachineAlternateWeaponDef
 import com.example.model.MachineWeaponCatalog
 import com.example.model.MoveProgressionCatalog
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
 import com.example.model.PlayerInventory
 import com.example.model.PlayerProfile
+import com.example.model.PrefixWeaponPolicyRegistry
+import com.example.model.PrefixWeaponSource
 import com.example.model.SavedFormationManager
 import com.example.model.SeasonalPassProgressSnapshot
 import com.example.model.TacticalGridEngine
@@ -125,14 +128,15 @@ fun CommandRangerTeamOverviewCard(
         } ?: GameCatalog.getZord(profile.activeZordId)?.name ?: "No Zord Assigned"
     }
 
-    Surface(
-        color = SteelSurface,
-        border = BorderStroke(1.2.dp, BorderSteel),
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("command_team_overview_card"),
-    ) {
+    Box(modifier = modifier.fillMaxWidth().testTag("command_ranger_team_overview")) {
+        Surface(
+            color = SteelSurface,
+            border = BorderStroke(1.2.dp, BorderSteel),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("command_team_overview_card"),
+        ) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -200,51 +204,145 @@ fun CommandRangerTeamOverviewCard(
                 }
             }
 
-            if (squadMembers.isEmpty()) {
-                Text(
-                    text = "No Rangers deployed yet. Tap EDIT SQUAD to build your 6v6 formation.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                )
-            } else {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    squadMembers.forEach { (def, owned) ->
-                        val slot = profile.squadFormation[def.id] ?: 0
-                        val rowTag = if (TacticalGridEngine.isFrontSlot(slot)) "F" else "B"
-                        Surface(
-                            color = CommandDeck,
-                            border = BorderStroke(1.dp, def.color.copy(alpha = 0.65f)),
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            val slotAssignments = remember(profile.squadIds, profile.squadFormation, rangers) {
+                val slots = arrayOfNulls<Pair<com.example.model.RangerDef, OwnedRanger?>>(6)
+                val unassigned = mutableListOf<Pair<com.example.model.RangerDef, OwnedRanger?>>()
+                squadMembers.forEach { entry ->
+                    val preferredSlot = profile.squadFormation[entry.first.id]
+                    if (preferredSlot != null && preferredSlot in 0..5 && slots[preferredSlot] == null) {
+                        slots[preferredSlot] = entry
+                    } else {
+                        unassigned.add(entry)
+                    }
+                }
+                var cursor = 0
+                unassigned.forEach { entry ->
+                    while (cursor < 6 && slots[cursor] != null) cursor++
+                    if (cursor < 6) {
+                        slots[cursor] = entry
+                        cursor++
+                    }
+                }
+                slots.toList()
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("command_team_slots_grid"),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(0..2, 3..5).forEach { rowRange ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        rowRange.forEach { slotIndex ->
+                            val assigned = slotAssignments[slotIndex]
+                            val isFront = TacticalGridEngine.isFrontSlot(slotIndex)
+                            val slotBadge = if (isFront) "F${slotIndex + 1}" else "B${slotIndex - 2}"
+                            val rowAccent = if (isFront) ArcadeNeonCyan else ShadowViolet
+                            val borderColor = assigned?.first?.color?.copy(alpha = 0.65f)
+                                ?: BorderSteel.copy(alpha = 0.55f)
+
+                            Surface(
+                                onClick = onManageTeam,
+                                color = if (assigned != null) CommandDeck else ObsidianVoid.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, borderColor),
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(74.dp)
+                                    .testTag("command_team_slot_$slotIndex"),
                             ) {
-                                RangerPortraitThumbnail(
-                                    rangerId = def.id,
-                                    rangerName = def.name,
-                                    accentColor = def.color,
-                                    size = 24.dp,
-                                )
-                                Column {
-                                    Text(
-                                        text = def.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "[$rowTag] Lv.${owned?.level ?: 1} • ${owned?.stars ?: 1}★",
-                                        fontSize = 10.sp,
-                                        color = def.color,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = slotBadge,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = rowAccent,
+                                        )
+                                        if (assigned != null) {
+                                            Text(
+                                                text = "${assigned.second?.stars ?: 1}★",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MorphinGold,
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "OPEN",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextSecondary.copy(alpha = 0.7f),
+                                            )
+                                        }
+                                    }
+
+                                    if (assigned != null) {
+                                        val (def, owned) = assigned
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            RangerPortraitThumbnail(
+                                                rangerId = def.id,
+                                                rangerName = def.name,
+                                                accentColor = def.color,
+                                                size = 26.dp,
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = def.name,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = "Lv.${owned?.level ?: 1}",
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 12.sp,
+                                                    color = def.color,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Text(
+                                                text = "Empty Slot",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "Tap to assign",
+                                                fontSize = 9.sp,
+                                                color = TextSecondary.copy(alpha = 0.65f),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -252,6 +350,7 @@ fun CommandRangerTeamOverviewCard(
                 }
             }
         }
+    }
     }
 }
 
@@ -314,7 +413,7 @@ fun CommandInventorySummaryCard(
                             color = TextPrimary,
                         )
                         Text(
-                            text = "Materials, Color Crystals, Suits & Machine Weapons",
+                            text = "Materials, Color Crystals, Suits & Gear",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )
@@ -407,16 +506,17 @@ fun CommandEnlargedSeasonPassBanner(
         }
     }
 
-    Surface(
-        onClick = onClick,
-        color = Color.Transparent,
-        border = BorderStroke(1.6.dp, if (claimableCount > 0) ArcadeNeonGold else MorphinGold.copy(alpha = 0.72f)),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 112.dp)
-            .testTag("command_season_pass_banner"),
-    ) {
+    Box(modifier = modifier.fillMaxWidth().testTag("directive_morphin_pass")) {
+        Surface(
+            onClick = onClick,
+            color = Color.Transparent,
+            border = BorderStroke(1.6.dp, if (claimableCount > 0) ArcadeNeonGold else MorphinGold.copy(alpha = 0.72f)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 112.dp)
+                .testTag("command_season_pass_banner"),
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -525,6 +625,7 @@ fun CommandEnlargedSeasonPassBanner(
             }
         }
     }
+    }
 }
 
 /**
@@ -538,59 +639,61 @@ fun CommandCombinedLeaderboardCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        color = SteelSurface,
-        border = BorderStroke(1.2.dp, CyberCyan.copy(alpha = 0.55f)),
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .testTag("command_combined_leaderboard_button"),
-    ) {
-        Row(
+    Box(modifier = modifier.fillMaxWidth().testTag("directive_leaderboards")) {
+        Surface(
+            onClick = onClick,
+            color = SteelSurface,
+            border = BorderStroke(1.2.dp, CyberCyan.copy(alpha = 0.55f)),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .heightIn(min = 60.dp)
+                .testTag("command_combined_leaderboard_button"),
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = null,
-                    tint = MorphinGold,
-                    modifier = Modifier.size(22.dp),
-                )
-                Column {
-                    Text(
-                        text = "LEADERBOARDS (GLOBAL & FRIENDS)",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = null,
+                        tint = MorphinGold,
+                        modifier = Modifier.size(22.dp),
                     )
-                    Text(
-                        text = "PvE Tower Score $towerScore • $friendCount Friends Connected",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyberCyan,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column {
+                        Text(
+                            text = "LEADERBOARDS (GLOBAL & FRIENDS)",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "PvE Tower Score $towerScore • $friendCount Friends Connected",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = "Open Leaderboards",
+                    tint = CyberCyan,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            Icon(
-                imageVector = Icons.Filled.ChevronRight,
-                contentDescription = "Open Leaderboards",
-                tint = CyberCyan,
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }
@@ -603,57 +706,59 @@ fun CommandAlpha5GuideCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        color = Color(0xFF142230),
-        border = BorderStroke(1.3.dp, ArcadeNeonCyan.copy(alpha = 0.72f)),
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 62.dp)
-            .testTag("command_alpha5_guide_button"),
-    ) {
-        Row(
+    Box(modifier = modifier.fillMaxWidth().testTag("directive_alpha_5")) {
+        Surface(
+            onClick = onClick,
+            color = Color(0xFF142230),
+            border = BorderStroke(1.3.dp, ArcadeNeonCyan.copy(alpha = 0.72f)),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .heightIn(min = 62.dp)
+                .testTag("command_alpha5_guide_button"),
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.AutoAwesome,
-                    contentDescription = null,
-                    tint = ArcadeNeonCyan,
-                    modifier = Modifier.size(22.dp),
-                )
-                Column {
-                    Text(
-                        text = "ALPHA 5 — COMMAND GUIDE",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ArcadeNeonCyan,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = ArcadeNeonCyan,
+                        modifier = Modifier.size(22.dp),
                     )
-                    Text(
-                        text = "Ask about your squad, Zords, Towers, Terra Venture, or next upgrades",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column {
+                        Text(
+                            text = "ALPHA 5 — COMMAND GUIDE",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ArcadeNeonCyan,
+                        )
+                        Text(
+                            text = "Ask about your squad, Zords, Towers, Terra Venture, or next upgrades",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = "Open Alpha 5 Command Guide",
+                    tint = ArcadeNeonCyan,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            Icon(
-                imageVector = Icons.Filled.ChevronRight,
-                contentDescription = "Open Alpha 5 Command Guide",
-                tint = ArcadeNeonCyan,
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }
@@ -669,58 +774,71 @@ fun CommandAccountUtilitiesRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("command_account_utilities_row"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Surface(
-            onClick = onOpenCodex,
-            color = SteelSurface,
-            border = BorderStroke(1.2.dp, ArcadeNeonCyan.copy(alpha = 0.6f)),
-            shape = RoundedCornerShape(12.dp),
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 56.dp)
-                .testTag("command_open_codex_button"),
+                .testTag("command_codex_button"),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                onClick = onOpenCodex,
+                color = SteelSurface,
+                border = BorderStroke(1.2.dp, ArcadeNeonCyan.copy(alpha = 0.6f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .testTag("command_open_codex_button"),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.MenuBook,
-                    contentDescription = "Open Combat Codex",
-                    tint = ArcadeNeonCyan,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column {
-                    Text(
-                        text = "COMBAT CODEX",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MenuBook,
+                        contentDescription = "Open Combat Codex",
+                        tint = ArcadeNeonCyan,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = "Intel & Weaknesses",
-                        fontSize = 10.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                    )
+                    Column {
+                        Text(
+                            text = "COMBAT CODEX",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                        )
+                        Text(
+                            text = "Intel & Weaknesses",
+                            fontSize = 10.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
 
-        Surface(
-            onClick = onOpenSettings,
-            color = SteelSurface,
-            border = BorderStroke(1.2.dp, if (isOfflineMode) RangerYellow.copy(alpha = 0.7f) else BorderSteel),
-            shape = RoundedCornerShape(12.dp),
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 56.dp)
-                .testTag("command_open_settings_button"),
+                .testTag("command_settings_button"),
         ) {
+            Surface(
+                onClick = onOpenSettings,
+                color = SteelSurface,
+                border = BorderStroke(1.2.dp, if (isOfflineMode) RangerYellow.copy(alpha = 0.7f) else BorderSteel),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .testTag("command_open_settings_button"),
+            ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -749,6 +867,7 @@ fun CommandAccountUtilitiesRow(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -990,19 +1109,31 @@ fun CommandInventoryModal(
                         }
 
                         else -> {
+                            val unlockedSuits = profile.unlockedSuitIds.distinct().mapNotNull { id ->
+                                BattlePassCatalog.getSuitForm(id)
+                            }
+                            val unlockedWeaponIds = profile.unlockedMachineWeaponIds.distinct()
+                            val machineEmpireWeapons = unlockedWeaponIds
+                                .filter { PrefixWeaponPolicyRegistry.sourceForWeaponId(it) == PrefixWeaponSource.GRID_DUNGEON }
+                                .mapNotNull { MachineWeaponCatalog.weaponById(it) }
+                            val specOpsWeapons = unlockedWeaponIds
+                                .filter { PrefixWeaponPolicyRegistry.sourceForWeaponId(it) == PrefixWeaponSource.SPECIAL_OPS }
+                                .mapNotNull { MachineWeaponCatalog.weaponById(it) }
+                            val masteredWeapons = unlockedWeaponIds
+                                .filter { PrefixWeaponPolicyRegistry.sourceForWeaponId(it) == PrefixWeaponSource.TERRA_VENTURE_MASTERED }
+                                .mapNotNull { MachineWeaponCatalog.weaponById(it) }
+                            val equippedWeaponIds = profile.equippedMachineWeapons.values.toSet()
+
                             item(key = "inv_suits_header") {
                                 Text(
-                                    text = "UNLOCKED SUIT FORMS (${profile.unlockedSuitIds.size})",
+                                    text = "UNLOCKED SUIT FORMS (${unlockedSuits.size})",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MorphinGold,
                                 )
                             }
                             item(key = "inv_suits_list") {
-                                val suits = profile.unlockedSuitIds.mapNotNull { id ->
-                                    BattlePassCatalog.getSuitForm(id)
-                                }
-                                if (suits.isEmpty()) {
+                                if (unlockedSuits.isEmpty()) {
                                     Text(
                                         text = "No alternate Suit Forms unlocked yet. Earn Suit Forms in the Season Pass and Cred Shop.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -1013,7 +1144,7 @@ fun CommandInventoryModal(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        suits.forEach { suit ->
+                                        unlockedSuits.forEach { suit ->
                                             val isEquipped = profile.equippedSuits[suit.rangerId] == suit.id
                                             Surface(
                                                 color = CommandDeck,
@@ -1038,67 +1169,182 @@ fun CommandInventoryModal(
                                     }
                                 }
                             }
-                            item(key = "inv_weapons_header") {
+                            item(key = "inv_machine_weapons_section") {
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "MACHINE EMPIRE WEAPONS (${profile.unlockedMachineWeaponIds.size})",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = ShadowViolet,
+                                VaultWeaponCategorySection(
+                                    title = "MACHINE EMPIRE WEAPONS (${machineEmpireWeapons.size})",
+                                    subtitle = "Grid Dungeons • Machine Moon Base & Challenge Drops",
+                                    accent = ShadowViolet,
+                                    weapons = machineEmpireWeapons,
+                                    equippedWeaponIds = equippedWeaponIds,
+                                    emptyMessage = "No Machine Empire weapons acquired yet. Clear bosses in Grid Dungeons (Machine Moon Base) to earn them.",
+                                    sectionTestTag = "vault_machine_empire_weapons_section",
+                                    onOpenRoster = onOpenRoster,
                                 )
                             }
-                            item(key = "inv_weapons_list") {
-                                val weapons = profile.unlockedMachineWeaponIds.mapNotNull { id ->
-                                    MachineWeaponCatalog.weaponById(id)
-                                }
-                                if (weapons.isEmpty()) {
+                            item(key = "inv_spec_ops_weapons_section") {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                VaultWeaponCategorySection(
+                                    title = "SPEC OPS WEAPONS (${specOpsWeapons.size})",
+                                    subtitle = "Special Ops • Black-Ops Missions & Endless Arena",
+                                    accent = ArcadeNeonCyan,
+                                    weapons = specOpsWeapons,
+                                    equippedWeaponIds = equippedWeaponIds,
+                                    emptyMessage = "No Spec Ops weapons acquired yet. Clear Master Special Ops missions and Endless Arena milestones to earn them.",
+                                    sectionTestTag = "vault_spec_ops_weapons_section",
+                                    onOpenRoster = onOpenRoster,
+                                )
+                            }
+                            item(key = "inv_mastered_weapons_section") {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                VaultWeaponCategorySection(
+                                    title = "MASTERED WEAPONS (${masteredWeapons.size})",
+                                    subtitle = "Terra Venture • Morphin Master Sanctuary Milestones",
+                                    accent = MorphinGold,
+                                    weapons = masteredWeapons,
+                                    equippedWeaponIds = equippedWeaponIds,
+                                    emptyMessage = "No Mastered weapons forged yet. Reach Lv.25, Lv.55, and Lv.85 with Morphin Masters in Terra Venture Sanctuary.",
+                                    sectionTestTag = "vault_mastered_weapons_section",
+                                    onOpenRoster = onOpenRoster,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultWeaponCategorySection(
+    title: String,
+    subtitle: String,
+    accent: Color,
+    weapons: List<MachineAlternateWeaponDef>,
+    equippedWeaponIds: Set<String>,
+    emptyMessage: String,
+    sectionTestTag: String,
+    onOpenRoster: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(sectionTestTag),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+            )
+        }
+        if (weapons.isEmpty()) {
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, BorderSteel.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = emptyMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(10.dp),
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                weapons.forEach { w ->
+                    val isEquipped = w.id in equippedWeaponIds
+                    val reg = PrefixWeaponPolicyRegistry.registrationForWeaponId(w.id)
+                    val rangerName = GameCatalog.getRanger(w.rangerId)?.name
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(
+                            width = if (isEquipped) 1.4.dp else 1.dp,
+                            color = if (isEquipped) MorphinGold else accent.copy(alpha = 0.65f),
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenRoster)
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
                                     Text(
-                                        text = "No Machine Empire weapons acquired yet. Clear bosses in Grid Dungeons (Machine Moon Base) to earn them.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary,
+                                        text = w.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isEquipped) MorphinGold else TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        weapons.forEach { w ->
-                                            Surface(
-                                                color = CommandDeck,
-                                                border = BorderStroke(1.dp, ShadowViolet.copy(alpha = 0.65f)),
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.fillMaxWidth(),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable(onClick = onOpenRoster)
-                                                        .padding(10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            text = w.name,
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = TextPrimary,
-                                                        )
-                                                        Text(
-                                                            text = w.subtitle,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MetallicSilver,
-                                                        )
-                                                    }
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Shield,
-                                                        contentDescription = null,
-                                                        tint = ShadowViolet,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            }
+                                    if (reg != null) {
+                                        Surface(
+                                            color = accent.copy(alpha = 0.16f),
+                                            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.6f)),
+                                            shape = RoundedCornerShape(5.dp),
+                                        ) {
+                                            Text(
+                                                text = reg.prefixLabel.uppercase(),
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = accent,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            )
                                         }
                                     }
                                 }
+                                Text(
+                                    text = buildString {
+                                        if (!rangerName.isNullOrBlank()) {
+                                            append(rangerName)
+                                            append(" • ")
+                                        }
+                                        append(w.subtitle)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MetallicSilver,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (isEquipped) {
+                                    Text(
+                                        text = "EQUIPPED",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = DragonEmerald,
+                                    )
+                                }
                             }
+                            Icon(
+                                imageVector = Icons.Filled.Shield,
+                                contentDescription = w.name,
+                                tint = if (isEquipped) MorphinGold else accent,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }

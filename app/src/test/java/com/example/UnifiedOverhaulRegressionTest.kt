@@ -12,6 +12,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
@@ -203,11 +205,11 @@ class UnifiedOverhaulRegressionTest {
         val beforeCoins = data.profile.powerCoins
         val beforeSquad = data.profile.squadIds.toList()
 
-        val navTopics = Alpha5KnowledgeBase.selectRelevantTopics("Where do I find Inventory, Settings, and Leaderboards?")
+        val navTopics = Alpha5KnowledgeBase.detectTopics("Where do I find Inventory, Settings, and Leaderboards?")
         assertTrue(Alpha5KnowledgeTopic.NAVIGATION_AND_UI in navTopics)
         assertTrue(navTopics.size <= 3)
 
-        val zordTopics = Alpha5KnowledgeBase.selectRelevantTopics("How does Torozord Mode Change and Carrier Zord deployment work?")
+        val zordTopics = Alpha5KnowledgeBase.detectTopics("How does Torozord Mode Change and Carrier Zord deployment work?")
         assertTrue(Alpha5KnowledgeTopic.ZORDS_AND_MODE_CHANGE in zordTopics)
 
         val snapshot = Alpha5PlayerContextBuilder.buildPlayerSnapshot(
@@ -252,13 +254,13 @@ class UnifiedOverhaulRegressionTest {
             ),
         )
         assertTrue(enqueued)
-        assertTrue(director.isMissionResultActiveFor(bid))
+        assertTrue(director.hasActiveOrCompletedBattleResult(bid))
 
         composeRule.setContent {
             RangerSagaTheme {
                 Box(modifier = Modifier.size(412.dp, 892.dp)) {
                     // Mutually exclusive: legacy BattleResultOverlay is suppressed while LGN owns result
-                    val showLegacy = !director.isMissionResultActiveFor(bid)
+                    val showLegacy = !director.hasActiveOrCompletedBattleResult(bid)
                     if (showLegacy) {
                         BattleResultOverlay(summary = summary, onContinue = { exitCount++ })
                     }
@@ -355,7 +357,7 @@ class UnifiedOverhaulRegressionTest {
                 // Force recomposition trigger
                 val trigger = recompositionTrigger
                 LaunchedEffect(trigger) {
-                    if (!director.isBattleInstanceHandled(bid)) {
+                    if (!director.hasActiveOrCompletedBattleResult(bid)) {
                         director.enqueue(
                             PresentationEventAdapters.forAuthoritativeBattleResult(
                                 battleInstanceId = bid,
@@ -371,7 +373,7 @@ class UnifiedOverhaulRegressionTest {
             }
         }
         composeRule.waitForIdle()
-        assertTrue(director.isMissionResultActiveFor(bid))
+        assertTrue(director.hasActiveOrCompletedBattleResult(bid))
 
         // Scenario 9: Lifecycle pause & resume preserves active state without double-awarding
         director.onLifecyclePause()
@@ -423,7 +425,7 @@ class UnifiedOverhaulRegressionTest {
         composeRule.setContent {
             RangerSagaTheme {
                 Box(modifier = Modifier.size(412.dp, 892.dp)) {
-                    val useLegacyFallback = lgnFailed && !director.isMissionResultActiveFor(bid)
+                    val useLegacyFallback = lgnFailed && !director.hasActiveOrCompletedBattleResult(bid)
                     if (useLegacyFallback) {
                         BattleResultOverlay(
                             summary = summary,
@@ -466,9 +468,9 @@ class UnifiedOverhaulRegressionTest {
                 PresentationEventAdapters.forAuthoritativeBattleResult(
                     battleInstanceId = towerBid,
                     summary = towerSummary,
-                    canGoNextTowerFloor = true,
+                    canAdvanceTowerFloor = true,
                     onContinue = { exitCalled++ },
-                    onNextTowerFloor = {
+                    onAdvanceTowerFloor = {
                         nextFloorCalled++
                         director.dismissActiveForTransition()
                     },
@@ -490,7 +492,7 @@ class UnifiedOverhaulRegressionTest {
         assertEquals(1, nextFloorCalled)
         assertEquals(0, exitCalled)
         assertNull(director.state.value.activeEvent)
-        assertTrue(director.isBattleInstanceHandled(towerBid))
+        assertTrue(director.hasActiveOrCompletedBattleResult(towerBid))
 
         // 11b: Act Mission victory transitions cleanly into Level 4 Act Outro (never a second mission-complete card)
         val outroScene = requireNotNull(

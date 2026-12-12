@@ -657,6 +657,122 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
         assertEquals(3, modeChange.alternateMoves.size)
     }
 
+    @Test
+    fun thunderRangersBattlizedModes_approvedOptionBSpritesCannonsAndModeChangeResolveCleanly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+
+        listOf(
+            "ninja_crimson" to "suit_ninja_crimson_plate",
+            "ninja_navy" to "suit_ninja_navy_plate",
+        ).forEach { (rangerId, suitId) ->
+            val baseSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, null)
+            val battlizedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
+            assertNotNull("$rangerId base artwork must resolve", baseSpec)
+            assertNotNull("$suitId battlized artwork must resolve", battlizedSpec)
+            assertTrue(
+                "$suitId sprite must differ from base $rangerId sprite",
+                baseSpec!!.spriteDrawableRes != battlizedSpec!!.spriteDrawableRes,
+            )
+            assertTrue(
+                "$suitId beetle cannon weapon must differ from base $rangerId weapon",
+                baseSpec.weaponDrawableRes != battlizedSpec.weaponDrawableRes,
+            )
+
+            val expectedSprites = listOf(
+                battlizedSpec.spriteDrawableRes to 1024,
+                battlizedSpec.weaponDrawableRes to 512,
+                battlizedSpec.helmetBustDrawableRes!! to 256,
+            )
+            expectedSprites.forEach { (resId, expectedDim) ->
+                val bmp = BitmapFactory.decodeResource(context.resources, resId, opts)
+                assertNotNull("Drawable $resId failed to decode for $suitId", bmp)
+                assertEquals("$suitId drawable $resId width mismatch", expectedDim, bmp.width)
+                assertEquals("$suitId drawable $resId height mismatch", expectedDim, bmp.height)
+                assertEquals("$suitId drawable $resId top-left corner must be transparent", 0, (bmp.getPixel(0, 0) ushr 24) and 0xFF)
+                assertEquals(
+                    "$suitId drawable $resId top-right corner must be transparent",
+                    0,
+                    (bmp.getPixel(bmp.width - 1, 0) ushr 24) and 0xFF,
+                )
+            }
+
+            val suitForm = BattlePassCatalog.suitForms.find { it.id == suitId }
+            assertNotNull("$suitId must exist in BattlePassCatalog.suitForms", suitForm)
+            assertTrue("$suitId must be flagged isModeChangeForm = true", suitForm!!.isModeChangeForm)
+
+            val modeSpec = RangerModeChangeCatalog.specFor(rangerId)
+            assertNotNull("$rangerId must have a Mode Change spec", modeSpec)
+            assertEquals(suitId, modeSpec!!.transformedSuitFormId)
+            assertEquals(3, modeSpec.alternateMoves.size)
+
+            val basePkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, null)
+            assertNotNull("$rangerId base package must exist", basePkg)
+            assertNotNull(
+                "$rangerId must expose drawn MODE_TRANSFORM sequence",
+                basePkg!!.sequences[HdRangerAnimState.MODE_TRANSFORM.stateKey],
+            )
+            val suitPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitId)
+            assertNotNull("$suitId animation package must resolve", suitPkg)
+            assertEquals(suitId, suitPkg!!.entityId)
+        }
+    }
+
+    @Test
+    fun mmprMetallicModeChanges_approvedOptionBSpritesHelmetsAndModeChangeResolveCleanly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+
+        assertTrue(BattlePassCatalog.suitForms.none { it.id == "suit_mmpr_red_metallic" })
+
+        listOf(
+            "mmpr_red" to "suit_mmpr_red_dragon_shield",
+            "mmpr_blue" to "suit_mmpr_blue_metallic",
+            "mmpr_pink" to "suit_mmpr_pink_metallic",
+            "mmpr_white" to "suit_mmpr_white_metallic",
+        ).forEach { (rangerId, suitId) ->
+            val baseSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, null)
+            val suitSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
+            assertNotNull("$rangerId base artwork must resolve", baseSpec)
+            assertNotNull("$suitId artwork must resolve", suitSpec)
+            assertTrue(
+                "$suitId sprite must differ from base $rangerId sprite",
+                baseSpec!!.spriteDrawableRes != suitSpec!!.spriteDrawableRes,
+            )
+
+            val spriteBmp = BitmapFactory.decodeResource(context.resources, suitSpec.spriteDrawableRes, opts)
+            assertNotNull("Sprite failed to decode for $suitId", spriteBmp)
+            assertEquals("$suitId sprite width mismatch", 1024, spriteBmp.width)
+            assertEquals("$suitId sprite height mismatch", 1024, spriteBmp.height)
+            assertEquals("$suitId sprite top-left must be transparent", 0, (spriteBmp.getPixel(0, 0) ushr 24) and 0xFF)
+            assertEquals("$suitId sprite top-right must be transparent", 0, (spriteBmp.getPixel(spriteBmp.width - 1, 0) ushr 24) and 0xFF)
+
+            val helmetBmp = BitmapFactory.decodeResource(context.resources, suitSpec.helmetBustDrawableRes!!, opts)
+            assertNotNull("Helmet failed to decode for $suitId", helmetBmp)
+            assertEquals("$suitId helmet width mismatch", 256, helmetBmp.width)
+            assertEquals("$suitId helmet height mismatch", 256, helmetBmp.height)
+            assertEquals("$suitId helmet top-left must be transparent", 0, (helmetBmp.getPixel(0, 0) ushr 24) and 0xFF)
+
+            val suitForm = BattlePassCatalog.suitForms.find { it.id == suitId }
+            assertNotNull("$suitId must exist in BattlePassCatalog.suitForms", suitForm)
+            assertTrue("$suitId must be flagged isModeChangeForm = true", suitForm!!.isModeChangeForm)
+
+            val modeSpec = RangerModeChangeCatalog.specFor(rangerId)
+            assertNotNull("$rangerId must have a Mode Change spec", modeSpec)
+            assertEquals(suitId, modeSpec!!.transformedSuitFormId)
+
+            val basePkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, null)
+            assertNotNull("$rangerId base package must exist", basePkg)
+            assertNotNull(
+                "$rangerId must expose drawn MODE_TRANSFORM sequence",
+                basePkg!!.sequences[HdRangerAnimState.MODE_TRANSFORM.stateKey],
+            )
+            val suitPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitId)
+            assertNotNull("$suitId animation package must resolve", suitPkg)
+            assertEquals(suitId, suitPkg!!.entityId)
+        }
+    }
+
     private fun countNonZeroPixelsInRect(
         buffer: PixelVfxBuffer,
         x0: Int,

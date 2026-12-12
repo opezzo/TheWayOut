@@ -562,7 +562,7 @@ class ExampleUnitTest {
 
         val dragonShieldSuit = BattlePassCatalog.getSuitForm("suit_mmpr_red_dragon_shield")
         assertNotNull(dragonShieldSuit)
-        assertEquals("Dragon Shield Red", dragonShieldSuit?.name)
+        assertEquals("Metallic Dragon Armor", dragonShieldSuit?.name)
 
         val squadAct = BattlePassCatalog.acts.first { it.id == "act_squad_assembly" }
         val squadProgress = BattlePassCatalog.evaluateActProgress(squadAct, profile, emptyList(), emptyList())

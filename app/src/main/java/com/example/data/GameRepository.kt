@@ -3734,11 +3734,16 @@ class GameRepository(
         profile: PlayerProfile,
         offerId: String,
         quantity: Int,
+        paymentCurrency: com.example.model.CredExchangePaymentCurrency,
     ): Result<com.example.model.CredExchangeReceipt> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         // Fast client-side pre-validation before opening transaction
-        com.example.model.CredResourceExchangeCatalog.applyExchange(profile, offerId, quantity)
-            .onFailure { return Result.failure(it) }
+        com.example.model.CredResourceExchangeCatalog.applyExchange(
+            profile = profile,
+            offerId = offerId,
+            quantity = quantity,
+            paymentCurrency = paymentCurrency,
+        ).onFailure { return Result.failure(it) }
         val userRef = db.collection("users").document(uid)
         return try {
             val receipt = db.runTransaction { tx ->
@@ -3748,12 +3753,18 @@ class GameRepository(
                     profile = liveProfile,
                     offerId = offerId,
                     quantity = quantity,
+                    paymentCurrency = paymentCurrency,
                 ).getOrThrow()
                 val updated = applied.updatedProfile
                 val updates = mutableMapOf<String, Any>(
-                    "gridCreds" to updated.gridCreds,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
+                when (paymentCurrency) {
+                    com.example.model.CredExchangePaymentCurrency.GRID_CREDS ->
+                        updates["gridCreds"] = updated.gridCreds
+                    com.example.model.CredExchangePaymentCurrency.MORPHIN_CRYSTALS ->
+                        updates["morphinCrystals"] = updated.morphinCrystals
+                }
                 val offer = applied.offer
                 when {
                     offer.gemColor != null && offer.gemTier != null ->

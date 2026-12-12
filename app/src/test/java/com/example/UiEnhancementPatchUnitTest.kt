@@ -157,7 +157,7 @@ class UiEnhancementPatchUnitTest {
 
     @Test
     fun allAlternateSuitFormsProduceDistinctVisualSpecsFromClassic() {
-        assertEquals(39, BattlePassCatalog.suitForms.size)
+        assertEquals(38, BattlePassCatalog.suitForms.size)
 
         BattlePassCatalog.suitForms.forEach { suit ->
             val classic = Hd2dRangerRegistry.resolve(suit.rangerId, suitFormId = null)
@@ -175,21 +175,13 @@ class UiEnhancementPatchUnitTest {
                 "suit_mmpr_red_dragon_shield" -> {
                     assertEquals(Hd2dChestStyle.DRAGON_SHIELD, alt.chestStyle)
                     assertTrue(alt.hasDragonArmorCuffs)
+                    assertTrue(alt.isMetallic)
                 }
-                "suit_mmpr_green_metallic", "suit_mmpr_red_metallic" -> {
+                "suit_mmpr_green_metallic", "suit_mmpr_blue_metallic", "suit_mmpr_pink_metallic", "suit_mmpr_white_metallic" -> {
                     assertTrue(alt.isMetallic)
                 }
                 "suit_dino_black_super" -> {
                     assertTrue(alt.hasShoulderSpikes)
-                }
-                "suit_mmpr_green_white_tiger" -> {
-                    assertEquals(Hd2dHelmetStyle.WHITE_TIGER, alt.helmetStyle)
-                    assertEquals(Hd2dChestStyle.WHITE_TIGER_SHIELD, alt.chestStyle)
-                    assertEquals(Hd2dWeaponStyle.SABA_SABER, alt.weaponStyle)
-                    assertTrue(alt.hasWhiteTigerTrim)
-                }
-                "suit_spd_shadow_swat" -> {
-                    assertTrue(alt.hasSwatTacticalVest)
                 }
                 "suit_jungle_purple_master" -> {
                     assertTrue(alt.hasWolfSpiritAura)
@@ -211,7 +203,7 @@ class UiEnhancementPatchUnitTest {
 
         val equippedSuits = mapOf(
             "mmpr_red" to "suit_mmpr_red_dragon_shield",
-            "mmpr_green" to "suit_mmpr_green_white_tiger",
+            "mmpr_green" to "suit_mmpr_green_metallic",
         )
         val profile = baseProfile.copy(
             squadIds = listOf("mmpr_red", "mmpr_green"),
@@ -233,7 +225,7 @@ class UiEnhancementPatchUnitTest {
             state.allies.first { it.id == "mmpr_red" }.suitFormId,
         )
         assertEquals(
-            "suit_mmpr_green_white_tiger",
+            "suit_mmpr_green_metallic",
             state.allies.first { it.id == "mmpr_green" }.suitFormId,
         )
 

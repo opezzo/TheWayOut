@@ -7,6 +7,7 @@ import com.example.model.CarrierZordCatalog
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.CodexRewardSection
+import com.example.model.CredExchangePaymentCurrency
 import com.example.model.CredExchangeReceipt
 import com.example.model.DailyMissionCatalog
 import com.example.model.ExpeditionCompletionReport
@@ -324,6 +325,7 @@ interface GameDataRepository {
         profile: PlayerProfile,
         offerId: String,
         quantity: Int,
+        paymentCurrency: CredExchangePaymentCurrency = CredExchangePaymentCurrency.GRID_CREDS,
     ): Result<CredExchangeReceipt>
     suspend fun equipRangerSuit(
         profile: PlayerProfile,

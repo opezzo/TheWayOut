@@ -239,6 +239,7 @@ data class CombatUnit(
     val modeChangeCharge: Int = 0,
     val isModeChanged: Boolean = false,
     val modeChangeUnlocked: Boolean = true,
+    val unlockedModeChangeSuitIds: List<String> = emptyList(),
     /** Remaining turns for Phantom Ranger's Optical Cloak (translucent invisible sprite + stealth evasion). */
     val phantomCloakTurns: Int = 0,
     val isTrialStoryUnit: Boolean = false,

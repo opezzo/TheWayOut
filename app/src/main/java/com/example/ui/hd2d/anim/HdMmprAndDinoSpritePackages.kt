@@ -26,6 +26,7 @@ internal object HdMmprAndDinoSpritePackages {
                 HdRangerAnimState.DEFEAT to SheetRef(R.drawable.hd_anim_mmpr_red_defeat, "hd_anim_mmpr_red_defeat", "c5e2421017d9aec40dc2f2638125a168", "Defeat"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_red_entrance, "hd_anim_mmpr_red_entrance", "8a9b6d37c2f86bffe0c4f4a964c9cd71", "Red Beam Teleport Touchdown"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_red_roll_call, "hd_anim_mmpr_red_roll_call", "89fffb4bb4c8ca9aec92fbd79a1a0aeb", "Tyrannosaurus! Red Ranger Roll Call"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mmpr_red_mode_transform, "hd_anim_mmpr_red_mode_transform", "f80e47ca924271a7f2594890838fec60", "Metallic Dragon Armor Ignition"),
             ),
         )
     }
@@ -51,6 +52,7 @@ internal object HdMmprAndDinoSpritePackages {
                 HdRangerAnimState.DEFEAT to SheetRef(R.drawable.hd_anim_mmpr_blue_defeat, "hd_anim_mmpr_blue_defeat", "b9f18dc0740b6e6b8a1516c57b866805", "Defeat"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_blue_entrance, "hd_anim_mmpr_blue_entrance", "2e3f75b140b2acbc3976c46800f32f91", "Blue Beam Tactical Touchdown"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_blue_roll_call, "hd_anim_mmpr_blue_roll_call", "eb451f7347720f57a7e4f415de503636", "Triceratops! Blue Ranger Roll Call"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mmpr_blue_mode_transform, "hd_anim_mmpr_blue_mode_transform", "e015871cb9a34e654a5b5e2c3763a60d", "Metallic Tricera Armor Ignition"),
             ),
         )
     }
@@ -76,6 +78,7 @@ internal object HdMmprAndDinoSpritePackages {
                 HdRangerAnimState.DEFEAT to SheetRef(R.drawable.hd_anim_mmpr_pink_defeat, "hd_anim_mmpr_pink_defeat", "9f3d4ef1d4e3b88485b0bee19a538bd0", "Defeat"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_pink_entrance, "hd_anim_mmpr_pink_entrance", "fb1c01421e573c59308a60cceec91e67", "Ptera Backflip Ribbon Entrance"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_pink_roll_call, "hd_anim_mmpr_pink_roll_call", "7a4d4f59a49a6d2835c82edcae67bffb", "Pterodactyl! Pink Ranger Roll Call"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mmpr_pink_mode_transform, "hd_anim_mmpr_pink_mode_transform", "0744a0d4fb5b1c2c9b06791961a60d38", "Metallic Pterodactyl Armor Ignition"),
             ),
         )
     }
@@ -101,6 +104,7 @@ internal object HdMmprAndDinoSpritePackages {
                 HdRangerAnimState.DEFEAT to SheetRef(R.drawable.hd_anim_mmpr_white_defeat, "hd_anim_mmpr_white_defeat", "b3c2bec1e63566ad9d7cec3be67294f2", "Defeat"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_white_entrance, "hd_anim_mmpr_white_entrance", "be41755367f242054e598b2035f7d08f", "White Light Descending Entrance"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_white_roll_call, "hd_anim_mmpr_white_roll_call", "fda19ffeec0818c5965a2c8e244b94db", "Tigerzord! White Ranger Roll Call"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mmpr_white_mode_transform, "hd_anim_mmpr_white_mode_transform", "3d36ec637e0563a73ed5a04eb68b5bb2", "Metallic White Tiger Armor Ignition"),
             ),
         )
     }

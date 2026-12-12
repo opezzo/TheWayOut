@@ -131,7 +131,7 @@ class UnifiedOverhaulUiRobolectricTest {
                     CommandEnlargedSeasonPassBanner(
                         snapshot = snap,
                         claimableCount = 2,
-                        nextRewardPreview = "Dragon Shield Red",
+                        nextRewardPreview = "Metallic Dragon Armor",
                         onClick = { openedPass++ },
                     )
                     CommandCombinedLeaderboardCard(

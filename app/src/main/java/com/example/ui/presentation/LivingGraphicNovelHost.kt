@@ -289,14 +289,15 @@ private fun Level2AnimatedReveal(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 520.dp),
+                .widthIn(max = 520.dp)
+                .then(if (event.missionResult != null) Modifier.testTag("lgn_mission_result_card") else Modifier),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Live Animated Graphic Header Stage
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(168.dp),
+                        .height(130.dp),
                 ) {
                     LivingGraphicNovelSceneCanvas(
                         scene = scene,
@@ -327,10 +328,10 @@ private fun Level2AnimatedReveal(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 460.dp)
+                        .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = scene.title,
@@ -410,34 +411,48 @@ private fun Level2AnimatedReveal(
                             }
                         }
                     }
+                }
 
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val mr = event.missionResult
                     if (mr != null && mr.canAdvanceTowerFloor && mr.onAdvanceTowerFloor != null) {
-                        Button(
-                            onClick = mr.onAdvanceTowerFloor,
-                            enabled = !mr.isAdvancingTowerFloor,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MorphinGold,
-                                contentColor = ObsidianVoid,
-                            ),
-                            shape = RoundedCornerShape(10.dp),
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("lgn_next_tower_floor_button"),
+                                .testTag("lgn_mission_next_floor_button"),
                         ) {
-                            if (mr.isAdvancingTowerFloor) {
-                                CircularProgressIndicator(
-                                    color = ObsidianVoid,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("SAVING FLOOR PROGRESS...", fontWeight = FontWeight.ExtraBold)
-                            } else {
-                                Text(
-                                    text = if (!mr.towerAdvanceError.isNullOrBlank()) "RETRY FLOOR SAVE" else "NEXT TOWER FLOOR",
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
+                            Button(
+                                onClick = mr.onAdvanceTowerFloor,
+                                enabled = !mr.isAdvancingTowerFloor,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MorphinGold,
+                                    contentColor = ObsidianVoid,
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("lgn_next_tower_floor_button"),
+                            ) {
+                                if (mr.isAdvancingTowerFloor) {
+                                    CircularProgressIndicator(
+                                        color = ObsidianVoid,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("SAVING FLOOR PROGRESS...", fontWeight = FontWeight.ExtraBold)
+                                } else {
+                                    Text(
+                                        text = if (!mr.towerAdvanceError.isNullOrBlank()) "RETRY FLOOR SAVE" else "NEXT TOWER FLOOR",
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
                             }
                         }
                     }

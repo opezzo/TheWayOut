@@ -1303,13 +1303,18 @@ class GameViewModel(
         }
     }
 
-    fun purchaseCredResourceExchange(offerId: String, quantity: Int) {
+    fun purchaseCredResourceExchange(
+        offerId: String,
+        quantity: Int,
+        paymentCurrency: com.example.model.CredExchangePaymentCurrency =
+            com.example.model.CredExchangePaymentCurrency.GRID_CREDS,
+    ) {
         if (_isPurchasingCredExchange.value) return
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         _isPurchasingCredExchange.value = true
         viewModelScope.launch {
             try {
-                repository.purchaseCredResourceExchange(data.profile, offerId, quantity)
+                repository.purchaseCredResourceExchange(data.profile, offerId, quantity, paymentCurrency)
                     .onSuccess { receipt ->
                         _rewardNotification.value = receipt.toNotificationEvent()
                     }

@@ -503,6 +503,14 @@ class BattlefieldVfxPacingRefinementRobolectricTest {
         assertTrue("Mystic Force Red Battlized must keep Mystic Force casting circle", battRecipe.hasMysticCastingCircle)
         assertTrue("Mystic Force Red Battlized must include Sprite Fusion power-up escalation", battRecipe.includeSpriteFusionPowerUp)
 
+        // Verify Mystic Legend form tier scales strictly between Base (1.00f) and Battlizer (1.24f)
+        val legendInst = manager.triggerById("vfx_elem_fire", "mystic_red", listOf("goldar_4"), suitFormId = "suit_mystic_red_legend")!!
+        val legendRecipe = PixelVfxAssetCompositionResolver.resolveRecipe(legendInst, VfxVisualIdentityResolver.resolve(legendInst.identity))
+        assertTrue("Mystic Force Red Legend must keep Mystic Force casting circle", legendRecipe.hasMysticCastingCircle)
+        assertEquals(com.example.combat.vfx.pixel.VfxFormTier.LEGEND_SUPER, legendRecipe.formTier)
+        assertTrue("Battlizer scale (${battRecipe.formTier.scaleBoost}f) must strictly exceed Legend (${legendRecipe.formTier.scaleBoost}f)", battRecipe.formTier.scaleBoost > legendRecipe.formTier.scaleBoost)
+        assertTrue("Legend scale (${legendRecipe.formTier.scaleBoost}f) must strictly exceed Base (1.00f)", legendRecipe.formTier.scaleBoost > 1.00f)
+
         // E. Transformation & Hex Shield render boldly in both background and foreground passes
         val (transBg, transFg) = renderSample("vfx_summon_power_activation", "mystic_red", listOf("mystic_red"), progress = 0.42f, suitFormId = "suit_mystic_red_battlizer", vfxKind = VfxKind.MODE_CHANGE)
         assertTrue("Transformation pillar background aura must be tall & bold (${transBg.heightPx}px)", transBg.heightPx >= 120)

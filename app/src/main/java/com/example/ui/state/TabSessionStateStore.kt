@@ -67,6 +67,7 @@ data class ExpeditionHubUiTempState(
 data class CredExchangeUiTempState(
     val selectedCategory: CredExchangeCategory = CredExchangeCategory.RANGER_MATERIALS,
     val selectedGemColor: GemColor = GemColor.RED,
+    val selectedPaymentCurrency: com.example.model.CredExchangePaymentCurrency = com.example.model.CredExchangePaymentCurrency.GRID_CREDS,
 )
 
 data class ColorCrystalTrialsUiTempState(

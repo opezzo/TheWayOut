@@ -94,7 +94,8 @@ class EarthPrimeAndSeasonPassUpdateTest {
         assertEquals(20_000, sp1Ranks.last().requiredXp)
         // Verify original Season Pass 1 landmark rewards are intact
         assertEquals("suit_mmpr_red_dragon_shield", sp1Ranks[4].suitFormId)
-        assertEquals("suit_mmpr_green_white_tiger", sp1Ranks[14].suitFormId)
+        assertNull(sp1Ranks[14].suitFormId)
+        assertEquals(150L, sp1Ranks[14].gridCreds)
 
         // Separation check: Season Passes vs Tower Battle Passes
         val seasonTracks = BattlePassCatalog.seasonPassTracks
