@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -40,7 +42,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +67,7 @@ import com.example.R
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadePixelPanel
 import com.example.ui.components.ArcadeScanlineOverlay
+import com.example.viewmodel.StartupRecoveryUiState
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonGold
 import com.example.ui.theme.ArcadePixelOutline
@@ -91,9 +97,12 @@ import kotlin.math.sin
 fun TitleScreen(
     isInitializing: Boolean,
     errorMessage: String? = null,
+    recoveryState: StartupRecoveryUiState = StartupRecoveryUiState.Initializing,
     onTapToPlay: () -> Unit,
     onRetryInit: (() -> Unit)? = null,
     onSwitchOffline: (() -> Unit)? = null,
+    onRequestSignIn: (() -> Unit)? = null,
+    onReturnToTitle: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "titleScreenAnim")
@@ -126,17 +135,29 @@ fun TitleScreen(
     )
 
     val screenTapSource = remember { MutableInteractionSource() }
+    var dismissedToTitlePreview by remember(recoveryState, errorMessage) { mutableStateOf(false) }
+    val hasBlockingRecoveryError = recoveryState.isBlockingError || errorMessage != null
+    val showRecoveryCard = hasBlockingRecoveryError && !dismissedToTitlePreview
+    val effectiveInitializing = isInitializing && !hasBlockingRecoveryError
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianVoid)
-            .clickable(
-                interactionSource = screenTapSource,
-                indication = null,
-                enabled = !isInitializing && errorMessage == null,
-                onClickLabel = "Tap to play Ranger Saga",
-                onClick = onTapToPlay,
+            .then(
+                if (!effectiveInitializing && !showRecoveryCard) {
+                    Modifier.clickable(
+                        interactionSource = screenTapSource,
+                        indication = null,
+                        onClickLabel = "Tap to play Ranger Saga",
+                        onClick = {
+                            dismissedToTitlePreview = false
+                            onTapToPlay()
+                        },
+                    )
+                } else {
+                    Modifier
+                },
             )
             .testTag("title_screen_root"),
     ) {
@@ -266,6 +287,7 @@ fun TitleScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
@@ -358,11 +380,54 @@ fun TitleScreen(
                     .widthIn(max = 420.dp)
                     .padding(bottom = 14.dp),
             ) {
-                if (errorMessage != null) {
+                if (showRecoveryCard) {
+                    val cardTitle = when (recoveryState) {
+                        is StartupRecoveryUiState.CorruptedAllSlots ->
+                            stringResource(R.string.save_recovery_corrupted_title)
+                        is StartupRecoveryUiState.UnsupportedVersion ->
+                            stringResource(R.string.save_recovery_unsupported_title)
+                        is StartupRecoveryUiState.StartupWriteFailed ->
+                            stringResource(R.string.save_recovery_write_failed_title)
+                        else ->
+                            stringResource(R.string.save_recovery_retryable_title)
+                    }
+                    val cardBody = when (recoveryState) {
+                        is StartupRecoveryUiState.CorruptedAllSlots -> buildString {
+                            append(stringResource(R.string.save_recovery_corrupted_body))
+                            if (recoveryState.quarantineFailed) {
+                                append("\n")
+                                append(
+                                    recoveryState.quarantineFailureReason
+                                        ?: stringResource(R.string.save_recovery_corrupted_quarantine_failed_note),
+                                )
+                            }
+                        }
+                        is StartupRecoveryUiState.UnsupportedVersion -> stringResource(
+                            R.string.save_recovery_unsupported_body,
+                            recoveryState.foundVersion,
+                            recoveryState.maxSupportedVersion,
+                        )
+                        is StartupRecoveryUiState.StartupWriteFailed -> buildString {
+                            append(stringResource(R.string.save_recovery_write_failed_body))
+                            if (recoveryState.message.isNotBlank()) {
+                                append("\n")
+                                append(recoveryState.message)
+                            }
+                        }
+                        is StartupRecoveryUiState.RetryableFailure -> recoveryState.message
+                        else -> errorMessage.orEmpty()
+                    }
+                    // Retrying an older app build against a newer unsupported save format cannot succeed;
+                    // omit Retry for UnsupportedVersion so players receive accurate guidance.
+                    val allowRetry = onRetryInit != null &&
+                        recoveryState !is StartupRecoveryUiState.UnsupportedVersion
+
                     ArcadePixelPanel(
                         borderColor = RangerCrimson,
-                        backgroundColor = SteelSurface.copy(alpha = 0.95f),
-                        modifier = Modifier.fillMaxWidth(),
+                        backgroundColor = SteelSurface.copy(alpha = 0.96f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("startup_recovery_card"),
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -370,38 +435,93 @@ fun TitleScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                text = errorMessage,
+                                text = cardTitle,
+                                fontFamily = PressStart2PFamily,
+                                fontSize = 11.sp,
+                                color = ArcadeNeonGold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("startup_recovery_title"),
+                            )
+                            Text(
+                                text = cardBody,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextPrimary,
                                 textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("startup_recovery_body"),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (onRetryInit != null) {
+                                if (allowRetry) {
                                     Button(
                                         onClick = onRetryInit,
                                         colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
                                         shape = ArcadePixelShapeSmall,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp),
+                                            .heightIn(min = 48.dp)
+                                            .testTag("recovery_retry_button"),
                                     ) {
-                                        Text("RETRY", color = ObsidianVoid, fontWeight = FontWeight.ExtraBold)
+                                        Text(
+                                            text = stringResource(R.string.save_recovery_action_retry),
+                                            color = ObsidianVoid,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
                                     }
                                 }
-                                if (onSwitchOffline != null) {
+                                if (onRequestSignIn != null) {
+                                    OutlinedButton(
+                                        onClick = onRequestSignIn,
+                                        border = BorderStroke(1.5.dp, MorphinGold),
+                                        shape = ArcadePixelShapeSmall,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("recovery_sign_in_button"),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.save_recovery_action_sign_in),
+                                            color = MorphinGold,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                } else if (onSwitchOffline != null) {
                                     OutlinedButton(
                                         onClick = onSwitchOffline,
                                         border = BorderStroke(1.5.dp, MorphinGold),
                                         shape = ArcadePixelShapeSmall,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp),
+                                            .heightIn(min = 48.dp)
+                                            .testTag("recovery_offline_mode_button"),
                                     ) {
-                                        Text("OFFLINE MODE", color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+                                        Text(
+                                            text = stringResource(R.string.save_recovery_action_offline_mode),
+                                            color = MorphinGold,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
                                     }
+                                }
+                            }
+                            if (onReturnToTitle != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        dismissedToTitlePreview = true
+                                        onReturnToTitle()
+                                    },
+                                    border = BorderStroke(1.5.dp, TextSecondary),
+                                    shape = ArcadePixelShapeSmall,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("recovery_return_title_button"),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.save_recovery_action_return_title),
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                    )
                                 }
                             }
                         }
@@ -410,12 +530,17 @@ fun TitleScreen(
                     ArcadePixelPanel(
                         borderColor = ArcadeNeonGold.copy(alpha = ctaPulse),
                         backgroundColor = ObsidianVoid.copy(alpha = 0.90f),
-                        onClick = { if (!isInitializing) onTapToPlay() },
+                        onClick = {
+                            if (!effectiveInitializing) {
+                                dismissedToTitlePreview = false
+                                onTapToPlay()
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 58.dp)
                             .semantics {
-                                contentDescription = if (isInitializing) {
+                                contentDescription = if (effectiveInitializing) {
                                     "Initializing Ranger Saga Command Center"
                                 } else {
                                     "Tap to play Ranger Saga"
@@ -430,7 +555,7 @@ fun TitleScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            if (isInitializing) {
+                            if (effectiveInitializing) {
                                 CircularProgressIndicator(
                                     color = ArcadeNeonCyan,
                                     strokeWidth = 2.5.dp,
@@ -463,7 +588,7 @@ fun TitleScreen(
                     }
 
                     Text(
-                        text = if (isInitializing) {
+                        text = if (effectiveInitializing) {
                             "SYNCING RANGERS, ZORDS & BATTLE TOWER TELEMETRY..."
                         } else {
                             "TAP ANYWHERE TO ENTER COMMAND CENTER"
@@ -471,7 +596,7 @@ fun TitleScreen(
                         fontFamily = PixelifySansFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isInitializing) DragonEmerald else TextSecondary,
+                        color = if (effectiveInitializing) DragonEmerald else TextSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }

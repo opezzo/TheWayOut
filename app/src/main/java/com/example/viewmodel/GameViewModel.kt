@@ -7,6 +7,10 @@ import com.example.combat.BattleLaunchConfig
 import com.example.combat.BattleResultSummary
 import com.example.data.GameDataRepository
 import com.example.data.GameRepository
+import com.example.data.OfflineSaveCorruptionException
+import com.example.data.OfflineSaveRecoveryState
+import com.example.data.OfflineSaveUnsupportedVersionException
+import com.example.data.OfflineSaveWriteException
 import com.example.model.AuricConquerorRules
 import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
@@ -76,6 +80,62 @@ sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>
     data class Error(val message: String) : UiState<Nothing>
+}
+
+sealed interface StartupRecoveryUiState {
+    val isBlockingError: Boolean get() = false
+    val blockingErrorMessage: String? get() = null
+
+    data object Initializing : StartupRecoveryUiState
+
+    data class Ready(
+        val reconciliationWarning: String? = null,
+        val quarantineWarning: String? = null,
+    ) : StartupRecoveryUiState
+
+    data class RecoveredFromBackup(
+        val noticeId: String,
+        val recoveredSlotId: String,
+        val recoveredGeneration: Long,
+        val damagedSlotId: String,
+        val quarantineFailed: Boolean = false,
+        val quarantineFailureReason: String? = null,
+        val reconciliationWarning: String? = null,
+    ) : StartupRecoveryUiState
+
+    data class CorruptedAllSlots(
+        val reason: String,
+        val quarantinedKeys: Set<String> = emptySet(),
+        val quarantineFailed: Boolean = false,
+        val quarantineFailureReason: String? = null,
+    ) : StartupRecoveryUiState {
+        override val isBlockingError: Boolean get() = true
+        override val blockingErrorMessage: String
+            get() = "Offline save data failed integrity checks. Your original save files were preserved without resetting progress."
+    }
+
+    data class UnsupportedVersion(
+        val foundVersion: Int,
+        val maxSupportedVersion: Int,
+    ) : StartupRecoveryUiState {
+        override val isBlockingError: Boolean get() = true
+        override val blockingErrorMessage: String
+            get() = "This offline save uses format v$foundVersion (this app supports up to v$maxSupportedVersion). Please update the app; your save was left untouched."
+    }
+
+    data class StartupWriteFailed(
+        val message: String,
+    ) : StartupRecoveryUiState {
+        override val isBlockingError: Boolean get() = true
+        override val blockingErrorMessage: String get() = message
+    }
+
+    data class RetryableFailure(
+        val message: String,
+    ) : StartupRecoveryUiState {
+        override val isBlockingError: Boolean get() = true
+        override val blockingErrorMessage: String get() = message
+    }
 }
 
 data class GameDashboardData(
@@ -251,10 +311,147 @@ class GameViewModel(
 
     private val recordedBattleInstanceIds = mutableSetOf<String>()
 
+    private val initInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val shownRecoveryNoticeIds = mutableSetOf<String>()
+    private val shownSaveWarningKeys = mutableSetOf<String>()
+
+    private val _startupRecoveryState =
+        MutableStateFlow<StartupRecoveryUiState>(StartupRecoveryUiState.Initializing)
+    val startupRecoveryState: StateFlow<StartupRecoveryUiState> = _startupRecoveryState.asStateFlow()
+
+    private val _activeBackupRecoveryNotice =
+        MutableStateFlow<StartupRecoveryUiState.RecoveredFromBackup?>(null)
+    val activeBackupRecoveryNotice: StateFlow<StartupRecoveryUiState.RecoveredFromBackup?> =
+        _activeBackupRecoveryNotice.asStateFlow()
+
+    private val _activeSaveWarning = MutableStateFlow<String?>(null)
+    val activeSaveWarning: StateFlow<String?> = _activeSaveWarning.asStateFlow()
+
     init {
         viewModelScope.launch {
+            runInitializationOnce()
+        }
+    }
+
+    private suspend fun runInitializationOnce() {
+        if (!initInFlight.compareAndSet(false, true)) return
+        try {
+            _startupRecoveryState.value = StartupRecoveryUiState.Initializing
             repository.ensurePlayerInitialized()
-                .onFailure { e -> _statusBanner.value = e.localizedMessage ?: "Failed to initialize Ranger profile" }
+                .onSuccess {
+                    syncRecoveryStateFromRepository()
+                }
+                .onFailure { error ->
+                    _startupRecoveryState.value = mapInitFailureToRecoveryState(error)
+                }
+        } finally {
+            initInFlight.set(false)
+        }
+    }
+
+    private fun mapInitFailureToRecoveryState(error: Throwable): StartupRecoveryUiState {
+        return when (error) {
+            is OfflineSaveCorruptionException -> StartupRecoveryUiState.CorruptedAllSlots(
+                reason = error.recoveryState.reason,
+                quarantinedKeys = error.recoveryState.quarantinedKeys,
+                quarantineFailed = error.recoveryState.quarantineFailed,
+                quarantineFailureReason = error.recoveryState.quarantineFailureReason,
+            )
+            is OfflineSaveUnsupportedVersionException -> StartupRecoveryUiState.UnsupportedVersion(
+                foundVersion = error.recoveryState.foundVersion,
+                maxSupportedVersion = error.recoveryState.maxSupportedVersion,
+            )
+            is OfflineSaveWriteException -> StartupRecoveryUiState.StartupWriteFailed(
+                message = error.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: error.recoveryState.reason,
+            )
+            else -> StartupRecoveryUiState.RetryableFailure(
+                message = error.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Failed to initialize Ranger profile",
+            )
+        }
+    }
+
+    private fun syncRecoveryStateFromRepository() {
+        when (val repoState = repository.saveRecoveryState?.value) {
+            is OfflineSaveRecoveryState.RecoveredFromBackup -> {
+                val noticeId = "backup:${repoState.recoveredSlot.id}:${repoState.recoveredGeneration}:${repoState.damagedSlot.id}"
+                val uiNotice = StartupRecoveryUiState.RecoveredFromBackup(
+                    noticeId = noticeId,
+                    recoveredSlotId = repoState.recoveredSlot.id,
+                    recoveredGeneration = repoState.recoveredGeneration,
+                    damagedSlotId = repoState.damagedSlot.id,
+                    quarantineFailed = repoState.quarantineFailed,
+                    quarantineFailureReason = repoState.quarantineFailureReason,
+                    reconciliationWarning = repoState.reconciliationWarning,
+                )
+                _startupRecoveryState.value = uiNotice
+                if (shownRecoveryNoticeIds.add(noticeId)) {
+                    _activeBackupRecoveryNotice.value = uiNotice
+                }
+            }
+            is OfflineSaveRecoveryState.LoadedValidCurrent -> {
+                val quarantineWarning = if (repoState.quarantineFailed) {
+                    repoState.quarantineFailureReason
+                        ?: "Damaged secondary save slot could not be archived to quarantine."
+                } else {
+                    null
+                }
+                _startupRecoveryState.value = StartupRecoveryUiState.Ready(
+                    reconciliationWarning = repoState.reconciliationWarning,
+                    quarantineWarning = quarantineWarning,
+                )
+                val combinedWarning = listOfNotNull(repoState.reconciliationWarning, quarantineWarning)
+                    .joinToString("\n")
+                    .takeIf { it.isNotBlank() }
+                if (combinedWarning != null && shownSaveWarningKeys.add(combinedWarning)) {
+                    _activeSaveWarning.value = combinedWarning
+                }
+            }
+            is OfflineSaveRecoveryState.CorruptedAllSlots -> {
+                _startupRecoveryState.value = StartupRecoveryUiState.CorruptedAllSlots(
+                    reason = repoState.reason,
+                    quarantinedKeys = repoState.quarantinedKeys,
+                    quarantineFailed = repoState.quarantineFailed,
+                    quarantineFailureReason = repoState.quarantineFailureReason,
+                )
+            }
+            is OfflineSaveRecoveryState.UnsupportedVersion -> {
+                _startupRecoveryState.value = StartupRecoveryUiState.UnsupportedVersion(
+                    foundVersion = repoState.foundVersion,
+                    maxSupportedVersion = repoState.maxSupportedVersion,
+                )
+            }
+            is OfflineSaveRecoveryState.WriteFailed -> {
+                _startupRecoveryState.value = StartupRecoveryUiState.StartupWriteFailed(
+                    message = repoState.reason,
+                )
+            }
+            else -> {
+                _startupRecoveryState.value = StartupRecoveryUiState.Ready()
+            }
+        }
+    }
+
+    fun dismissBackupRecoveryNotice() {
+        _activeBackupRecoveryNotice.value = null
+    }
+
+    fun dismissSaveWarning() {
+        _activeSaveWarning.value = null
+    }
+
+    fun retryPendingReconciliation() {
+        viewModelScope.launch {
+            repository.retryPendingReconciliation()
+                .onSuccess {
+                    _activeSaveWarning.value = null
+                    syncRecoveryStateFromRepository()
+                }
+                .onFailure { error ->
+                    _activeSaveWarning.value = error.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Pending catalog reconciliation could not be saved yet. Your original save remains safe."
+                }
         }
     }
 
@@ -296,7 +493,7 @@ class GameViewModel(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val dashboardState: StateFlow<UiState<GameDashboardData>> = retryTrigger
         .flatMapLatest {
-            combine(
+            val dataFlow = combine(
                 profileFlow,
                 rangersFlow,
                 zordsFlow,
@@ -325,24 +522,31 @@ class GameViewModel(
                 val rawLeaderboard = values[8] as List<LeaderboardEntry>
 
                 if (profile == null) {
-                    UiState.Loading
+                    null
                 } else {
                     val selfEntry = LeaderboardValidator.buildPlayerEntry(profile, rangers)
                     val mergedLeaderboard = (rawLeaderboard.filter { it.userId != profile.userId } + selfEntry)
-                    UiState.Success(
-                        GameDashboardData(
-                            profile = profile,
-                            rangers = rangers,
-                            zords = zords,
-                            pvpOpponents = pvpOpponents,
-                            pvpLogs = pvpLogs,
-                            publicClans = publicClans,
-                            activeClan = activeClan,
-                            clanMessages = clanMessages,
-                            leaderboardEntries = mergedLeaderboard,
-                            isOfflineMode = repository.isOfflineMode,
-                        ),
+                    GameDashboardData(
+                        profile = profile,
+                        rangers = rangers,
+                        zords = zords,
+                        pvpOpponents = pvpOpponents,
+                        pvpLogs = pvpLogs,
+                        publicClans = publicClans,
+                        activeClan = activeClan,
+                        clanMessages = clanMessages,
+                        leaderboardEntries = mergedLeaderboard,
+                        isOfflineMode = repository.isOfflineMode,
                     )
+                }
+            }
+            combine(dataFlow, _startupRecoveryState) { data, recovery ->
+                when {
+                    data != null -> UiState.Success(data)
+                    recovery.isBlockingError -> UiState.Error(
+                        recovery.blockingErrorMessage ?: "Failed to initialize Ranger profile",
+                    )
+                    else -> UiState.Loading
                 }
             }
                 .catch { error ->
@@ -485,8 +689,7 @@ class GameViewModel(
 
     fun retryInitialization() {
         viewModelScope.launch {
-            repository.ensurePlayerInitialized()
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Retry failed" }
+            runInitializationOnce()
             retryTrigger.value += 1
         }
     }

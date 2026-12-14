@@ -33,6 +33,9 @@ object OfflineSaveKeys {
     const val KEY_QUARANTINE_SLOT_B = "offline_save_quarantine_slot_b"
     const val KEY_QUARANTINE_LEGACY = "offline_save_quarantine_legacy"
     const val KEY_QUARANTINE_META = "offline_save_quarantine_meta"
+    const val KEY_QUARANTINE_HISTORY = "offline_save_quarantine_history"
+
+    const val MAX_QUARANTINE_HISTORY_ENTRIES = 4
 
     const val CURRENT_FORMAT_VERSION = 2
     const val LEGACY_FORMAT_VERSION = 1
@@ -87,6 +90,24 @@ data class OfflineSaveQuarantineRecord(
 )
 
 /**
+ * Bounded archive entry used when a distinct corruption payload arrives for a slot that
+ * already has a preserved primary quarantine record, preventing overwrites and unbounded growth.
+ */
+@Serializable
+data class OfflineSaveQuarantineHistoryEntry(
+    val quarantineKey: String,
+    val payloadSha256: String,
+    val quarantinedAtEpochMs: Long,
+    val reason: String,
+    val rawPayload: String,
+)
+
+@Serializable
+data class OfflineSaveQuarantineHistory(
+    val entries: List<OfflineSaveQuarantineHistoryEntry> = emptyList(),
+)
+
+/**
  * Explicit recovery and persistence state exposed by [OfflineGameRepository].
  */
 sealed class OfflineSaveRecoveryState {
@@ -99,6 +120,11 @@ sealed class OfflineSaveRecoveryState {
         val generation: Long,
         val migratedFromLegacy: Boolean = false,
         val olderSlotWasCorrupt: Boolean = false,
+        val metadataUpdateFailed: Boolean = false,
+        val legacyCleanupFailed: Boolean = false,
+        val quarantineFailed: Boolean = false,
+        val quarantineFailureReason: String? = null,
+        val reconciliationWarning: String? = null,
     ) : OfflineSaveRecoveryState()
 
     /** The newest slot was corrupt, so progression was recovered from the previous valid slot. */
@@ -107,12 +133,17 @@ sealed class OfflineSaveRecoveryState {
         val recoveredGeneration: Long,
         val damagedSlot: OfflineSaveSlot,
         val reason: String,
+        val quarantineFailed: Boolean = false,
+        val quarantineFailureReason: String? = null,
+        val reconciliationWarning: String? = null,
     ) : OfflineSaveRecoveryState()
 
     /** All available save data is corrupt. Original payloads are quarantined and never overwritten. */
     data class CorruptedAllSlots(
         val reason: String,
         val quarantinedKeys: Set<String>,
+        val quarantineFailed: Boolean = false,
+        val quarantineFailureReason: String? = null,
     ) : OfflineSaveRecoveryState()
 
     /** A synchronous write or read-back validation failed. Last known-good save remains intact. */
@@ -147,6 +178,15 @@ class OfflineSaveWriteException(
     message: String,
     cause: Throwable? = null,
 ) : IOException(message, cause)
+
+/**
+ * Explicit domain rejection exception for PvE battle reward preconditions in offline mode.
+ * Extends [IllegalStateException] for source compatibility while allowing explicit exception-type
+ * classification in Phase 1B without substring matching on exception messages.
+ */
+class OfflineBattleRewardDomainRejectedException(
+    message: String,
+) : IllegalStateException(message)
 
 /**
  * Backward-compatible single-payload storage interface preserved for existing callers and tests.
@@ -391,15 +431,17 @@ object OfflineSaveIntegrity {
 /**
  * Dual-slot, checksum-verified, fail-closed persistence engine for Ranger Saga offline saves.
  *
- * Guarantees:
+ * Authoritative Transaction Rule:
+ * - Step 1 (target inactive slot commit) + Step 2 (read-back checksum & envelope verification)
+ *   is the single authoritative commit point.
+ * - Once Step 2 passes, the new generation is authoritatively durable on disk and is never
+ *   reported as a failed save even if Step 3 metadata hints or legacy cleanup fail; a process
+ *   interruption between Step 2 and Step 3 produces the exact same recovery outcome as a
+ *   completed save (highest valid generation wins, metadata hints heal on next load/write).
  * - Never overwrites the last known-good slot during a write (strict A/B alternation).
- * - Monotonically increasing generation numbers across restarts and backup recoveries.
- * - SHA-256 checksum validation on every load and mandatory read-back validation on every write.
- * - Legacy v1 saves ("offline_save_payload") migrate safely and are never removed until the
- *   new dual-slot save has been durably written and read-back verified.
- * - Corrupt saves are preserved and quarantined; a starter profile is NEVER generated over
- *   damaged player data.
- * - Unsupported future format versions are preserved untouched and fail closed.
+ * - Never reuses a corrupted slot whose contents have not yet been durably quarantined.
+ * - Preserves existing quarantine evidence without overwriting prior records, bounded via
+ *   deduplicated history retention.
  */
 internal class OfflineSavePersistenceEngine<T : Any>(
     private val storage: OfflineStorage,
@@ -416,6 +458,12 @@ internal class OfflineSavePersistenceEngine<T : Any>(
     private var lastKnownGoodSlot: OfflineSaveSlot? = null
     private var currentGeneration: Long = 0L
     private var failClosedState: OfflineSaveRecoveryState? = null
+
+    /**
+     * Tracks corrupted slots whose raw payload failed to quarantine on load.
+     * Prevents any subsequent write from reusing and destroying the slot until quarantine succeeds.
+     */
+    private val unquarantinedCorruptSlots = LinkedHashMap<OfflineSaveSlot, Pair<String, String>>()
 
     sealed class LoadResult<out T : Any> {
         data object NoExistingSave : LoadResult<Nothing>()
@@ -444,6 +492,14 @@ internal class OfflineSavePersistenceEngine<T : Any>(
     data class WriteResult(
         val slot: OfflineSaveSlot,
         val generation: Long,
+        val metadataUpdated: Boolean = true,
+        val legacyCleanupSucceeded: Boolean = true,
+    )
+
+    private data class QuarantineWriteResult(
+        val succeeded: Boolean,
+        val quarantinedKeys: Set<String>,
+        val failureReason: String? = null,
     )
 
     private sealed class SlotValidation<out T : Any> {
@@ -506,10 +562,11 @@ internal class OfflineSavePersistenceEngine<T : Any>(
     }
 
     private fun loadDualSlot(kv: KeyValueOfflineStorage): LoadResult<T> {
+        unquarantinedCorruptSlots.clear()
         val rawA = kv.readKey(OfflineSaveKeys.KEY_SLOT_A)
         val rawB = kv.readKey(OfflineSaveKeys.KEY_SLOT_B)
         val activeHint = OfflineSaveSlot.fromIdOrNull(kv.readKey(OfflineSaveKeys.KEY_ACTIVE_SLOT))
-        val lastGenHint = kv.readKey(OfflineSaveKeys.KEY_LAST_GENERATION)?.toLongOrNull() ?: 0L
+        val lastGenHint = safeGenerationHint(kv.readKey(OfflineSaveKeys.KEY_LAST_GENERATION)?.toLongOrNull())
         val rawLegacy = kv.readKey(OfflineSaveKeys.KEY_SAVE_JSON)
 
         val valA = validateSlot(OfflineSaveSlot.A, rawA)
@@ -545,6 +602,14 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             failClosedState = null
             lastKnownGoodSlot = winner.slot
             currentGeneration = maxOf(winner.envelope.generation, lastGenHint)
+            healMetadataAndStaleLegacyBestEffort(
+                kv = kv,
+                winnerSlot = winner.slot,
+                winnerGeneration = winner.envelope.generation,
+                activeHint = activeHint,
+                lastGenHint = lastGenHint,
+                rawLegacy = rawLegacy,
+            )
             return LoadResult.Loaded(
                 snapshot = winner.snapshot,
                 slot = winner.slot,
@@ -563,6 +628,14 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             failClosedState = null
             lastKnownGoodSlot = OfflineSaveSlot.A
             currentGeneration = maxOf(valA.envelope.generation, lastGenHint)
+            healMetadataAndStaleLegacyBestEffort(
+                kv = kv,
+                winnerSlot = OfflineSaveSlot.A,
+                winnerGeneration = valA.envelope.generation,
+                activeHint = activeHint,
+                lastGenHint = lastGenHint,
+                rawLegacy = rawLegacy,
+            )
             return LoadResult.Loaded(
                 snapshot = valA.snapshot,
                 slot = OfflineSaveSlot.A,
@@ -577,6 +650,14 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             failClosedState = null
             lastKnownGoodSlot = OfflineSaveSlot.B
             currentGeneration = maxOf(valB.envelope.generation, lastGenHint)
+            healMetadataAndStaleLegacyBestEffort(
+                kv = kv,
+                winnerSlot = OfflineSaveSlot.B,
+                winnerGeneration = valB.envelope.generation,
+                activeHint = activeHint,
+                lastGenHint = lastGenHint,
+                rawLegacy = rawLegacy,
+            )
             return LoadResult.Loaded(
                 snapshot = valB.snapshot,
                 slot = OfflineSaveSlot.B,
@@ -595,11 +676,16 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             val valid = (valA as? SlotValidation.Valid) ?: (valB as SlotValidation.Valid)
             val corrupt = (valA as? SlotValidation.Corrupt) ?: (valB as SlotValidation.Corrupt)
 
-            quarantinePayloads(
+            val quarantineRes = quarantinePayloads(
                 kv = kv,
                 reason = "Slot ${corrupt.slot.id} failed integrity validation: ${corrupt.reason}",
                 payloads = mapOf(corrupt.slot.quarantineKey to (corrupt.raw to corrupt.reason)),
             )
+            if (!quarantineRes.succeeded) {
+                // Protect the damaged slot from being overwritten by any subsequent save
+                // until quarantine persistence succeeds.
+                unquarantinedCorruptSlots[corrupt.slot] = corrupt.raw to corrupt.reason
+            }
 
             val corruptWasNewer = determineIfCorruptSlotWasNewer(
                 valid = valid,
@@ -613,7 +699,7 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             currentGeneration = maxOf(
                 valid.envelope.generation,
                 lastGenHint,
-                corrupt.generationHint ?: 0L,
+                safeGenerationHint(corrupt.generationHint),
             )
 
             val recoveryState = if (corruptWasNewer) {
@@ -622,6 +708,8 @@ internal class OfflineSavePersistenceEngine<T : Any>(
                     recoveredGeneration = valid.envelope.generation,
                     damagedSlot = corrupt.slot,
                     reason = corrupt.reason,
+                    quarantineFailed = !quarantineRes.succeeded,
+                    quarantineFailureReason = quarantineRes.failureReason,
                 )
             } else {
                 OfflineSaveRecoveryState.LoadedValidCurrent(
@@ -629,6 +717,8 @@ internal class OfflineSavePersistenceEngine<T : Any>(
                     generation = valid.envelope.generation,
                     migratedFromLegacy = false,
                     olderSlotWasCorrupt = true,
+                    quarantineFailed = !quarantineRes.succeeded,
+                    quarantineFailureReason = quarantineRes.failureReason,
                 )
             }
 
@@ -662,22 +752,27 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             val parsedLegacy = parseLegacySnapshotOrNull(rawLegacy)
             if (parsedLegacy != null && corruptDualSlots.size < 2) {
                 // Either clean legacy save (no dual slots yet) OR interrupted first-time migration
-                // where Slot A was partially written while legacy payload remained intact.
+                // where one slot was partially written while legacy payload remained intact.
                 if (corruptDualSlots.isNotEmpty()) {
                     val corruptMap = corruptDualSlots.associate { c ->
                         c.slot.quarantineKey to (c.raw to c.reason)
                     }
-                    quarantinePayloads(
+                    val qRes = quarantinePayloads(
                         kv = kv,
                         reason = "Interrupted migration left corrupt slot(s); recovering from intact legacy save.",
                         payloads = corruptMap,
                     )
+                    if (!qRes.succeeded) {
+                        corruptDualSlots.forEach { c ->
+                            unquarantinedCorruptSlots[c.slot] = c.raw to c.reason
+                        }
+                    }
                 }
                 failClosedState = null
                 lastKnownGoodSlot = null
                 currentGeneration = maxOf(
                     lastGenHint,
-                    corruptDualSlots.maxOfOrNull { it.generationHint ?: 0L } ?: 0L,
+                    corruptDualSlots.maxOfOrNull { safeGenerationHint(it.generationHint) } ?: 0L,
                 )
                 return LoadResult.LegacyMigrationNeeded(
                     snapshot = parsedLegacy,
@@ -695,10 +790,12 @@ internal class OfflineSavePersistenceEngine<T : Any>(
                     rawLegacy to "Legacy save payload failed JSON or schema validation"
             }
             val reason = toQuarantine.entries.joinToString("; ") { "${it.key}: ${it.value.second}" }
-            quarantinePayloads(kv, reason, toQuarantine)
+            val qRes = quarantinePayloads(kv, reason, toQuarantine)
             val state = OfflineSaveRecoveryState.CorruptedAllSlots(
                 reason = reason,
-                quarantinedKeys = toQuarantine.keys.toSet(),
+                quarantinedKeys = qRes.quarantinedKeys,
+                quarantineFailed = !qRes.succeeded,
+                quarantineFailureReason = qRes.failureReason,
             )
             failClosedState = state
             return LoadResult.Corrupted(state)
@@ -711,10 +808,12 @@ internal class OfflineSavePersistenceEngine<T : Any>(
                 toQuarantine[c.slot.quarantineKey] = c.raw to c.reason
             }
             val reason = corruptDualSlots.joinToString("; ") { "Slot ${it.slot.id}: ${it.reason}" }
-            quarantinePayloads(kv, reason, toQuarantine)
+            val qRes = quarantinePayloads(kv, reason, toQuarantine)
             val state = OfflineSaveRecoveryState.CorruptedAllSlots(
                 reason = reason,
-                quarantinedKeys = toQuarantine.keys.toSet(),
+                quarantinedKeys = qRes.quarantinedKeys,
+                quarantineFailed = !qRes.succeeded,
+                quarantineFailureReason = qRes.failureReason,
             )
             failClosedState = state
             return LoadResult.Corrupted(state)
@@ -733,8 +832,29 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         removeLegacyAfterVerified: Boolean,
     ): WriteResult {
         val diskGenerationFloor = computeDiskGenerationFloor(kv)
-        val nextGeneration = maxOf(currentGeneration, diskGenerationFloor) + 1L
+        val nextGeneration = safeIncrementGeneration(maxOf(currentGeneration, diskGenerationFloor))
         val targetSlot = lastKnownGoodSlot?.alternate() ?: OfflineSaveSlot.A
+
+        // Never destroy an unquarantined corrupted slot: complete quarantine before reusing it.
+        val pendingQuarantine = unquarantinedCorruptSlots[targetSlot]
+        if (pendingQuarantine != null) {
+            val deferredQuarantine = quarantinePayloads(
+                kv = kv,
+                reason = "Deferred quarantine before reusing corrupted slot ${targetSlot.id}: ${pendingQuarantine.second}",
+                payloads = mapOf(targetSlot.quarantineKey to pendingQuarantine),
+            )
+            if (!deferredQuarantine.succeeded) {
+                val state = OfflineSaveRecoveryState.WriteFailed(
+                    targetSlot = targetSlot,
+                    attemptedGeneration = nextGeneration,
+                    reason = "Refusing to reuse corrupted slot ${targetSlot.id} because quarantine failed: ${deferredQuarantine.failureReason}",
+                    lastKnownGoodSlot = lastKnownGoodSlot,
+                    lastKnownGoodGeneration = currentGeneration,
+                )
+                throw OfflineSaveWriteException(state, state.reason)
+            }
+            unquarantinedCorruptSlots.remove(targetSlot)
+        }
 
         val payloadJson = try {
             encodeSnapshot(snapshot)
@@ -785,7 +905,7 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             throw OfflineSaveWriteException(state, state.reason)
         }
 
-        // Step 2: Mandatory read-back verification before advancing active pointer or removing legacy.
+        // Step 2: Mandatory read-back verification before declaring the write authoritatively committed.
         val readBackRaw = try {
             kv.readKey(targetSlot.storageKey)
         } catch (e: Exception) {
@@ -821,41 +941,67 @@ internal class OfflineSavePersistenceEngine<T : Any>(
             throw OfflineSaveWriteException(state, state.reason)
         }
 
-        // Step 3: Commit active slot metadata + generation floor synchronously.
-        val metadataUpdates = linkedMapOf<String, String?>(
-            OfflineSaveKeys.KEY_ACTIVE_SLOT to targetSlot.id,
-            OfflineSaveKeys.KEY_LAST_GENERATION to nextGeneration.toString(),
-        )
-        if (removeLegacyAfterVerified) {
-            metadataUpdates[OfflineSaveKeys.KEY_SAVE_JSON] = null
-        }
-
-        val metaCommitted = try {
-            kv.writeBatchSync(metadataUpdates)
-        } catch (e: Exception) {
-            val state = OfflineSaveRecoveryState.WriteFailed(
-                targetSlot = targetSlot,
-                attemptedGeneration = nextGeneration,
-                reason = "Metadata commit threw after writing slot ${targetSlot.id}: ${e.message}",
-                lastKnownGoodSlot = lastKnownGoodSlot,
-                lastKnownGoodGeneration = currentGeneration,
-            )
-            throw OfflineSaveWriteException(state, state.reason, e)
-        }
-        if (!metaCommitted) {
-            val state = OfflineSaveRecoveryState.WriteFailed(
-                targetSlot = targetSlot,
-                attemptedGeneration = nextGeneration,
-                reason = "Metadata commit returned false for slot ${targetSlot.id}",
-                lastKnownGoodSlot = lastKnownGoodSlot,
-                lastKnownGoodGeneration = currentGeneration,
-            )
-            throw OfflineSaveWriteException(state, state.reason)
-        }
-
+        // Authoritative commit point reached: targetSlot is durably written and read-back verified.
+        // Because loadDualSlot() always selects the highest valid generation, this save WILL be
+        // loaded on restart even if Step 3 metadata hints or legacy cleanup fail.
         lastKnownGoodSlot = targetSlot
         currentGeneration = nextGeneration
-        return WriteResult(slot = targetSlot, generation = nextGeneration)
+
+        // Step 3a: Best-effort metadata hint commit (active slot + generation floor).
+        // Failure here must NOT contradict or report as failed an already-committed verified slot.
+        val metadataUpdated = runCatching {
+            kv.writeBatchSync(
+                mapOf(
+                    OfflineSaveKeys.KEY_ACTIVE_SLOT to targetSlot.id,
+                    OfflineSaveKeys.KEY_LAST_GENERATION to nextGeneration.toString(),
+                ),
+            )
+        }.getOrDefault(false)
+
+        // Step 3b: Legacy cleanup ONLY after Step 1 + Step 2 verified the migrated dual-slot copy.
+        // Failure here leaves the verified dual-slot save authoritative; next load retries cleanup.
+        val legacyCleanupSucceeded = if (removeLegacyAfterVerified) {
+            runCatching { kv.removeKeySync(OfflineSaveKeys.KEY_SAVE_JSON) }.getOrDefault(false)
+        } else {
+            true
+        }
+
+        return WriteResult(
+            slot = targetSlot,
+            generation = nextGeneration,
+            metadataUpdated = metadataUpdated,
+            legacyCleanupSucceeded = legacyCleanupSucceeded,
+        )
+    }
+
+    /**
+     * Reconciles stale metadata hints or leftover legacy payloads after loading an already-verified
+     * authoritative dual-slot save (e.g., following an interruption or Step 3 failure).
+     */
+    private fun healMetadataAndStaleLegacyBestEffort(
+        kv: KeyValueOfflineStorage,
+        winnerSlot: OfflineSaveSlot,
+        winnerGeneration: Long,
+        activeHint: OfflineSaveSlot?,
+        lastGenHint: Long,
+        rawLegacy: String?,
+    ) {
+        if (activeHint != winnerSlot || lastGenHint < winnerGeneration) {
+            runCatching {
+                kv.writeBatchSync(
+                    mapOf(
+                        OfflineSaveKeys.KEY_ACTIVE_SLOT to winnerSlot.id,
+                        OfflineSaveKeys.KEY_LAST_GENERATION to maxOf(winnerGeneration, lastGenHint).toString(),
+                    ),
+                )
+            }
+        }
+        if (rawLegacy != null) {
+            val legacyVersion = OfflineSaveIntegrity.peekFormatVersion(rawLegacy)
+            if (legacyVersion == null || legacyVersion <= OfflineSaveKeys.CURRENT_FORMAT_VERSION) {
+                runCatching { kv.removeKeySync(OfflineSaveKeys.KEY_SAVE_JSON) }
+            }
+        }
     }
 
     private fun validateSlot(slot: OfflineSaveSlot, raw: String?): SlotValidation<T> {
@@ -963,7 +1109,7 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         activeHint: OfflineSaveSlot?,
         lastGenHint: Long,
     ): Boolean {
-        val corruptGen = corrupt.generationHint
+        val corruptGen = safeGenerationHint(corrupt.generationHint).takeIf { it > 0L }
         if (corruptGen != null && corruptGen > valid.envelope.generation) return true
         if (corruptGen != null && corruptGen < valid.envelope.generation) return false
         if (activeHint == corrupt.slot) return true
@@ -972,40 +1118,145 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         return true
     }
 
+    private fun safeGenerationHint(rawGen: Long?): Long {
+        if (rawGen == null || rawGen <= 0L) return 0L
+        return rawGen.coerceAtMost(MAX_SAFE_GENERATION)
+    }
+
+    private fun safeIncrementGeneration(floor: Long): Long {
+        val bounded = floor.coerceIn(0L, MAX_SAFE_GENERATION)
+        return bounded + 1L
+    }
+
     private fun computeDiskGenerationFloor(kv: KeyValueOfflineStorage): Long {
-        var maxGen = kv.readKey(OfflineSaveKeys.KEY_LAST_GENERATION)?.toLongOrNull() ?: 0L
+        var maxGen = safeGenerationHint(kv.readKey(OfflineSaveKeys.KEY_LAST_GENERATION)?.toLongOrNull())
         for (slot in OfflineSaveSlot.entries) {
             val raw = kv.readKey(slot.storageKey) ?: continue
-            val gen = OfflineSaveIntegrity.peekGeneration(raw) ?: continue
+            val gen = safeGenerationHint(OfflineSaveIntegrity.peekGeneration(raw))
             if (gen > maxGen) maxGen = gen
         }
         return maxGen
     }
 
+    /**
+     * Durably quarantines damaged payloads without overwriting prior distinct quarantine records
+     * and without allowing unbounded duplicate growth (deduplicated by SHA-256 + capped history).
+     *
+     * Returns explicit success/failure status so callers never silently ignore quarantine failures.
+     */
     private fun quarantinePayloads(
         kv: KeyValueOfflineStorage,
         reason: String,
         payloads: Map<String, Pair<String, String>>,
-    ) {
-        if (payloads.isEmpty()) return
+    ): QuarantineWriteResult {
+        if (payloads.isEmpty()) {
+            return QuarantineWriteResult(succeeded = true, quarantinedKeys = emptySet())
+        }
+
+        val nowMs = clockMs()
         val existingMeta = kv.readKey(OfflineSaveKeys.KEY_QUARANTINE_META)
             ?.let { runCatching { quarantineJson.decodeFromString<OfflineSaveQuarantineRecord>(it) }.getOrNull() }
+        val existingHistory = kv.readKey(OfflineSaveKeys.KEY_QUARANTINE_HISTORY)
+            ?.let { runCatching { quarantineJson.decodeFromString<OfflineSaveQuarantineHistory>(it) }.getOrNull() }
+            ?.entries
+            ?.toMutableList()
+            ?: mutableListOf()
+
         val mergedEntries = LinkedHashMap<String, String>()
         if (existingMeta != null) {
             mergedEntries.putAll(existingMeta.entries)
         }
+
         val batch = LinkedHashMap<String, String?>()
+        var historyChanged = false
+        val preservedKeys = LinkedHashSet<String>()
+
         for ((quarantineKey, rawAndReason) in payloads) {
-            batch[quarantineKey] = rawAndReason.first
-            mergedEntries[quarantineKey] = rawAndReason.second
+            val (rawPayload, itemReason) = rawAndReason
+            val rawSha = OfflineSaveIntegrity.sha256Hex(rawPayload)
+            val existingPrimary = kv.readKey(quarantineKey)
+            preservedKeys.add(quarantineKey)
+
+            when {
+                existingPrimary == null -> {
+                    // First quarantined payload for this key -> write directly to primary key.
+                    batch[quarantineKey] = rawPayload
+                    mergedEntries[quarantineKey] = itemReason
+                }
+                existingPrimary == rawPayload -> {
+                    // Identical damaged payload already preserved -> deduplicate without rewriting.
+                    if (mergedEntries[quarantineKey] == null) {
+                        mergedEntries[quarantineKey] = itemReason
+                    }
+                }
+                else -> {
+                    // Preserve existing primary quarantine record intact; archive distinct new
+                    // damaged payload in bounded, deduplicated history ring.
+                    val alreadyInHistory = existingHistory.any {
+                        it.quarantineKey == quarantineKey && it.payloadSha256 == rawSha
+                    }
+                    if (!alreadyInHistory) {
+                        existingHistory.add(
+                            OfflineSaveQuarantineHistoryEntry(
+                                quarantineKey = quarantineKey,
+                                payloadSha256 = rawSha,
+                                quarantinedAtEpochMs = nowMs,
+                                reason = itemReason,
+                                rawPayload = rawPayload,
+                            ),
+                        )
+                        while (existingHistory.size > OfflineSaveKeys.MAX_QUARANTINE_HISTORY_ENTRIES) {
+                            existingHistory.removeAt(0)
+                        }
+                        historyChanged = true
+                    }
+                    preservedKeys.add(OfflineSaveKeys.KEY_QUARANTINE_HISTORY)
+                    mergedEntries["$quarantineKey#${rawSha.take(8)}"] = itemReason
+                }
+            }
         }
+
+        if (historyChanged) {
+            batch[OfflineSaveKeys.KEY_QUARANTINE_HISTORY] =
+                quarantineJson.encodeToString(OfflineSaveQuarantineHistory(entries = existingHistory))
+        }
+
+        // If every payload was already identically quarantined and metadata exists, skip redundant disk I/O.
+        if (batch.isEmpty() && existingMeta != null) {
+            return QuarantineWriteResult(
+                succeeded = true,
+                quarantinedKeys = preservedKeys,
+            )
+        }
+
         val meta = OfflineSaveQuarantineRecord(
-            quarantinedAtEpochMs = clockMs(),
+            quarantinedAtEpochMs = nowMs,
             reason = reason,
             entries = mergedEntries,
         )
         batch[OfflineSaveKeys.KEY_QUARANTINE_META] = quarantineJson.encodeToString(meta)
-        runCatching { kv.writeBatchSync(batch) }
+
+        val committed = try {
+            kv.writeBatchSync(batch)
+        } catch (e: Exception) {
+            return QuarantineWriteResult(
+                succeeded = false,
+                quarantinedKeys = emptySet(),
+                failureReason = "Quarantine commit threw: ${e.message}",
+            )
+        }
+        return if (committed) {
+            QuarantineWriteResult(
+                succeeded = true,
+                quarantinedKeys = preservedKeys,
+            )
+        } else {
+            QuarantineWriteResult(
+                succeeded = false,
+                quarantinedKeys = emptySet(),
+                failureReason = "Quarantine commit returned false.",
+            )
+        }
     }
 
     // Fallback path for custom non-KeyValueOfflineStorage implementations (e.g. legacy test doubles).
@@ -1063,7 +1314,7 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         singleStorage: OfflineStorage,
         snapshot: T,
     ): WriteResult {
-        val nextGeneration = currentGeneration + 1L
+        val nextGeneration = safeIncrementGeneration(currentGeneration)
         val payloadJson = encodeSnapshot(snapshot)
         val envelope = OfflineSaveEnvelope(
             formatVersion = OfflineSaveKeys.CURRENT_FORMAT_VERSION,
@@ -1090,5 +1341,9 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         lastKnownGoodSlot = OfflineSaveSlot.A
         currentGeneration = nextGeneration
         return WriteResult(slot = OfflineSaveSlot.A, generation = nextGeneration)
+    }
+
+    companion object {
+        private const val MAX_SAFE_GENERATION = Long.MAX_VALUE - 1_000L
     }
 }

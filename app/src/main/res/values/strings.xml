@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">Ranger Saga</string>
+
+    <!-- Offline Save Startup Recovery & Persistent Backup Notices (Phase 1D) -->
+    <string name="save_recovery_corrupted_title">OFFLINE SAVE DAMAGED</string>
+    <string name="save_recovery_corrupted_body">Both local offline save slots failed integrity checks. Your original save data has been preserved without resetting your progress.</string>
+    <string name="save_recovery_corrupted_quarantine_failed_note">Warning: archiving the damaged save payload also failed. Free device storage space before retrying.</string>
+    <string name="save_recovery_unsupported_title">UPDATE REQUIRED FOR SAVE</string>
+    <string name="save_recovery_unsupported_body">This offline save uses format v%1$d, which is newer than this app supports (up to v%2$d). Update Ranger Saga to load it. Your save data was left untouched.</string>
+    <string name="save_recovery_write_failed_title">LOCAL STORAGE WRITE FAILED</string>
+    <string name="save_recovery_write_failed_body">Ranger Saga could not write to local offline storage. Check available device storage space and retry.</string>
+    <string name="save_recovery_retryable_title">COMMAND UPLINK ERROR</string>
+    <string name="save_recovery_action_retry">RETRY</string>
+    <string name="save_recovery_action_sign_in">SIGN IN</string>
+    <string name="save_recovery_action_offline_mode">OFFLINE MODE</string>
+    <string name="save_recovery_action_return_title">RETURN TO TITLE</string>
+    <string name="save_recovery_backup_title">PREVIOUS BACKUP RECOVERED</string>
+    <string name="save_recovery_backup_body">Your newest offline save (%1$s) was damaged and preserved for safety. Ranger Saga loaded your previous backup save (%2$s, Gen #%3$d). Your most recent progress may not be included.</string>
+    <string name="save_recovery_backup_dismiss">UNDERSTOOD</string>
+    <string name="save_warning_title">OFFLINE SAVE WARNING</string>
+    <string name="save_warning_retry">RETRY SAVE</string>
+    <string name="save_warning_dismiss">DISMISS</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -62,6 +63,7 @@ import com.example.data.GameRepository
 import com.example.data.OfflineGameRepository
 import com.example.data.SharedPreferencesOfflineStorage
 import com.example.model.GridDungeonRegistry
+import com.example.ui.components.BackupRecoveryNoticeCard
 import com.example.ui.components.CommandCenterBottomNavBar
 import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.components.CommandCenterErrorPanel
@@ -69,6 +71,7 @@ import com.example.ui.components.CommandCenterNavRail
 import com.example.ui.components.CommandCenterSnackbarHost
 import com.example.ui.components.CommandCenterTopHeader
 import com.example.ui.components.CommandNavItem
+import com.example.ui.components.SaveWarningNoticeCard
 import com.example.ui.screens.ActiveCombatScreen
 import com.example.ui.screens.BattlePassScreen
 import com.example.ui.screens.BattleTowerScreen
@@ -93,6 +96,7 @@ import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RangerSagaTheme
 import com.example.viewmodel.CombatViewModel
 import com.example.viewmodel.GameViewModel
+import com.example.viewmodel.StartupRecoveryUiState
 import com.example.viewmodel.UiState
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -285,6 +289,9 @@ private fun RangerSagaShell(
     val advisorViewModel: TacticalGridAdvisorViewModel = viewModel(key = "advisor_${if (isOfflineMode) "offline" else "cloud"}_$currentUserId")
 
     val dashboardState by viewModel.dashboardState.collectAsStateWithLifecycle()
+    val startupRecoveryState by viewModel.startupRecoveryState.collectAsStateWithLifecycle()
+    val activeBackupRecoveryNotice by viewModel.activeBackupRecoveryNotice.collectAsStateWithLifecycle()
+    val activeSaveWarning by viewModel.activeSaveWarning.collectAsStateWithLifecycle()
     val battleState by combatViewModel.battleState.collectAsStateWithLifecycle()
     val completionEvent by combatViewModel.completionEvent.collectAsStateWithLifecycle()
     val lootOutcome by viewModel.lootOutcome.collectAsStateWithLifecycle()
@@ -409,11 +416,20 @@ private fun RangerSagaShell(
         Box(modifier = Modifier.fillMaxSize()) {
             if (!hasEnteredCommandHub) {
                 TitleScreen(
-                    isInitializing = hasRequestedPlay && dashboardState is UiState.Loading,
+                    isInitializing = hasRequestedPlay &&
+                        dashboardState is UiState.Loading &&
+                        !startupRecoveryState.isBlockingError,
                     errorMessage = (dashboardState as? UiState.Error)?.message?.takeIf { hasRequestedPlay },
+                    recoveryState = startupRecoveryState,
                     onTapToPlay = { hasRequestedPlay = true },
                     onRetryInit = viewModel::retryInitialization,
                     onSwitchOffline = if (!isOfflineMode) onSwitchToOffline else null,
+                    onRequestSignIn = if (isOfflineMode) onRequestSignIn else null,
+                    onReturnToTitle = if (hasRequestedPlay) {
+                        { hasRequestedPlay = false }
+                    } else {
+                        null
+                    },
                 )
             } else {
         val navController = rememberNavController()
@@ -1555,6 +1571,34 @@ private fun RangerSagaShell(
         com.example.ui.components.GlobalRewardNotificationOverlay(
             event = if (presentationState.isBlockingOverlayActive || hasActiveBattleResult) null else activeRewardToast,
         )
+
+        // Persistent (non-toast) offline save backup recovery / reconciliation warning notices
+        if (hasEnteredCommandHub) {
+            val backupNotice = activeBackupRecoveryNotice
+            val saveWarning = activeSaveWarning
+            if (backupNotice != null || saveWarning != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    if (backupNotice != null) {
+                        BackupRecoveryNoticeCard(
+                            notice = backupNotice,
+                            onDismiss = viewModel::dismissBackupRecoveryNotice,
+                        )
+                    } else if (saveWarning != null) {
+                        SaveWarningNoticeCard(
+                            warningMessage = saveWarning,
+                            onRetry = viewModel::retryPendingReconciliation,
+                            onDismiss = viewModel::dismissSaveWarning,
+                        )
+                    }
+                }
+            }
+        }
 
         val activeTutorial by viewModel.activeTutorial.collectAsStateWithLifecycle()
         activeTutorial?.let { tutorial ->

@@ -31,6 +31,7 @@ import com.example.model.SpecialOpsDifficulty
 import com.example.model.StoryDifficulty
 import com.example.model.TowerFloorRewards
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Unified repository contract supporting both Cloud Firestore (Google Sign-In)
@@ -38,6 +39,9 @@ import kotlinx.coroutines.flow.Flow
  */
 interface GameDataRepository {
     val isOfflineMode: Boolean
+
+    /** Optional offline save integrity/recovery state stream (null for cloud repositories). */
+    val saveRecoveryState: StateFlow<OfflineSaveRecoveryState>? get() = null
 
     fun observeProfile(userId: String): Flow<PlayerProfile?>
     fun observeOwnedRangers(userId: String): Flow<List<OwnedRanger>>
@@ -50,6 +54,9 @@ interface GameDataRepository {
     fun observeLeaderboardEntries(): Flow<List<LeaderboardEntry>>
 
     suspend fun ensurePlayerInitialized(): Result<Unit>
+
+    /** Safely retries deferred optional startup reconciliation persistence if any is pending. */
+    suspend fun retryPendingReconciliation(): Result<Unit> = Result.success(Unit)
 
     suspend fun syncPvpProfile(
         profile: PlayerProfile,

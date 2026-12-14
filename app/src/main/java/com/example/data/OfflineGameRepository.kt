@@ -302,9 +302,12 @@ class OfflineGameRepository(
 
     private val _saveRecoveryState =
         MutableStateFlow<OfflineSaveRecoveryState>(OfflineSaveRecoveryState.NoExistingSave)
-    val saveRecoveryState: StateFlow<OfflineSaveRecoveryState> = _saveRecoveryState.asStateFlow()
+    override val saveRecoveryState: StateFlow<OfflineSaveRecoveryState> = _saveRecoveryState.asStateFlow()
+
+    private var pendingReconciliationRetry: Boolean = false
 
     fun currentSaveRecoveryState(): OfflineSaveRecoveryState = _saveRecoveryState.value
+    fun hasPendingReconciliationRetry(): Boolean = pendingReconciliationRetry
 
     private val persistenceEngine = OfflineSavePersistenceEngine<OfflineSaveSnapshot>(
         storage = storage,
@@ -412,20 +415,87 @@ class OfflineGameRepository(
         }
     }
 
+    override suspend fun retryPendingReconciliation(): Result<Unit> = mutex.withLock {
+        try {
+            val current = snapshotFlow.value ?: return@withLock Result.success(Unit)
+            if (!pendingReconciliationRetry) return@withLock Result.success(Unit)
+            val reconciled = reconcileCatalogAdditions(current)
+            if (reconciled == current) {
+                pendingReconciliationRetry = false
+                clearReconciliationWarningOnState()
+                return@withLock Result.success(Unit)
+            }
+            val (synced, _) = persistSnapshotLocked(
+                snapshot = reconciled,
+                removeLegacyAfterVerified = false,
+                updateStateOnSuccess = true,
+            )
+            snapshotFlow.value = synced
+            pendingReconciliationRetry = false
+            Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun attachReconciliationWarning(
+        state: OfflineSaveRecoveryState,
+        warning: String,
+    ): OfflineSaveRecoveryState = when (state) {
+        is OfflineSaveRecoveryState.LoadedValidCurrent -> state.copy(reconciliationWarning = warning)
+        is OfflineSaveRecoveryState.RecoveredFromBackup -> state.copy(reconciliationWarning = warning)
+        else -> state
+    }
+
+    private fun clearReconciliationWarningOnState() {
+        _saveRecoveryState.value = when (val s = _saveRecoveryState.value) {
+            is OfflineSaveRecoveryState.LoadedValidCurrent -> s.copy(reconciliationWarning = null)
+            is OfflineSaveRecoveryState.RecoveredFromBackup -> s.copy(reconciliationWarning = null)
+            else -> s
+        }
+    }
+
     private suspend fun loadOrCreateSnapshotLocked(): OfflineSaveSnapshot {
         val loadResult = runStorageIo { persistenceEngine.load() }
         return when (loadResult) {
             is OfflineSavePersistenceEngine.LoadResult.Loaded -> {
                 val reconciled = reconcileCatalogAdditions(loadResult.snapshot)
                 if (reconciled != loadResult.snapshot) {
-                    val (synced, _) = persistSnapshotLocked(
-                        snapshot = reconciled,
-                        removeLegacyAfterVerified = false,
-                        updateStateOnSuccess = false,
-                    )
-                    _saveRecoveryState.value = loadResult.recoveryState
-                    synced
+                    try {
+                        val (synced, writeResult) = persistSnapshotLocked(
+                            snapshot = reconciled,
+                            removeLegacyAfterVerified = false,
+                            updateStateOnSuccess = false,
+                        )
+                        pendingReconciliationRetry = false
+                        val finalState = when (val rs = loadResult.recoveryState) {
+                            is OfflineSaveRecoveryState.LoadedValidCurrent -> rs.copy(
+                                slot = writeResult.slot,
+                                generation = writeResult.generation,
+                                metadataUpdateFailed = !writeResult.metadataUpdated,
+                                legacyCleanupFailed = !writeResult.legacyCleanupSucceeded,
+                                reconciliationWarning = null,
+                            )
+                            is OfflineSaveRecoveryState.RecoveredFromBackup -> rs.copy(
+                                reconciliationWarning = null,
+                            )
+                            else -> rs
+                        }
+                        _saveRecoveryState.value = finalState
+                        synced
+                    } catch (e: OfflineSaveWriteException) {
+                        // Non-destructive startup reconciliation: preserve and load the valid
+                        // original snapshot without falsely marking unpersisted reconciliation
+                        // changes as durable; safely retry reconciliation later.
+                        pendingReconciliationRetry = true
+                        val warning = "Your existing save loaded safely, but updating catalog/weekly data could not be saved yet (${e.recoveryState.reason})."
+                        _saveRecoveryState.value = attachReconciliationWarning(loadResult.recoveryState, warning)
+                        loadResult.snapshot
+                    }
                 } else {
+                    pendingReconciliationRetry = false
                     _saveRecoveryState.value = loadResult.recoveryState
                     loadResult.snapshot
                 }
@@ -437,25 +507,30 @@ class OfflineGameRepository(
                     removeLegacyAfterVerified = true,
                     updateStateOnSuccess = false,
                 )
+                pendingReconciliationRetry = false
                 _saveRecoveryState.value = OfflineSaveRecoveryState.LoadedValidCurrent(
                     slot = writeResult.slot,
                     generation = writeResult.generation,
                     migratedFromLegacy = true,
                     olderSlotWasCorrupt = false,
+                    metadataUpdateFailed = !writeResult.metadataUpdated,
+                    legacyCleanupFailed = !writeResult.legacyCleanupSucceeded,
                 )
                 synced
             }
             is OfflineSavePersistenceEngine.LoadResult.NoExistingSave -> {
-                val fresh = createInitialSnapshot()
+                val fresh = reconcileCatalogAdditions(createInitialSnapshot())
                 val (synced, _) = persistSnapshotLocked(
                     snapshot = fresh,
                     removeLegacyAfterVerified = false,
                     updateStateOnSuccess = false,
                 )
+                pendingReconciliationRetry = false
                 _saveRecoveryState.value = OfflineSaveRecoveryState.NoExistingSave
                 synced
             }
             is OfflineSavePersistenceEngine.LoadResult.Corrupted -> {
+                pendingReconciliationRetry = false
                 _saveRecoveryState.value = loadResult.state
                 throw OfflineSaveCorruptionException(
                     recoveryState = loadResult.state,
@@ -463,6 +538,7 @@ class OfflineGameRepository(
                 )
             }
             is OfflineSavePersistenceEngine.LoadResult.UnsupportedVersion -> {
+                pendingReconciliationRetry = false
                 _saveRecoveryState.value = loadResult.state
                 throw OfflineSaveUnsupportedVersionException(
                     recoveryState = loadResult.state,
@@ -681,6 +757,8 @@ class OfflineGameRepository(
                 generation = writeResult.generation,
                 migratedFromLegacy = false,
                 olderSlotWasCorrupt = false,
+                metadataUpdateFailed = !writeResult.metadataUpdated,
+                legacyCleanupFailed = !writeResult.legacyCleanupSucceeded,
             )
         }
         return synced to writeResult
@@ -692,13 +770,15 @@ class OfflineGameRepository(
     private suspend fun <T> mutateSnapshot(block: (OfflineSaveSnapshot) -> Pair<OfflineSaveSnapshot, T>): Result<T> =
         mutex.withLock {
             try {
-                val current = snapshotFlow.value ?: loadOrCreateSnapshotLocked()
-                val (updated, result) = block(current)
-                if (updated != current) {
+                val loaded = snapshotFlow.value ?: loadOrCreateSnapshotLocked()
+                val base = if (pendingReconciliationRetry) reconcileCatalogAdditions(loaded) else loaded
+                val (updated, result) = block(base)
+                if (updated != loaded) {
                     val (synced, _) = persistSnapshotLocked(updated)
                     snapshotFlow.value = synced
+                    pendingReconciliationRetry = false
                 } else if (snapshotFlow.value == null) {
-                    snapshotFlow.value = current
+                    snapshotFlow.value = loaded
                 }
                 Result.success(result)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -979,7 +1059,7 @@ class OfflineGameRepository(
         val zordShardFarmEvent = if (!missionId.isNullOrBlank()) SpecialCampaignCatalog.findZordEventByShardFarmMissionId(missionId) else null
         val zordShardFarmUnlocked = zordShardFarmEvent == null || SpecialCampaignCatalog.isZordEventFinalBossCleared(zordShardFarmEvent, p.missionStars)
         if (zordShardFarmEvent != null && !zordShardFarmUnlocked) {
-            throw IllegalStateException("Clear ${zordShardFarmEvent.title} Final Stage to unlock repeatable ${zordShardFarmEvent.featuredZordName} shard farming!")
+            throw OfflineBattleRewardDomainRejectedException("Clear ${zordShardFarmEvent.title} Final Stage to unlock repeatable ${zordShardFarmEvent.featuredZordName} shard farming!")
         }
         val isDailyFarm = !missionId.isNullOrBlank() && MaterialFarmingCatalog.isDailyLimitedFarmingMission(missionId)
         val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(domainBefore, missionId!!, todayKey)) && postEventUnlocked && zordShardFarmUnlocked
@@ -6137,23 +6217,41 @@ class OfflineGameRepository(
     private fun offlineFailureToOutcome(
         battleInstanceId: String,
         error: Throwable,
-    ): BattleRewardPersistenceOutcome = when {
-        error is IllegalArgumentException ->
-            BattleRewardPersistenceOutcome.Rejected(battleInstanceId, error.localizedMessage ?: "Invalid battle reward.")
-        error is IllegalStateException && (
-            error.localizedMessage.orEmpty().contains("unlock", ignoreCase = true) ||
-                error.localizedMessage.orEmpty().contains("unknown", ignoreCase = true)
-            ) ->
-            BattleRewardPersistenceOutcome.Rejected(battleInstanceId, error.localizedMessage ?: "Battle reward rejected.")
-        else ->
-            BattleRewardPersistenceOutcome.RetryRequired(
-                battleInstanceId,
-                error.localizedMessage ?: "Transient offline save failure.",
-            )
-    }
+    ): BattleRewardPersistenceOutcome = classifyOfflineFailureToOutcome(battleInstanceId, error)
 
     companion object {
         const val OFFLINE_USER_ID = "offline_local_ranger"
         private const val CLAN_REQUIRES_SIGN_IN = "Sign in with Google to join Clans and Raid Bosses online."
+
+        /**
+         * Explicit exception-type classification for Phase 1B offline battle reward persistence.
+         * Never relies on exception-message substring matching, ensuring corruption, unsupported
+         * format versions, storage write failures, and unexpected runtime failures never drop
+         * pending battle rewards.
+         */
+        internal fun classifyOfflineFailureToOutcome(
+            battleInstanceId: String,
+            error: Throwable,
+        ): BattleRewardPersistenceOutcome = when (error) {
+            is OfflineSaveWriteException,
+            is OfflineSaveCorruptionException,
+            is OfflineSaveUnsupportedVersionException,
+            is java.io.IOException ->
+                BattleRewardPersistenceOutcome.RetryRequired(
+                    battleInstanceId,
+                    error.localizedMessage ?: "Offline save storage error; reward queued for retry.",
+                )
+            is OfflineBattleRewardDomainRejectedException,
+            is IllegalArgumentException ->
+                BattleRewardPersistenceOutcome.Rejected(
+                    battleInstanceId,
+                    error.localizedMessage ?: "Battle reward rejected by domain validation.",
+                )
+            else ->
+                BattleRewardPersistenceOutcome.RetryRequired(
+                    battleInstanceId,
+                    error.localizedMessage ?: "Unexpected offline persistence error; reward queued for retry.",
+                )
+        }
     }
 }
