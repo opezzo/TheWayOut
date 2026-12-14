@@ -94,10 +94,38 @@ data class GameDashboardData(
 class GameViewModel(
     private val repository: GameDataRepository,
     private val currentUserId: String,
+    pendingRewardStorage: com.example.data.PendingBattleRewardStorage = com.example.data.InMemoryPendingBattleRewardStorage(),
 ) : ViewModel() {
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val pendingBattleRewardStore = com.example.data.PendingBattleRewardStore(
+        storage = pendingRewardStorage,
+        scopeKey = com.example.data.PendingBattleRewardStore.scopeKeyFor(
+            userId = currentUserId,
+            isOfflineMode = repository.isOfflineMode,
+        ),
+    )
+
+    val pendingBattleRewardCount: StateFlow<Int> = pendingBattleRewardStore.pendingCount
+
+    private val _lastBattleRewardOutcome =
+        MutableStateFlow<com.example.data.BattleRewardPersistenceOutcome?>(null)
+    val lastBattleRewardOutcome: StateFlow<com.example.data.BattleRewardPersistenceOutcome?> =
+        _lastBattleRewardOutcome.asStateFlow()
+
+    private val pendingDrainInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val battleRewardCoordinator = com.example.data.BattleRewardPersistenceCoordinator(
+        store = pendingBattleRewardStore,
+        executePersist = { record, fallbackProfile ->
+            repository.recordDurableBattleReward(record, fallbackProfile)
+        },
+        onFirstTimeRecordedSideEffects = { record, _, fallbackProfile ->
+            applyFirstTimeBattleRewardSideEffects(record, fallbackProfile)
+        },
+    )
 
     private val _rewardNotification = MutableStateFlow<com.example.model.RewardNotificationEvent?>(null)
     val rewardNotification: StateFlow<com.example.model.RewardNotificationEvent?> = _rewardNotification.asStateFlow()
@@ -332,6 +360,116 @@ class GameViewModel(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = UiState.Loading,
         )
+
+    private var lastDashboardWasSuccess = false
+
+    init {
+        viewModelScope.launch {
+            dashboardState.collect { state ->
+                if (state is UiState.Success) {
+                    val justBecameReady = !lastDashboardWasSuccess
+                    lastDashboardWasSuccess = true
+                    if (justBecameReady) {
+                        drainPendingBattleRewardsInternal(state.data.profile)
+                    }
+                } else {
+                    lastDashboardWasSuccess = false
+                }
+            }
+        }
+    }
+
+    fun retryPendingBattleRewards() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            drainPendingBattleRewardsInternal(data.profile)
+        }
+    }
+
+    private suspend fun drainPendingBattleRewardsInternal(profile: PlayerProfile) {
+        if (!pendingDrainInFlight.compareAndSet(false, true)) return
+        try {
+            val outcomes = battleRewardCoordinator.drainPending(profile)
+            if (outcomes.isNotEmpty()) {
+                _lastBattleRewardOutcome.value = outcomes.last()
+                val recovered = outcomes.count { it is com.example.data.BattleRewardPersistenceOutcome.Recorded }
+                if (recovered > 0) {
+                    _statusBanner.value = if (recovered == 1) {
+                        "Recovered 1 pending battle reward!"
+                    } else {
+                        "Recovered $recovered pending battle rewards!"
+                    }
+                }
+            }
+        } finally {
+            pendingDrainInFlight.set(false)
+        }
+    }
+
+    private suspend fun applyFirstTimeBattleRewardSideEffects(
+        record: com.example.data.PendingBattleRewardRecord,
+        fallbackProfile: PlayerProfile,
+    ) {
+        val liveData = (dashboardState.value as? UiState.Success)?.data
+        val effectiveProfile = liveData?.profile ?: fallbackProfile
+        val effectiveRangers = liveData?.rangers.orEmpty()
+
+        record.gridDungeonExploration?.let { exp ->
+            if (exp.victory) {
+                repository.saveGridDungeonExploration(
+                    profile = effectiveProfile,
+                    exploredRoomIds = exp.exploredRoomIds,
+                    solvedPuzzleIds = emptyList(),
+                    weeklyClearedRoomIds = exp.weeklyClearedRoomIds,
+                    unlockedWeeklyItemIds = emptyList(),
+                    checkpointFloorCoord = exp.checkpointFloorCoord,
+                    completedTriumphIds = exp.completedTriumphIds,
+                )
+            } else if (exp.weeklyClearedRoomIds.isNotEmpty()) {
+                repository.saveGridDungeonExploration(
+                    profile = effectiveProfile,
+                    exploredRoomIds = exp.exploredRoomIds,
+                    solvedPuzzleIds = emptyList(),
+                    weeklyClearedRoomIds = exp.weeklyClearedRoomIds,
+                    unlockedWeeklyItemIds = emptyList(),
+                    checkpointFloorCoord = null,
+                    completedTriumphIds = emptyList(),
+                )
+            }
+            if (exp.postBattleRangerHp.isNotEmpty()) {
+                repository.persistGridDungeonRangerHp(
+                    profile = effectiveProfile,
+                    rangerHpById = exp.postBattleRangerHp,
+                    rangerMaxHpById = exp.postBattleRangerMaxHp,
+                )
+            }
+        }
+
+        record.telemetry?.let { t ->
+            repository.recordCombatTelemetry(
+                profile = effectiveProfile,
+                unitedAttacks = t.unitedAttacks,
+                specialAttacks = t.specialAttacks,
+                statusApplied = t.statusApplied,
+                supportMoves = t.supportMoves,
+                hadSynergyWin = t.hadSynergyWin,
+                usedZordWin = t.usedZordWin,
+                bossesDefeated = t.bossesDefeated,
+            )
+        }
+
+        if (record.publishLeaderboard && effectiveProfile.leaderboardOptIn && effectiveRangers.isNotEmpty()) {
+            repository.publishLeaderboardEntry(effectiveProfile, effectiveRangers)
+        }
+
+        if (record.codexObservations.isNotEmpty() || record.bossAdaptationUpdates.isNotEmpty()) {
+            repository.recordCodexBattleObservations(
+                profile = effectiveProfile,
+                codexDelta = record.codexObservations,
+                bossAdaptationUpdates = record.bossAdaptationUpdates,
+            )
+        }
+    }
 
     fun dismissBanner() {
         _statusBanner.value = null
@@ -1729,137 +1867,33 @@ class GameViewModel(
         raidDamageTotal: Long,
         battleInstanceId: String? = null,
         onClanBossDefeated: (Boolean) -> Unit = {},
+        onDurablyAccepted: () -> Unit = {},
     ) {
-        if (!battleInstanceId.isNullOrBlank() && battleInstanceId in recordedBattleInstanceIds) {
-            return
-        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        if (!battleInstanceId.isNullOrBlank()) {
-            recordedBattleInstanceIds.add(battleInstanceId)
-            if (recordedBattleInstanceIds.size > 60) {
-                recordedBattleInstanceIds.remove(recordedBattleInstanceIds.first())
-            }
-        }
-        viewModelScope.launch {
-            when (cfg) {
-                is BattleLaunchConfig.Mission -> {
-                    val m = cfg.mission
-                    repository.recordBattleRewards(
-                        profile = data.profile,
-                        coinsDelta = summary.coinsEarned,
-                        crystalsDelta = summary.crystalsEarned,
-                        keysDelta = summary.keysEarned,
-                        passXpDelta = summary.passXpEarned,
-                        alloysDelta = summary.alloysEarned,
-                        coresDelta = summary.coresEarned,
-                        playerXpDelta = summary.playerXpEarned,
-                        shardTargetId = if (summary.victory) m.rewardShardTargetId else null,
-                        shardAmount = if (summary.victory) m.rewardShardAmount else 0,
-                        isZordShard = m.isZordShardReward,
-                        isMissionVictory = summary.victory && !m.isEvent,
-                        isBattleVictory = summary.victory,
-                        missionId = m.id,
-                        starsEarned = summary.starsEarned,
-                        gemColor = if (summary.victory) m.rewardGemColor else null,
-                        gemTier = if (summary.victory) m.rewardGemTier else null,
-                        gemAmount = if (summary.victory) m.rewardGemAmount else 0,
-                        bonusLowerTierGemAmount = if (summary.victory) m.bonusLowerTierGemAmount else 0,
-                        storyDifficulty = cfg.difficulty,
-                        gridCredsDelta = summary.gridCredsEarned,
-                        materialXDelta = summary.materialXEarned,
-                        materialYDelta = summary.materialYEarned,
-                        materialZDelta = summary.materialZEarned,
-                        performanceScore = summary.performanceBreakdown?.totalScore ?: 0,
-                        protectedAllyHpPct = summary.protectedAllyHpPct,
-                        usedModeChange = summary.usedModeChange,
-                        secondaryShardTargetId = if (summary.victory) m.secondaryRewardShardTargetId else null,
-                        secondaryShardAmount = if (summary.victory) m.secondaryRewardShardAmount else 0,
-                        secondaryIsZordShard = m.secondaryIsZordShardReward,
-                    ).onSuccess { masteryMessage ->
-                        if (masteryMessage != null) {
-                            _statusBanner.value = masteryMessage
-                        }
-                    }
-                    repository.recordCombatTelemetry(
-                        profile = data.profile,
-                        unitedAttacks = summary.unitedAttacksUsed,
-                        specialAttacks = summary.specialAttacksUsed,
-                        statusApplied = summary.statusAppliedCount,
-                        supportMoves = summary.supportMovesUsed,
-                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
-                        usedZordWin = summary.victory && summary.usedZordPhase,
-                        bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
-                    )
-                    if (summary.victory && data.profile.leaderboardOptIn) {
-                        repository.publishLeaderboardEntry(data.profile, data.rangers)
-                    }
-                }
-                is BattleLaunchConfig.SpecialOps -> {
-                    repository.recordSpecialOpsResult(
-                        profile = data.profile,
-                        operationId = cfg.operation.id,
-                        difficulty = cfg.difficulty,
-                        weekKey = cfg.weekKey,
-                        victory = summary.victory,
-                        usedZordPhase = summary.usedZordPhase,
-                    ).onSuccess { msg ->
-                        _statusBanner.value = msg
-                    }.onFailure { err ->
-                        _statusBanner.value = err.localizedMessage ?: "Could not record Special Ops result"
-                    }
-                    repository.recordCombatTelemetry(
-                        profile = data.profile,
-                        unitedAttacks = summary.unitedAttacksUsed,
-                        specialAttacks = summary.specialAttacksUsed,
-                        statusApplied = summary.statusAppliedCount,
-                        supportMoves = summary.supportMovesUsed,
-                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
-                        usedZordWin = summary.victory && summary.usedZordPhase,
-                        bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
-                    )
-                    if (summary.victory && data.profile.leaderboardOptIn) {
-                        repository.publishLeaderboardEntry(data.profile, data.rangers)
-                    }
-                }
-                is BattleLaunchConfig.BattleTower -> {
-                    _isRecordingTowerOutcome.value = true
-                    _towerOutcomeError.value = null
-                    try {
-                        repository.recordBattleTowerOutcome(
-                            profile = data.profile,
-                            towerId = cfg.towerId,
-                            floor = cfg.floor,
-                            victory = summary.victory,
-                            usedModifierIds = cfg.activeModifierIds,
-                            hiddenZordTriggered = summary.towerHiddenZordTriggered,
-                            hiddenZordDefeated = summary.towerHiddenZordDefeated,
-                        ).onSuccess { rewards ->
-                            if (!summary.victory) {
-                                val checkpoint = if (cfg.towerId.checkpointInterval <= 0) {
-                                    1
-                                } else {
-                                    val highest = BattleTowerCatalog.snapshotFor(data.profile, cfg.towerId).highestFloor
-                                    BattleTowerCatalog.checkpointFloorFor(cfg.towerId, highest)
-                                }
-                                _statusBanner.value = if (cfg.towerId == BattleTowerId.STANDARD) {
-                                    "Defeated in Standard Battle Tower — run reset to Floor 1!"
-                                } else {
-                                    "Defeated in ${cfg.towerId.title} — returned to Floor $checkpoint checkpoint."
-                                }
-                            } else if (rewards != null && rewards.specialSummary.isNotBlank()) {
-                                _statusBanner.value = rewards.specialSummary
-                            } else {
-                                _statusBanner.value = "${cfg.towerId.title} Floor ${cfg.floor} Cleared!"
-                            }
-                        }.onFailure { err ->
-                            if (!battleInstanceId.isNullOrBlank()) {
-                                recordedBattleInstanceIds.remove(battleInstanceId)
-                            }
-                            val msg = err.localizedMessage ?: "Could not save Battle Tower outcome"
-                            _towerOutcomeError.value = msg
-                            _statusBanner.value = msg
-                        }
 
+        // Preserve PvP and Clan Raid paths unchanged (eventual removal targets, out of Phase 1B scope)
+        if (cfg is BattleLaunchConfig.Pvp || cfg is BattleLaunchConfig.ClanRaid) {
+            if (!battleInstanceId.isNullOrBlank() && battleInstanceId in recordedBattleInstanceIds) {
+                onDurablyAccepted()
+                return
+            }
+            if (!battleInstanceId.isNullOrBlank()) {
+                recordedBattleInstanceIds.add(battleInstanceId)
+                if (recordedBattleInstanceIds.size > 60) {
+                    recordedBattleInstanceIds.remove(recordedBattleInstanceIds.first())
+                }
+            }
+            onDurablyAccepted()
+            viewModelScope.launch {
+                when (cfg) {
+                    is BattleLaunchConfig.Pvp -> {
+                        repository.recordPvpResult(
+                            profile = data.profile,
+                            opponentName = cfg.opponent.callsign,
+                            opponentRating = cfg.opponent.pvpRating,
+                            victory = summary.victory,
+                            zordUsedId = data.profile.activeZordId,
+                        )
                         repository.recordCombatTelemetry(
                             profile = data.profile,
                             unitedAttacks = summary.unitedAttacksUsed,
@@ -1868,248 +1902,449 @@ class GameViewModel(
                             supportMoves = summary.supportMovesUsed,
                             hadSynergyWin = summary.victory && summary.hadActiveSynergy,
                             usedZordWin = summary.victory && summary.usedZordPhase,
-                            bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                            bossesDefeated = 0,
                         )
                         if (summary.victory && data.profile.leaderboardOptIn) {
                             repository.publishLeaderboardEntry(data.profile, data.rangers)
                         }
-                    } finally {
-                        _isRecordingTowerOutcome.value = false
                     }
-                }
-                is BattleLaunchConfig.Pvp -> {
-                    repository.recordPvpResult(
-                        profile = data.profile,
-                        opponentName = cfg.opponent.callsign,
-                        opponentRating = cfg.opponent.pvpRating,
-                        victory = summary.victory,
-                        zordUsedId = data.profile.activeZordId,
-                    )
-                    repository.recordCombatTelemetry(
-                        profile = data.profile,
-                        unitedAttacks = summary.unitedAttacksUsed,
-                        specialAttacks = summary.specialAttacksUsed,
-                        statusApplied = summary.statusAppliedCount,
-                        supportMoves = summary.supportMovesUsed,
-                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
-                        usedZordWin = summary.victory && summary.usedZordPhase,
-                        bossesDefeated = 0,
-                    )
-                    if (summary.victory && data.profile.leaderboardOptIn) {
-                        repository.publishLeaderboardEntry(data.profile, data.rangers)
-                    }
-                }
-                is BattleLaunchConfig.ClanRaid -> {
-                    val dmg = raidDamageTotal.coerceAtLeast(100L)
-                    val combinedCombo = ZordCombinationCatalog.getCombination(
-                        data.profile.activeCombinedZordId.ifBlank { data.profile.activeZordId },
-                    )?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
-                    val zordName = combinedCombo?.name
-                        ?: GameCatalog.getZord(data.profile.activeZordId)?.name
-                        ?: "Megazord"
-                    var bossDefeated = false
-                    repository.recordClanZordRaidStrike(
-                        clanId = cfg.clanId,
-                        profile = data.profile,
-                        zordName = zordName,
-                        damageDealt = dmg,
-                    ).onSuccess { defeated -> bossDefeated = defeated }
-                    onClanBossDefeated(bossDefeated)
-                }
-                is BattleLaunchConfig.GridDungeon -> {
-                    if (summary.victory) {
-                        val floorRoom = com.example.model.MachineMoonBaseFloorCatalog
-                            .getFloor(cfg.floorNumber)
-                            .rooms.values
-                            .find { it.id == cfg.roomId }
-                        if (cfg.isChallengeMode) {
-                            val bossDef = cfg.bossId?.let { com.example.model.GridDungeonCatalog.bossById(it) }
-                            val baseBundle = cfg.guaranteedRewardBundle ?: if (bossDef != null) {
-                                com.example.model.GridDungeonCatalog.rollBossRewards(
-                                    boss = bossDef,
-                                    isFirstClearOfWeek = cfg.isFirstWeeklyClear,
-                                    unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
-                                )
-                            } else if (floorRoom != null) {
-                                val normalRoomReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(floorRoom)
-                                com.example.model.GridDungeonRewardBundle(
-                                    sourceTitle = "Challenge Sector ${cfg.floorNumber} (${floorRoom.id})",
-                                    gridDungeonCreditsEarned = normalRoomReward.gridCredits,
-                                    powerCoinsEarned = normalRoomReward.powerCoins,
-                                    zordCrystalsEarned = normalRoomReward.droppedZordShards,
-                                    bonusMaterialsEarned = normalRoomReward.bonusMaterials,
-                                    bonusSuperChargedCrystals = normalRoomReward.morphinCrystals,
-                                )
-                            } else {
-                                null
-                            }
-                            if (baseBundle != null) {
-                                val scaledBase = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
-                                    base = baseBundle,
-                                    isChallengeMode = true,
-                                    dungeonId = cfg.dungeonId,
-                                    selectedModifierIds = cfg.selectedChallengeModifierIds,
-                                )
-                                // Authoritative exclusive Pyramidas Gem drop roll: ONLY King Mondo in Challenge Mode Grid Dungeon
-                                val pyramidasGemsRolled = PyramidasAcquisitionPolicy.rollPyramidasGems(
-                                    source = PyramidasDropSource.GRID_DUNGEON_BOSS,
-                                    bossId = cfg.bossId,
-                                    isChallengeMode = true,
-                                    dropRoll = kotlin.random.Random.nextFloat(),
-                                    quantityRoll = kotlin.random.Random.nextFloat(),
-                                )
-                                val scaledBundle = if (pyramidasGemsRolled > 0) {
-                                    val mergedCrystals = scaledBase.zordCrystalsEarned.toMutableMap()
-                                    mergedCrystals[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] =
-                                        (mergedCrystals[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] ?: 0) + pyramidasGemsRolled
-                                    scaledBase.copy(zordCrystalsEarned = mergedCrystals)
-                                } else {
-                                    scaledBase
-                                }
-                                val droppedChallengeWeapon = com.example.model.GridDungeonChallengeCatalog.rollChallengeWeaponDrop(
-                                    dungeonId = cfg.dungeonId,
-                                    unlockedWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
-                                    selectedModifierIds = cfg.selectedChallengeModifierIds,
-                                    isBoss = cfg.bossId != null,
-                                )
-                                repository.recordGridDungeonChallengeClear(
-                                    profile = data.profile,
-                                    dungeonId = cfg.dungeonId,
-                                    bossId = cfg.bossId ?: cfg.roomId,
-                                    selectedModifierIds = cfg.selectedChallengeModifierIds,
-                                    rewards = scaledBundle,
-                                    droppedChallengeWeaponId = droppedChallengeWeapon,
-                                ).onSuccess { msg ->
-                                    _statusBanner.value = msg
-                                }.onFailure { err ->
-                                    _statusBanner.value = err.localizedMessage ?: "Could not record Challenge Mode clear"
-                                }
-                            }
-                        } else if (cfg.bossId != null) {
-                            val bossDef = com.example.model.GridDungeonCatalog.bossById(cfg.bossId)
-                            val rewards = cfg.guaranteedRewardBundle ?: (if (bossDef != null) {
-                                com.example.model.GridDungeonCatalog.rollBossRewards(
-                                    boss = bossDef,
-                                    isFirstClearOfWeek = cfg.isFirstWeeklyClear,
-                                    unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
-                                )
-                            } else {
-                                com.example.model.GridDungeonCatalog.rollDungeonChestRewards(
-                                    unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
-                                )
-                            })
-                            repository.recordGridDungeonBossClear(
-                                profile = data.profile,
-                                bossId = cfg.bossId,
-                                isFirstWeeklyClear = cfg.isFirstWeeklyClear,
-                                rewards = rewards,
-                            )
-                        }
-                        if (!cfg.isChallengeMode && cfg.bossId == null && floorRoom != null) {
-                            val resolvedReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(floorRoom)
-                            repository.claimGridDungeonRoomReward(
-                                profile = data.profile,
-                                roomId = floorRoom.id,
-                                credits = resolvedReward.gridCredits,
-                                powerCoins = resolvedReward.powerCoins,
-                                morphinCrystals = resolvedReward.morphinCrystals,
-                                zordShards = resolvedReward.droppedZordShards,
-                                bonusMaterials = resolvedReward.bonusMaterials,
-                                weeklyItemId = resolvedReward.weeklyItem?.id,
-                            )
-                        }
-                        val checkpointString = if (floorRoom?.isCheckpoint == true) {
-                            "${floorRoom.floorIndex}:${floorRoom.coordLabel}"
-                        } else null
-                        repository.saveGridDungeonExploration(
+                    is BattleLaunchConfig.ClanRaid -> {
+                        val dmg = raidDamageTotal.coerceAtLeast(100L)
+                        val combinedCombo = ZordCombinationCatalog.getCombination(
+                            data.profile.activeCombinedZordId.ifBlank { data.profile.activeZordId },
+                        )?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
+                        val zordName = combinedCombo?.name
+                            ?: GameCatalog.getZord(data.profile.activeZordId)?.name
+                            ?: "Megazord"
+                        var bossDefeated = false
+                        repository.recordClanZordRaidStrike(
+                            clanId = cfg.clanId,
                             profile = data.profile,
-                            exploredRoomIds = listOf(cfg.roomId),
-                            solvedPuzzleIds = emptyList(),
-                            weeklyClearedRoomIds = (listOf(cfg.roomId) + summary.weeklySecurityPersistKeys).distinct(),
-                            unlockedWeeklyItemIds = emptyList(),
-                            checkpointFloorCoord = checkpointString,
-                            completedTriumphIds = summary.earnedMachineMoonBaseTriumphIds,
-                        )
-                        if (!cfg.isChallengeMode) {
-                            _statusBanner.value = if (com.example.model.GridDungeonProgressionEngine.isFinalBossMondoId(cfg.bossId)) {
-                                "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
-                            } else if (cfg.bossId != null) {
-                                "Sector Boss Neutralized!"
-                            } else {
-                                "Sector Room Secured!"
-                            }
-                        }
-                    } else if (summary.weeklySecurityPersistKeys.isNotEmpty()) {
-                        repository.saveGridDungeonExploration(
-                            profile = data.profile,
-                            exploredRoomIds = listOf(cfg.roomId),
-                            solvedPuzzleIds = emptyList(),
-                            weeklyClearedRoomIds = summary.weeklySecurityPersistKeys.toList(),
-                            unlockedWeeklyItemIds = emptyList(),
-                            checkpointFloorCoord = null,
-                            completedTriumphIds = emptyList(),
-                        )
+                            zordName = zordName,
+                            damageDealt = dmg,
+                        ).onSuccess { defeated -> bossDefeated = defeated }
+                        onClanBossDefeated(bossDefeated)
                     }
-                    if (summary.postBattleRangerHp.isNotEmpty()) {
-                        repository.persistGridDungeonRangerHp(
-                            profile = data.profile,
-                            rangerHpById = summary.postBattleRangerHp,
-                            rangerMaxHpById = summary.postBattleRangerMaxHp,
-                        )
-                    }
-                    repository.recordCombatTelemetry(
-                        profile = data.profile,
-                        unitedAttacks = summary.unitedAttacksUsed,
-                        specialAttacks = summary.specialAttacksUsed,
-                        statusApplied = summary.statusAppliedCount,
-                        supportMoves = summary.supportMovesUsed,
-                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
-                        usedZordWin = summary.victory && summary.usedZordPhase,
-                        bossesDefeated = if (summary.victory && cfg.bossId != null) 1 else 0,
-                    )
-                    if (summary.victory && data.profile.leaderboardOptIn) {
-                        repository.publishLeaderboardEntry(data.profile, data.rangers)
-                    }
+                    else -> Unit
                 }
-                is BattleLaunchConfig.EndlessArena -> {
-                    val runId = battleInstanceId?.takeIf { it.isNotBlank() }
-                        ?: cfg.runId.ifBlank { "${cfg.arenaKind.key}_${cfg.weekKey}_${summary.endlessWavesCleared}" }
-                    val arenaRewards = com.example.model.EndlessArenaCatalog.computeFinalRewards(
-                        runId = runId,
-                        kind = cfg.arenaKind,
-                        wavesCleared = summary.endlessWavesCleared,
-                        earnedWeaponIds = summary.droppedWeaponIds,
-                    )
-                    repository.recordEndlessArenaRunFinalization(
+                if (summary.codexObservations.isNotEmpty() || summary.bossAdaptationUpdates.isNotEmpty()) {
+                    repository.recordCodexBattleObservations(
                         profile = data.profile,
-                        rewards = arenaRewards,
-                    ).onSuccess { msg ->
-                        _statusBanner.value = msg
-                    }.onFailure { err ->
-                        _statusBanner.value = err.localizedMessage ?: "Could not finalize Endless Arena run"
-                    }
-                    repository.recordCombatTelemetry(
-                        profile = data.profile,
-                        unitedAttacks = summary.unitedAttacksUsed,
-                        specialAttacks = summary.specialAttacksUsed,
-                        statusApplied = summary.statusAppliedCount,
-                        supportMoves = summary.supportMovesUsed,
-                        hadSynergyWin = summary.endlessWavesCleared > 0 && summary.hadActiveSynergy,
-                        usedZordWin = summary.endlessWavesCleared > 0 && summary.usedZordPhase,
-                        bossesDefeated = summary.bossesDefeatedCount,
+                        codexDelta = summary.codexObservations,
+                        bossAdaptationUpdates = summary.bossAdaptationUpdates,
                     )
-                    if (summary.endlessWavesCleared > 0 && data.profile.leaderboardOptIn) {
-                        repository.publishLeaderboardEntry(data.profile, data.rangers)
-                    }
                 }
             }
-            if (summary.codexObservations.isNotEmpty() || summary.bossAdaptationUpdates.isNotEmpty()) {
-                repository.recordCodexBattleObservations(
-                    profile = data.profile,
-                    codexDelta = summary.codexObservations,
-                    bossAdaptationUpdates = summary.bossAdaptationUpdates,
+            return
+        }
+
+        val resolvedBattleId = battleInstanceId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: summary.battleInstanceId.trim().takeIf { it.isNotEmpty() }
+            ?: "battle_${java.util.UUID.randomUUID()}"
+
+        val pendingRecord = buildPendingPvERewardRecord(
+            resolvedBattleId = resolvedBattleId,
+            summary = summary,
+            cfg = cfg,
+            data = data,
+        )
+
+        viewModelScope.launch {
+            val queued = pendingBattleRewardStore.enqueue(pendingRecord)
+            if (!queued) {
+                val errMsg = "Could not durably queue battle rewards — please retry."
+                _lastBattleRewardOutcome.value = com.example.data.BattleRewardPersistenceOutcome.RetryRequired(
+                    battleInstanceId = resolvedBattleId,
+                    reason = errMsg,
+                )
+                if (cfg is BattleLaunchConfig.BattleTower) {
+                    _towerOutcomeError.value = errMsg
+                }
+                _statusBanner.value = errMsg
+                return@launch
+            }
+
+            // Durable queue write succeeded; completion event can now be safely consumed.
+            onDurablyAccepted()
+
+            if (cfg is BattleLaunchConfig.BattleTower) {
+                _isRecordingTowerOutcome.value = true
+                _towerOutcomeError.value = null
+            }
+            val outcome = try {
+                battleRewardCoordinator.persistQueuedRecord(resolvedBattleId, data.profile)
+            } finally {
+                if (cfg is BattleLaunchConfig.BattleTower) {
+                    _isRecordingTowerOutcome.value = false
+                }
+            }
+
+            _lastBattleRewardOutcome.value = outcome
+            when (outcome) {
+                is com.example.data.BattleRewardPersistenceOutcome.Recorded -> {
+                    if (cfg is BattleLaunchConfig.BattleTower) {
+                        _towerOutcomeError.value = null
+                    }
+                    publishRecordedBattleBanner(cfg, summary, data.profile, outcome)
+                }
+                is com.example.data.BattleRewardPersistenceOutcome.AlreadyRecorded -> {
+                    if (cfg is BattleLaunchConfig.BattleTower) {
+                        _towerOutcomeError.value = null
+                    }
+                }
+                is com.example.data.BattleRewardPersistenceOutcome.QueuedForRetry -> {
+                    if (cfg is BattleLaunchConfig.BattleTower) {
+                        _towerOutcomeError.value = outcome.reason
+                    }
+                    _statusBanner.value = "Battle rewards queued for retry: ${outcome.reason}"
+                }
+                is com.example.data.BattleRewardPersistenceOutcome.RetryRequired -> {
+                    if (cfg is BattleLaunchConfig.BattleTower) {
+                        _towerOutcomeError.value = outcome.reason
+                    }
+                    _statusBanner.value = "Battle rewards queued for retry: ${outcome.reason}"
+                }
+                is com.example.data.BattleRewardPersistenceOutcome.Rejected -> {
+                    if (cfg is BattleLaunchConfig.BattleTower) {
+                        _towerOutcomeError.value = outcome.reason
+                    }
+                    _statusBanner.value = outcome.reason
+                }
+            }
+        }
+    }
+
+    private fun buildPendingPvERewardRecord(
+        resolvedBattleId: String,
+        summary: BattleResultSummary,
+        cfg: BattleLaunchConfig,
+        data: GameDashboardData,
+    ): com.example.data.PendingBattleRewardRecord {
+        var gridExploration: com.example.data.PendingGridDungeonExploration? = null
+        var publishLeaderboard = false
+        val telemetry: com.example.data.PendingCombatTelemetry
+        val payload: com.example.data.PendingBattleRewardPayload = when (cfg) {
+            is BattleLaunchConfig.Mission -> {
+                val m = cfg.mission
+                publishLeaderboard = summary.victory
+                telemetry = com.example.data.PendingCombatTelemetry(
+                    unitedAttacks = summary.unitedAttacksUsed,
+                    specialAttacks = summary.specialAttacksUsed,
+                    statusApplied = summary.statusAppliedCount,
+                    supportMoves = summary.supportMovesUsed,
+                    hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                    usedZordWin = summary.victory && summary.usedZordPhase,
+                    bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                )
+                com.example.data.PendingBattleRewardPayload.MissionReward(
+                    coinsDelta = summary.coinsEarned,
+                    crystalsDelta = summary.crystalsEarned,
+                    keysDelta = summary.keysEarned,
+                    passXpDelta = summary.passXpEarned,
+                    alloysDelta = summary.alloysEarned,
+                    coresDelta = summary.coresEarned,
+                    playerXpDelta = summary.playerXpEarned,
+                    shardTargetId = if (summary.victory) m.rewardShardTargetId else null,
+                    shardAmount = if (summary.victory) m.rewardShardAmount else 0,
+                    isZordShard = m.isZordShardReward,
+                    isMissionVictory = summary.victory && !m.isEvent,
+                    isBattleVictory = summary.victory,
+                    missionId = m.id,
+                    starsEarned = summary.starsEarned,
+                    gemColorName = if (summary.victory) m.rewardGemColor?.name else null,
+                    gemTierName = if (summary.victory) m.rewardGemTier?.name else null,
+                    gemAmount = if (summary.victory) m.rewardGemAmount else 0,
+                    bonusLowerTierGemAmount = if (summary.victory) m.bonusLowerTierGemAmount else 0,
+                    storyDifficultyName = cfg.difficulty.name,
+                    gridCredsDelta = summary.gridCredsEarned,
+                    materialXDelta = summary.materialXEarned,
+                    materialYDelta = summary.materialYEarned,
+                    materialZDelta = summary.materialZEarned,
+                    performanceScore = summary.performanceBreakdown?.totalScore ?: 0,
+                    protectedAllyHpPct = summary.protectedAllyHpPct,
+                    usedModeChange = summary.usedModeChange,
+                    secondaryShardTargetId = if (summary.victory) m.secondaryRewardShardTargetId else null,
+                    secondaryShardAmount = if (summary.victory) m.secondaryRewardShardAmount else 0,
+                    secondaryIsZordShard = m.secondaryIsZordShardReward,
                 )
             }
+            is BattleLaunchConfig.SpecialOps -> {
+                publishLeaderboard = summary.victory
+                telemetry = com.example.data.PendingCombatTelemetry(
+                    unitedAttacks = summary.unitedAttacksUsed,
+                    specialAttacks = summary.specialAttacksUsed,
+                    statusApplied = summary.statusAppliedCount,
+                    supportMoves = summary.supportMovesUsed,
+                    hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                    usedZordWin = summary.victory && summary.usedZordPhase,
+                    bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                )
+                com.example.data.PendingBattleRewardPayload.SpecialOpsReward(
+                    operationId = cfg.operation.id,
+                    difficultyName = cfg.difficulty.name,
+                    weekKey = cfg.weekKey,
+                    victory = summary.victory,
+                    usedZordPhase = summary.usedZordPhase,
+                    masterDropRoll = com.example.data.PvEBattleRewardTransactionEngine.deterministicMasterDropRoll(resolvedBattleId),
+                )
+            }
+            is BattleLaunchConfig.BattleTower -> {
+                publishLeaderboard = summary.victory
+                telemetry = com.example.data.PendingCombatTelemetry(
+                    unitedAttacks = summary.unitedAttacksUsed,
+                    specialAttacks = summary.specialAttacksUsed,
+                    statusApplied = summary.statusAppliedCount,
+                    supportMoves = summary.supportMovesUsed,
+                    hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                    usedZordWin = summary.victory && summary.usedZordPhase,
+                    bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                )
+                com.example.data.PendingBattleRewardPayload.BattleTowerReward(
+                    towerIdKey = cfg.towerId.key,
+                    floor = cfg.floor,
+                    victory = summary.victory,
+                    usedModifierIds = cfg.activeModifierIds,
+                    hiddenZordTriggered = summary.towerHiddenZordTriggered,
+                    hiddenZordDefeated = summary.towerHiddenZordDefeated,
+                )
+            }
+            is BattleLaunchConfig.GridDungeon -> {
+                publishLeaderboard = summary.victory
+                telemetry = com.example.data.PendingCombatTelemetry(
+                    unitedAttacks = summary.unitedAttacksUsed,
+                    specialAttacks = summary.specialAttacksUsed,
+                    statusApplied = summary.statusAppliedCount,
+                    supportMoves = summary.supportMovesUsed,
+                    hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                    usedZordWin = summary.victory && summary.usedZordPhase,
+                    bossesDefeated = if (summary.victory && cfg.bossId != null) 1 else 0,
+                )
+                val floorRoom = com.example.model.MachineMoonBaseFloorCatalog
+                    .getFloor(cfg.floorNumber)
+                    .rooms.values
+                    .find { it.id == cfg.roomId }
+                val weekKey = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey()
+                val checkpointString = if (summary.victory && floorRoom?.isCheckpoint == true) {
+                    "${floorRoom.floorIndex}:${floorRoom.coordLabel}"
+                } else null
+                gridExploration = com.example.data.PendingGridDungeonExploration(
+                    victory = summary.victory,
+                    isChallengeMode = cfg.isChallengeMode,
+                    bossId = cfg.bossId,
+                    exploredRoomIds = listOf(cfg.roomId),
+                    weeklyClearedRoomIds = if (summary.victory) {
+                        (listOf(cfg.roomId) + summary.weeklySecurityPersistKeys).distinct()
+                    } else {
+                        summary.weeklySecurityPersistKeys.toList()
+                    },
+                    checkpointFloorCoord = checkpointString,
+                    completedTriumphIds = if (summary.victory) summary.earnedMachineMoonBaseTriumphIds else emptyList(),
+                    postBattleRangerHp = summary.postBattleRangerHp,
+                    postBattleRangerMaxHp = summary.postBattleRangerMaxHp,
+                )
+                if (!summary.victory) {
+                    com.example.data.PendingBattleRewardPayload.GridDungeonDefeatOnly(roomId = cfg.roomId)
+                } else if (cfg.isChallengeMode) {
+                    val bossDef = cfg.bossId?.let { com.example.model.GridDungeonCatalog.bossById(it) }
+                    val baseBundle = cfg.guaranteedRewardBundle ?: if (bossDef != null) {
+                        com.example.model.GridDungeonCatalog.rollBossRewards(
+                            boss = bossDef,
+                            isFirstClearOfWeek = cfg.isFirstWeeklyClear,
+                            unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                        )
+                    } else if (floorRoom != null) {
+                        val normalRoomReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(floorRoom)
+                        com.example.model.GridDungeonRewardBundle(
+                            sourceTitle = "Challenge Sector ${cfg.floorNumber} (${floorRoom.id})",
+                            gridDungeonCreditsEarned = normalRoomReward.gridCredits,
+                            powerCoinsEarned = normalRoomReward.powerCoins,
+                            zordCrystalsEarned = normalRoomReward.droppedZordShards,
+                            bonusMaterialsEarned = normalRoomReward.bonusMaterials,
+                            bonusSuperChargedCrystals = normalRoomReward.morphinCrystals,
+                        )
+                    } else {
+                        null
+                    }
+                    if (baseBundle != null) {
+                        val scaledBase = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
+                            base = baseBundle,
+                            isChallengeMode = true,
+                            dungeonId = cfg.dungeonId,
+                            selectedModifierIds = cfg.selectedChallengeModifierIds,
+                        )
+                        val pyramidasGemsRolled = PyramidasAcquisitionPolicy.rollPyramidasGems(
+                            source = PyramidasDropSource.GRID_DUNGEON_BOSS,
+                            bossId = cfg.bossId,
+                            isChallengeMode = true,
+                            dropRoll = kotlin.random.Random.nextFloat(),
+                            quantityRoll = kotlin.random.Random.nextFloat(),
+                        )
+                        val scaledBundle = if (pyramidasGemsRolled > 0) {
+                            val mergedCrystals = scaledBase.zordCrystalsEarned.toMutableMap()
+                            mergedCrystals[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] =
+                                (mergedCrystals[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] ?: 0) + pyramidasGemsRolled
+                            scaledBase.copy(zordCrystalsEarned = mergedCrystals)
+                        } else {
+                            scaledBase
+                        }
+                        val droppedChallengeWeapon = com.example.model.GridDungeonChallengeCatalog.rollChallengeWeaponDrop(
+                            dungeonId = cfg.dungeonId,
+                            unlockedWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                            selectedModifierIds = cfg.selectedChallengeModifierIds,
+                            isBoss = cfg.bossId != null,
+                        )
+                        com.example.data.PendingBattleRewardPayload.GridDungeonChallengeReward(
+                            dungeonId = cfg.dungeonId,
+                            bossId = cfg.bossId ?: cfg.roomId,
+                            selectedModifierIds = cfg.selectedChallengeModifierIds,
+                            rewards = com.example.data.PendingGridDungeonRewardBundleDto.fromDomain(scaledBundle),
+                            droppedChallengeWeaponId = droppedChallengeWeapon,
+                            weekKey = weekKey,
+                        )
+                    } else {
+                        com.example.data.PendingBattleRewardPayload.GridDungeonDefeatOnly(roomId = cfg.roomId)
+                    }
+                } else if (cfg.bossId != null) {
+                    val bossDef = com.example.model.GridDungeonCatalog.bossById(cfg.bossId)
+                    val rewards = cfg.guaranteedRewardBundle ?: (if (bossDef != null) {
+                        com.example.model.GridDungeonCatalog.rollBossRewards(
+                            boss = bossDef,
+                            isFirstClearOfWeek = cfg.isFirstWeeklyClear,
+                            unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                        )
+                    } else {
+                        com.example.model.GridDungeonCatalog.rollDungeonChestRewards(
+                            unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                        )
+                    })
+                    com.example.data.PendingBattleRewardPayload.GridDungeonBossReward(
+                        bossId = cfg.bossId,
+                        isFirstWeeklyClear = cfg.isFirstWeeklyClear,
+                        rewards = com.example.data.PendingGridDungeonRewardBundleDto.fromDomain(rewards),
+                    )
+                } else if (floorRoom != null) {
+                    val resolvedReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(floorRoom)
+                    com.example.data.PendingBattleRewardPayload.GridDungeonRoomReward(
+                        roomId = floorRoom.id,
+                        credits = resolvedReward.gridCredits,
+                        powerCoins = resolvedReward.powerCoins,
+                        morphinCrystals = resolvedReward.morphinCrystals,
+                        zordShards = resolvedReward.droppedZordShards,
+                        bonusMaterialsByKey = resolvedReward.bonusMaterials.mapKeys { it.key.key },
+                        weeklyItemId = resolvedReward.weeklyItem?.id,
+                        weekKey = weekKey,
+                    )
+                } else {
+                    com.example.data.PendingBattleRewardPayload.GridDungeonDefeatOnly(roomId = cfg.roomId)
+                }
+            }
+            is BattleLaunchConfig.EndlessArena -> {
+                publishLeaderboard = summary.endlessWavesCleared > 0
+                telemetry = com.example.data.PendingCombatTelemetry(
+                    unitedAttacks = summary.unitedAttacksUsed,
+                    specialAttacks = summary.specialAttacksUsed,
+                    statusApplied = summary.statusAppliedCount,
+                    supportMoves = summary.supportMovesUsed,
+                    hadSynergyWin = summary.endlessWavesCleared > 0 && summary.hadActiveSynergy,
+                    usedZordWin = summary.endlessWavesCleared > 0 && summary.usedZordPhase,
+                    bossesDefeated = summary.bossesDefeatedCount,
+                )
+                val runId = cfg.runId.takeIf { it.isNotBlank() } ?: resolvedBattleId
+                val arenaRewards = com.example.model.EndlessArenaCatalog.computeFinalRewards(
+                    runId = runId,
+                    kind = cfg.arenaKind,
+                    wavesCleared = summary.endlessWavesCleared,
+                    earnedWeaponIds = summary.droppedWeaponIds,
+                )
+                com.example.data.PendingBattleRewardPayload.EndlessArenaReward(
+                    runId = arenaRewards.runId,
+                    arenaKindKey = arenaRewards.arenaKind.key,
+                    wavesCleared = arenaRewards.wavesCleared,
+                    bossesDefeated = arenaRewards.bossesDefeated,
+                    specOpsCrystals = arenaRewards.specOpsCrystals,
+                    powerCoins = arenaRewards.powerCoins,
+                    upgradeCores = arenaRewards.upgradeCores,
+                    zordAlloys = arenaRewards.zordAlloys,
+                    passXp = arenaRewards.passXp,
+                    earnedWeaponIds = arenaRewards.earnedWeaponIds,
+                )
+            }
+            else -> error("Unsupported PvE battle launch config: $cfg")
+        }
+
+        return com.example.data.PendingBattleRewardRecord(
+            battleInstanceId = resolvedBattleId,
+            userId = currentUserId,
+            isOfflineScope = repository.isOfflineMode,
+            createdAtMs = System.currentTimeMillis(),
+            payload = payload,
+            telemetry = telemetry,
+            codexObservations = summary.codexObservations,
+            bossAdaptationUpdates = summary.bossAdaptationUpdates,
+            publishLeaderboard = publishLeaderboard,
+            gridDungeonExploration = gridExploration,
+        )
+    }
+
+    private fun publishRecordedBattleBanner(
+        cfg: BattleLaunchConfig,
+        summary: BattleResultSummary,
+        profileSnapshot: PlayerProfile,
+        outcome: com.example.data.BattleRewardPersistenceOutcome.Recorded,
+    ) {
+        when (cfg) {
+            is BattleLaunchConfig.Mission -> {
+                if (!outcome.message.isNullOrBlank()) {
+                    _statusBanner.value = outcome.message
+                }
+            }
+            is BattleLaunchConfig.SpecialOps -> {
+                if (!outcome.message.isNullOrBlank()) {
+                    _statusBanner.value = outcome.message
+                }
+            }
+            is BattleLaunchConfig.BattleTower -> {
+                if (!summary.victory) {
+                    val checkpoint = if (cfg.towerId.checkpointInterval <= 0) {
+                        1
+                    } else {
+                        val highest = BattleTowerCatalog.snapshotFor(profileSnapshot, cfg.towerId).highestFloor
+                        BattleTowerCatalog.checkpointFloorFor(cfg.towerId, highest)
+                    }
+                    _statusBanner.value = if (cfg.towerId == BattleTowerId.STANDARD) {
+                        "Defeated in Standard Battle Tower — run reset to Floor 1!"
+                    } else {
+                        "Defeated in ${cfg.towerId.title} — returned to Floor $checkpoint checkpoint."
+                    }
+                } else if (outcome.towerRewards != null && outcome.towerRewards.specialSummary.isNotBlank()) {
+                    _statusBanner.value = outcome.towerRewards.specialSummary
+                } else {
+                    _statusBanner.value = "${cfg.towerId.title} Floor ${cfg.floor} Cleared!"
+                }
+            }
+            is BattleLaunchConfig.GridDungeon -> {
+                if (summary.victory) {
+                    if (cfg.isChallengeMode) {
+                        if (!outcome.message.isNullOrBlank()) {
+                            _statusBanner.value = outcome.message
+                        }
+                    } else {
+                        _statusBanner.value = if (com.example.model.GridDungeonProgressionEngine.isFinalBossMondoId(cfg.bossId)) {
+                            "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
+                        } else if (cfg.bossId != null) {
+                            "Sector Boss Neutralized!"
+                        } else {
+                            "Sector Room Secured!"
+                        }
+                    }
+                }
+            }
+            is BattleLaunchConfig.EndlessArena -> {
+                if (!outcome.message.isNullOrBlank()) {
+                    _statusBanner.value = outcome.message
+                }
+            }
+            else -> Unit
         }
     }
 

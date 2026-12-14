@@ -172,6 +172,40 @@ class OverhaulV8UnitTest {
         assertEquals(1f, mismatched.rangerRatingMultiplier, 0.001f)
         assertEquals(1f, mismatched.zordRatingMultiplier, 0.001f)
         assertEquals(1f, mismatched.rewardYieldMultiplier, 0.001f)
+
+        // Regression: Torozord canonical pair (zord_torozord <-> lost_galaxy_magna_defender) activates its passive
+        val torozordDef = ZordPartnershipCatalog.partnershipForZord("zord_torozord")
+        assertNotNull("Expected canonical partnership definition for zord_torozord", torozordDef)
+        assertEquals("lost_galaxy_magna_defender", torozordDef!!.designatedRangerId)
+
+        val torozordMatched = ZordPartnershipCatalog.evaluateExpeditionPartnership(
+            rangerId = "lost_galaxy_magna_defender",
+            zordId = "zord_torozord",
+        )
+        assertTrue(torozordMatched.isActive)
+        assertEquals(torozordDef, torozordMatched.definition)
+        assertTrue(torozordMatched.rangerRatingMultiplier > 1f)
+        assertTrue(torozordMatched.zordRatingMultiplier > 1f)
+        assertTrue(torozordMatched.rewardYieldMultiplier > 1f)
+
+        // Non-canonical pairings involving Torozord or Magna Defender must NOT receive the Torozord partnership bonus
+        val torozordWrongRanger = ZordPartnershipCatalog.evaluateExpeditionPartnership(
+            rangerId = "lost_galaxy_green",
+            zordId = "zord_torozord",
+        )
+        assertFalse(torozordWrongRanger.isActive)
+        assertEquals(1f, torozordWrongRanger.rangerRatingMultiplier, 0.001f)
+        assertEquals(1f, torozordWrongRanger.zordRatingMultiplier, 0.001f)
+        assertEquals(1f, torozordWrongRanger.rewardYieldMultiplier, 0.001f)
+
+        val magnaWrongZord = ZordPartnershipCatalog.evaluateExpeditionPartnership(
+            rangerId = "lost_galaxy_magna_defender",
+            zordId = "zord_dino_megazord",
+        )
+        assertFalse(magnaWrongZord.isActive)
+        assertEquals(1f, magnaWrongZord.rangerRatingMultiplier, 0.001f)
+        assertEquals(1f, magnaWrongZord.zordRatingMultiplier, 0.001f)
+        assertEquals(1f, magnaWrongZord.rewardYieldMultiplier, 0.001f)
     }
 
     @Test

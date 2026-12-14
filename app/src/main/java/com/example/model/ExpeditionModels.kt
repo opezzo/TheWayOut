@@ -450,6 +450,17 @@ object ZordPartnershipCatalog {
             rewardYieldBonusPct = 0.22f,
             accentColor = MorphinGold,
         ),
+        ZordRangerPartnershipDef(
+            zordId = AuricConquerorRules.TOROZORD_ID,
+            designatedRangerId = AuricConquerorRules.MAGNA_DEFENDER_RANGER_ID,
+            passiveName = "Magna Defender Taurus Command",
+            rangerBonusSummary = "+27% Magna Defender Expedition Rating",
+            zordBonusSummary = "+29% Torozord Rating & +21% Yield",
+            rangerRatingBonusPct = 0.27f,
+            zordRatingBonusPct = 0.29f,
+            rewardYieldBonusPct = 0.21f,
+            accentColor = MorphinGold,
+        ),
     )
 
     private val byZordId: Map<String, ZordRangerPartnershipDef> = allPartnerships.associateBy { it.zordId }

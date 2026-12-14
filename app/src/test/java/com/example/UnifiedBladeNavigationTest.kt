@@ -123,7 +123,7 @@ class UnifiedBladeNavigationTest {
             OverhaulPipelineCatalog.resolveForZord("zord_stratoforce_megazord", "megazord")?.spriteDrawableRes,
             OverhaulPipelineCatalog.resolveForZord("zord_stratoforce_megazord")?.spriteDrawableRes,
         )
-        assertEquals(56, OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(58, OverhaulPipelineCatalog.buildReport().lockedZordPngs)
 
         // Verify in-game UI surfaces render Lost Galaxy Green & Phoenix Zords cleanly
         val baseData = buildTestDashboardData()

@@ -100,6 +100,7 @@ interface GameDataRepository {
         secondaryShardTargetId: String? = null,
         secondaryShardAmount: Int = 0,
         secondaryIsZordShard: Boolean = false,
+        battleInstanceId: String? = null,
     ): Result<String?>
 
     suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String>
@@ -341,6 +342,7 @@ interface GameDataRepository {
         usedModifierIds: List<String>,
         hiddenZordTriggered: Boolean,
         hiddenZordDefeated: Boolean,
+        battleInstanceId: String? = null,
     ): Result<TowerFloorRewards?>
 
     suspend fun recordCombatTelemetry(
@@ -489,6 +491,8 @@ interface GameDataRepository {
         weekKey: String = SpecialOpsCatalog.currentWeekKey(),
         victory: Boolean,
         usedZordPhase: Boolean = false,
+        battleInstanceId: String? = null,
+        masterDropRoll: Int? = null,
     ): Result<String>
 
     suspend fun claimSpecialOpsChallenge(
@@ -556,8 +560,15 @@ interface GameDataRepository {
         bonusMaterials: Map<com.example.model.ZordMaterialId, Int> = emptyMap(),
         weeklyItemId: String? = null,
         weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+        battleInstanceId: String? = null,
     ): Result<String>
-    suspend fun recordGridDungeonBossClear(profile: PlayerProfile, bossId: String, isFirstWeeklyClear: Boolean, rewards: com.example.model.GridDungeonRewardBundle): Result<Unit>
+    suspend fun recordGridDungeonBossClear(
+        profile: PlayerProfile,
+        bossId: String,
+        isFirstWeeklyClear: Boolean,
+        rewards: com.example.model.GridDungeonRewardBundle,
+        battleInstanceId: String? = null,
+    ): Result<Unit>
     suspend fun discoverGridDungeonSecret(
         profile: PlayerProfile,
         secretRoomId: String,
@@ -694,10 +705,20 @@ interface GameDataRepository {
         rewards: com.example.model.GridDungeonRewardBundle,
         droppedChallengeWeaponId: String? = null,
         weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+        battleInstanceId: String? = null,
     ): Result<String>
 
     suspend fun recordEndlessArenaRunFinalization(
         profile: PlayerProfile,
         rewards: com.example.model.EndlessArenaFinalRewards,
     ): Result<String>
+
+    /**
+     * Authoritative durable PvE battle reward persistence entry point returning an explicit
+     * [BattleRewardPersistenceOutcome] backed by atomic transactions (cloud) or mutex snapshots (offline).
+     */
+    suspend fun recordDurableBattleReward(
+        record: PendingBattleRewardRecord,
+        fallbackProfile: PlayerProfile,
+    ): BattleRewardPersistenceOutcome
 }

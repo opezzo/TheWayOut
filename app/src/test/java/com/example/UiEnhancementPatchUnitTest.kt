@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.combat.BattleLaunchConfig
+import com.example.combat.BattleState
 import com.example.data.InMemoryOfflineStorage
 import com.example.data.OfflineGameRepository
 import com.example.model.BattlePassCatalog
@@ -8,6 +9,8 @@ import com.example.model.BattleTowerId
 import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.DailyMissionCatalog
 import com.example.model.GameCatalog
+import com.example.model.OwnedRanger
+import com.example.model.RangerModeChangeCatalog
 import com.example.model.RangerSeason
 import com.example.model.SpecialCampaignCatalog
 import com.example.ui.hd2d.Hd2dChestStyle
@@ -16,24 +19,47 @@ import com.example.ui.hd2d.Hd2dRangerRegistry
 import com.example.ui.hd2d.Hd2dWeaponStyle
 import com.example.ui.screens.computeHomeActivitySummary
 import com.example.viewmodel.CombatViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
  * Verification suite for the UI Enhancement Patch:
  * - Loot Pod Grid Creds drops + strict 3-reward preservation
  * - Home Command Center Activity Summary telemetry (Events, Crystal Trial runs, Battle Towers, Pass)
- * - Alternate Ranger Costume visual specs (all 8 SuitFormDefs visually distinct from Classic)
- * - Equipped Suit propagation into CombatUnit, TurnQueueEntry, and VictoryPresentationSpec
+ * - Alternate Ranger Costume visual specs (all 36 SuitFormDefs visually distinct from Classic)
+ * - Equipped Suit propagation into CombatUnit, TurnQueueEntry, and VictoryPresentationSpec,
+ *   plus Mode Change suit activation through RangerModeChangeCatalog / CombatViewModel.performModeChange()
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class UiEnhancementPatchUnitTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun lootPodsGrantThreeRewardsAndSupportGridCredsDrops() = runTest {
@@ -157,7 +183,7 @@ class UiEnhancementPatchUnitTest {
 
     @Test
     fun allAlternateSuitFormsProduceDistinctVisualSpecsFromClassic() {
-        assertEquals(38, BattlePassCatalog.suitForms.size)
+        assertEquals(36, BattlePassCatalog.suitForms.size)
 
         BattlePassCatalog.suitForms.forEach { suit ->
             val classic = Hd2dRangerRegistry.resolve(suit.rangerId, suitFormId = null)
@@ -194,53 +220,115 @@ class UiEnhancementPatchUnitTest {
     }
 
     @Test
-    fun combatAndVictoryPresentationPropagateEquippedSuitForms() = runTest {
+    fun combatAndVictoryPresentationPropagateEquippedSuitForms() = runTest(testDispatcher) {
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
         val baseProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
-        val rangers = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
+        val baseRangers = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
         val zords = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
 
-        val equippedSuits = mapOf(
-            "mmpr_red" to "suit_mmpr_red_dragon_shield",
-            "mmpr_green" to "suit_mmpr_green_metallic",
+        // 1. Standard equipped alternate suits (non-Mode-Change) propagate immediately at battle start
+        assertFalse(RangerModeChangeCatalog.isModeChangeSuitForm("suit_jungle_purple_master"))
+        assertFalse(RangerModeChangeCatalog.isModeChangeSuitForm("suit_zeo_gold_sovereign"))
+        val normalEquippedSuits = mapOf(
+            "jungle_purple" to "suit_jungle_purple_master",
+            "zeo_gold" to "suit_zeo_gold_sovereign",
         )
-        val profile = baseProfile.copy(
-            squadIds = listOf("mmpr_red", "mmpr_green"),
-            equippedSuits = equippedSuits,
+        val unlockedRangers = baseRangers.map { r ->
+            if (r.rangerId in normalEquippedSuits.keys || r.rangerId == "mmpr_red") {
+                r.copy(unlocked = true, level = 20L, stars = 3L)
+            } else {
+                r
+            }
+        } + listOf("jungle_purple", "zeo_gold")
+            .filter { id -> baseRangers.none { it.rangerId == id } }
+            .map { id ->
+                OwnedRanger(
+                    id = id,
+                    userId = baseProfile.userId,
+                    rangerId = id,
+                    unlocked = true,
+                    level = 20L,
+                    stars = 3L,
+                )
+            }
+        val normalProfile = baseProfile.copy(
+            squadIds = listOf("jungle_purple", "zeo_gold"),
+            equippedSuits = normalEquippedSuits,
         )
         val mission = GameCatalog.missions.first { !it.isZordMission }
 
         val combatViewModel = CombatViewModel()
         combatViewModel.startMissionBattle(
             mission = mission,
-            profile = profile,
-            ownedRangers = rangers,
+            profile = normalProfile,
+            ownedRangers = unlockedRangers,
             ownedZords = zords,
         )
 
         val state = combatViewModel.battleState.value!!
         assertEquals(
-            "suit_mmpr_red_dragon_shield",
-            state.allies.first { it.id == "mmpr_red" }.suitFormId,
+            "suit_jungle_purple_master",
+            state.allies.first { it.id == "jungle_purple" }.suitFormId,
         )
         assertEquals(
-            "suit_mmpr_green_metallic",
-            state.allies.first { it.id == "mmpr_green" }.suitFormId,
+            "suit_zeo_gold_sovereign",
+            state.allies.first { it.id == "zeo_gold" }.suitFormId,
         )
 
         val queue = combatViewModel.computeTurnOrderQueue(state)
         assertEquals(
-            "suit_mmpr_red_dragon_shield",
-            queue.first { it.unitId == "mmpr_red" }.suitFormId,
+            "suit_jungle_purple_master",
+            queue.first { it.unitId == "jungle_purple" }.suitFormId,
         )
 
         val victorySpec = combatViewModel.buildVictoryPresentationSpec(
-            participatingIds = listOf("mmpr_red", "mmpr_green"),
+            participatingIds = listOf("jungle_purple", "zeo_gold"),
             cfg = BattleLaunchConfig.Mission(mission),
-            equippedSuits = equippedSuits,
+            equippedSuits = normalEquippedSuits,
         )
-        assertEquals(equippedSuits, victorySpec.equippedSuits)
+        assertEquals(normalEquippedSuits, victorySpec.equippedSuits)
+
+        // 2. Mode Change suits begin in base form at battle start and activate via Mode Change
+        assertTrue(RangerModeChangeCatalog.isModeChangeSuitForm("suit_mmpr_red_dragon_shield"))
+        val modeChangeProfile = baseProfile.copy(
+            squadIds = listOf("mmpr_red"),
+            equippedSuits = mapOf("mmpr_red" to "suit_mmpr_red_dragon_shield"),
+            unlockedSuitIds = (baseProfile.unlockedSuitIds + "suit_mmpr_red_dragon_shield").distinct(),
+        )
+        val modeVm = CombatViewModel()
+        modeVm.startMissionBattle(
+            mission = mission,
+            profile = modeChangeProfile,
+            ownedRangers = unlockedRangers,
+            ownedZords = zords,
+        )
+        val preModeState = modeVm.battleState.value!!
+        val preRed = preModeState.allies.first { it.id == "mmpr_red" }
+        assertNull("Mode Change suit must start in base Ranger form", preRed.suitFormId)
+        assertFalse(preRed.isModeChanged)
+        assertTrue(preRed.modeChangeUnlocked)
+
+        // Charge Mode Change meter to 100% and trigger in-battle Mode Change
+        val stateField = CombatViewModel::class.java.getDeclaredField("_battleState").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val flow = stateField.get(modeVm) as MutableStateFlow<BattleState?>
+        flow.value = preModeState.copy(
+            allies = preModeState.allies.map { u ->
+                if (u.id == "mmpr_red") u.copy(modeChangeCharge = 100) else u
+            },
+        )
+        modeVm.performModeChange()
+        advanceUntilIdle()
+
+        val postModeState = modeVm.battleState.value!!
+        val postRed = postModeState.allies.first { it.id == "mmpr_red" }
+        assertTrue(postRed.isModeChanged)
+        assertEquals("suit_mmpr_red_dragon_shield", postRed.suitFormId)
+        assertEquals(
+            "suit_mmpr_red_dragon_shield",
+            modeVm.computeTurnOrderQueue(postModeState).first { it.unitId == "mmpr_red" }.suitFormId,
+        )
     }
 
     @Test

@@ -197,8 +197,8 @@ class PixelVfxIdentityAndChargingTest {
 
     @Test
     fun testLiveAuraVisualIdentityResolverIntegrationAndMotifDifferentiation() {
-        // 1. Mystic Force Ranger resolves STAR_CROSS and season_mystic_force motif
-        val mysticUnit = com.example.combat.CombatUnit(
+        // 1a. Mystic Force Green (Xander) intentionally overrides to Earth elemental ROCK_CHUNK motif
+        val mysticGreenUnit = com.example.combat.CombatUnit(
             id = "mystic_green",
             name = "Mystic Force Green",
             isAlly = true,
@@ -211,17 +211,29 @@ class PixelVfxIdentityAndChargingTest {
             atk = 100,
             def = 100,
             spd = 100,
-            primaryColor = androidx.compose.ui.graphics.Color.Red,
+            primaryColor = androidx.compose.ui.graphics.Color.Green,
             accentColor = androidx.compose.ui.graphics.Color.Yellow,
             season = RangerSeason.MYSTIC_FORCE,
             equippedAuraId = "vfx_crimson_dragon",
         )
-        val mysticResolved = com.example.combat.vfx.HdPixelVfxCanvasRenderer.resolvePersistentUnitAuraIdentity(
-            unit = mysticUnit,
-            auraId = mysticUnit.equippedAuraId,
+        val mysticGreenResolved = com.example.combat.vfx.HdPixelVfxCanvasRenderer.resolvePersistentUnitAuraIdentity(
+            unit = mysticGreenUnit,
+            auraId = mysticGreenUnit.equippedAuraId,
         )
-        assertEquals(com.example.combat.vfx.VfxParticleShape.STAR_CROSS, mysticResolved.particleShape)
-        assertTrue(mysticResolved.motifStyle.contains("season_mystic_force"))
+        assertEquals(com.example.combat.vfx.VfxParticleShape.ROCK_CHUNK, mysticGreenResolved.particleShape)
+        assertTrue(mysticGreenResolved.motifStyle.contains("char_mystic_green"))
+
+        // 1b. Mystic Force season baseline (Solaris Knight without character override) resolves STAR_CROSS and season_mystic_force motif
+        val mysticSeasonUnit = mysticGreenUnit.copy(
+            id = "mystic_gold",
+            name = "Solaris Knight",
+        )
+        val mysticSeasonResolved = com.example.combat.vfx.HdPixelVfxCanvasRenderer.resolvePersistentUnitAuraIdentity(
+            unit = mysticSeasonUnit,
+            auraId = mysticSeasonUnit.equippedAuraId,
+        )
+        assertEquals(com.example.combat.vfx.VfxParticleShape.STAR_CROSS, mysticSeasonResolved.particleShape)
+        assertTrue(mysticSeasonResolved.motifStyle.contains("season_mystic_force"))
 
         // 2. Ninja Storm Wind vs Thunder vs Green Samurai subgroup differentiation
         val windIdentity = com.example.combat.vfx.VfxIdentityContext(
@@ -274,7 +286,7 @@ class PixelVfxIdentityAndChargingTest {
             primaryColor = primaryArgb,
             secondaryColor = secondaryArgb,
             phase = 0.35f,
-            scale = mysticResolved.scaleMultiplier,
+            scale = mysticSeasonResolved.scaleMultiplier,
             auraId = "vfx_crimson_dragon",
             particleShape = com.example.combat.vfx.VfxParticleShape.STAR_CROSS,
             motifStyle = "season_mystic_force",
@@ -285,7 +297,7 @@ class PixelVfxIdentityAndChargingTest {
             primaryColor = primaryArgb,
             secondaryColor = secondaryArgb,
             phase = 0.35f,
-            scale = mysticResolved.scaleMultiplier,
+            scale = mysticSeasonResolved.scaleMultiplier,
             auraId = "vfx_quantum_chronos",
             particleShape = com.example.combat.vfx.VfxParticleShape.HEX_SHARD,
             motifStyle = "season_spd",

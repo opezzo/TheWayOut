@@ -296,12 +296,20 @@ class LivingGraphicNovelDirectorTest {
 
     @Test
     fun strictSuitedAndHelmetedRuleRejectsCivilianAndHumanMorphRequests() {
+        // Civilian and unmorphed requests remain strictly prohibited
         assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("kendrix_civilian", null))
         assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("mmpr_red", "civilian_to_ranger"))
         assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("mmpr_red", "unmorphed_idle"))
-        assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("mmpr_red", HdRangerAnimState.MODE_TRANSFORM.stateKey))
-        // Approved suited-to-suited Mode Transform IS allowed
+        assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("mmpr_red", "human_form"))
+
+        // Approved suited-to-suited Mode Changes (including MMPR Red Metallic Dragon Armor) ARE allowed
+        assertTrue(PresentationAssetResolver.isSuitedHelmetedStateAllowed("mmpr_red", HdRangerAnimState.MODE_TRANSFORM.stateKey))
+        assertTrue(PresentationAssetResolver.isSuitedHelmetedStateAllowed("suit_mmpr_red_dragon_shield", HdRangerAnimState.MODE_TRANSFORM.stateKey))
         assertTrue(PresentationAssetResolver.isSuitedHelmetedStateAllowed("mmpr_green", HdRangerAnimState.MODE_TRANSFORM.stateKey))
+
+        // Rangers without an approved Mode Change cannot use arbitrary MODE_TRANSFORM states
+        assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("spd_red", HdRangerAnimState.MODE_TRANSFORM.stateKey))
+        assertFalse(PresentationAssetResolver.isSuitedHelmetedStateAllowed("turbo_red", HdRangerAnimState.MODE_TRANSFORM.stateKey))
 
         // Legacy civilian alias normalizes strictly to suited Phoenix Ranger
         val normalized = PresentationAssetResolver.resolve(

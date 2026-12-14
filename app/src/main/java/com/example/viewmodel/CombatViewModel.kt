@@ -201,8 +201,7 @@ class CombatViewModel : ViewModel() {
     private var battleBaselineBestScore = 0
     private var battleHadOwnedFeaturedRangerAtStart = false
     private var activeTowerFirstClearEligible = false
-    private var battleInstanceCounter = 1L
-    private var currentBattleInstanceId: String = "battle_0"
+    private var currentBattleInstanceId: String = "battle_${java.util.UUID.randomUUID()}"
 
     // Combat Overhaul battle-scoped trackers (reset cleanly at the start of every battle)
     private var inBattleAdaptation = InBattleAdaptationState()
@@ -219,6 +218,7 @@ class CombatViewModel : ViewModel() {
     private fun resetBattleTelemetry(
         existingCodex: Map<String, String> = emptyMap(),
         bossMemory: Map<String, String> = emptyMap(),
+        explicitBattleInstanceId: String? = null,
     ) {
         battleUnitedAttacksUsed = 0
         battleSpecialAttacksUsed = 0
@@ -244,7 +244,8 @@ class CombatViewModel : ViewModel() {
         lastEnemyZordMoveId = null
         battleSprocketBombRedirected = false
         battleArcherinaPrismBroken = false
-        currentBattleInstanceId = "battle_${System.currentTimeMillis()}_${++battleInstanceCounter}"
+        currentBattleInstanceId = explicitBattleInstanceId?.takeIf { it.isNotBlank() }
+            ?: "battle_${java.util.UUID.randomUUID()}"
     }
 
     private var dismissedWeaknessNotificationIds: MutableSet<Long> = mutableSetOf()
@@ -7368,11 +7369,16 @@ class CombatViewModel : ViewModel() {
                 bossUpdates[key] = updated.encode()
             }
         }
+        val stableBattleId = currentBattleInstanceId.ifBlank {
+            state.battleInstanceId.ifBlank { "battle_${java.util.UUID.randomUUID()}" }
+        }
+        currentBattleInstanceId = stableBattleId
         val enrichedSummary = summary.copy(
             storyDifficulty = state.storyDifficulty,
             newlyDiscoveredWeaknesses = newlyDiscoveredWeaknesses.toList(),
             codexObservations = encodedCodexDelta,
             bossAdaptationUpdates = bossUpdates,
+            battleInstanceId = stableBattleId,
         )
 
         _battleState.value = state.copy(
@@ -7381,9 +7387,10 @@ class CombatViewModel : ViewModel() {
             activeUltimateCinematic = null,
             bossPhaseAlert = null,
             result = enrichedSummary,
+            battleInstanceId = stableBattleId,
         )
         _completionEvent.value = BattleCompletionEvent(
-            battleInstanceId = currentBattleInstanceId,
+            battleInstanceId = stableBattleId,
             summary = enrichedSummary,
             config = cfg,
             raidDamageTotal = state.raidDamageTotal,

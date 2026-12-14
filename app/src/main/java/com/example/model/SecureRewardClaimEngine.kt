@@ -39,6 +39,7 @@ object SecureRewardClaimEngine {
     fun gridDungeonChallengeBossClaimId(weekKey: String, bossId: String, modifierCount: Int): String =
         "grid_dungeon:$weekKey:challenge_boss:$bossId:m$modifierCount"
     fun endlessArenaRunClaimId(runId: String): String = "endless_arena:run:$runId"
+    fun battleRewardClaimId(battleInstanceId: String): String = "pve_battle:${battleInstanceId.trim()}"
 
     sealed interface ClaimValidationResult {
         data class Eligible(val claimId: String) : ClaimValidationResult
@@ -59,6 +60,12 @@ object SecureRewardClaimEngine {
 
     fun isClaimedInLedger(profile: PlayerProfile, claimId: String): Boolean =
         claimId in profile.claimedRewardLedger
+
+    fun isBattleRewardRecorded(profile: PlayerProfile, battleInstanceId: String?): Boolean {
+        val clean = battleInstanceId?.trim().orEmpty()
+        if (clean.isEmpty()) return false
+        return battleRewardClaimId(clean) in profile.claimedRewardLedger
+    }
 
     // --- Independent Eligibility Validators ---
 

@@ -1,7 +1,6 @@
 package com.example.data
 
 import android.content.Context
-import android.content.SharedPreferences
 import com.example.model.ActiveExpeditionDeployment
 import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
@@ -72,64 +71,22 @@ import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordTransformationCatalog
 import com.example.model.ZordUpgradeKind
 import com.google.firebase.Timestamp
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.max
 import kotlin.math.min
-
-/**
- * Pluggable key-value storage abstraction for local offline saves
- * (SharedPreferences on Android, in-memory for JVM unit tests).
- */
-interface OfflineStorage {
-    fun readStateJson(): String?
-    fun writeStateJson(json: String)
-}
-
-class SharedPreferencesOfflineStorage(context: Context) : OfflineStorage {
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    override fun readStateJson(): String? = prefs.getString(KEY_SAVE_JSON, null)
-
-    override fun writeStateJson(json: String) {
-        prefs.edit().putString(KEY_SAVE_JSON, json).apply()
-    }
-
-    companion object {
-        private const val PREFS_NAME = "ranger_saga_offline_save_v1"
-        private const val KEY_SAVE_JSON = "offline_save_payload"
-        private const val KEY_OFFLINE_SESSION_ACTIVE = "offline_session_active"
-
-        fun isOfflineSessionActive(context: Context): Boolean =
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_OFFLINE_SESSION_ACTIVE, false)
-
-        fun setOfflineSessionActive(context: Context, active: Boolean) {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_OFFLINE_SESSION_ACTIVE, active)
-                .apply()
-        }
-    }
-}
-
-class InMemoryOfflineStorage : OfflineStorage {
-    private var payload: String? = null
-    override fun readStateJson(): String? = payload
-    override fun writeStateJson(json: String) {
-        payload = json
-    }
-}
 
 @Serializable
 private data class OfflineProfileDto(
@@ -318,9 +275,11 @@ private data class OfflineSaveSnapshot(
  */
 class OfflineGameRepository(
     private val storage: OfflineStorage,
+    private val ioDispatcher: CoroutineDispatcher? =
+        if (storage is SharedPreferencesOfflineStorage) Dispatchers.IO else null,
 ) : GameDataRepository {
 
-    constructor(context: Context) : this(SharedPreferencesOfflineStorage(context))
+    constructor(context: Context) : this(SharedPreferencesOfflineStorage(context), Dispatchers.IO)
 
     override val isOfflineMode: Boolean = true
 
@@ -330,7 +289,32 @@ class OfflineGameRepository(
         encodeDefaults = true
     }
 
+    private suspend inline fun <R> runStorageIo(crossinline block: () -> R): R {
+        val dispatcher = ioDispatcher
+        return if (dispatcher != null) {
+            withContext(dispatcher) { block() }
+        } else {
+            block()
+        }
+    }
+
     private val snapshotFlow = MutableStateFlow<OfflineSaveSnapshot?>(null)
+
+    private val _saveRecoveryState =
+        MutableStateFlow<OfflineSaveRecoveryState>(OfflineSaveRecoveryState.NoExistingSave)
+    val saveRecoveryState: StateFlow<OfflineSaveRecoveryState> = _saveRecoveryState.asStateFlow()
+
+    fun currentSaveRecoveryState(): OfflineSaveRecoveryState = _saveRecoveryState.value
+
+    private val persistenceEngine = OfflineSavePersistenceEngine<OfflineSaveSnapshot>(
+        storage = storage,
+        encodeSnapshot = { snapshot -> json.encodeToString(snapshot) },
+        decodeSnapshot = { payloadJson -> json.decodeFromString<OfflineSaveSnapshot>(payloadJson) },
+        validateSnapshotSemantics = { snapshot ->
+            snapshot.profile.userId.isNotBlank() &&
+                snapshot.profile.level >= 1L
+        },
+    )
 
     private val offlineHoloSimOpponents: List<PvpProfile> = listOf(
         PvpProfile(
@@ -418,29 +402,74 @@ class OfflineGameRepository(
 
     override suspend fun ensurePlayerInitialized(): Result<Unit> = mutex.withLock {
         try {
-            val loaded = loadOrCreateSnapshot()
+            val loaded = loadOrCreateSnapshotLocked()
             snapshotFlow.value = loaded
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    private fun loadOrCreateSnapshot(): OfflineSaveSnapshot {
-        val raw = storage.readStateJson()
-        if (!raw.isNullOrBlank()) {
-            val parsed = runCatching { json.decodeFromString<OfflineSaveSnapshot>(raw) }.getOrNull()
-            if (parsed != null) {
-                val reconciled = reconcileCatalogAdditions(parsed)
-                if (reconciled != parsed) {
-                    persistSnapshot(reconciled)
+    private suspend fun loadOrCreateSnapshotLocked(): OfflineSaveSnapshot {
+        val loadResult = runStorageIo { persistenceEngine.load() }
+        return when (loadResult) {
+            is OfflineSavePersistenceEngine.LoadResult.Loaded -> {
+                val reconciled = reconcileCatalogAdditions(loadResult.snapshot)
+                if (reconciled != loadResult.snapshot) {
+                    val (synced, _) = persistSnapshotLocked(
+                        snapshot = reconciled,
+                        removeLegacyAfterVerified = false,
+                        updateStateOnSuccess = false,
+                    )
+                    _saveRecoveryState.value = loadResult.recoveryState
+                    synced
+                } else {
+                    _saveRecoveryState.value = loadResult.recoveryState
+                    loadResult.snapshot
                 }
-                return reconciled
+            }
+            is OfflineSavePersistenceEngine.LoadResult.LegacyMigrationNeeded -> {
+                val reconciled = reconcileCatalogAdditions(loadResult.snapshot)
+                val (synced, writeResult) = persistSnapshotLocked(
+                    snapshot = reconciled,
+                    removeLegacyAfterVerified = true,
+                    updateStateOnSuccess = false,
+                )
+                _saveRecoveryState.value = OfflineSaveRecoveryState.LoadedValidCurrent(
+                    slot = writeResult.slot,
+                    generation = writeResult.generation,
+                    migratedFromLegacy = true,
+                    olderSlotWasCorrupt = false,
+                )
+                synced
+            }
+            is OfflineSavePersistenceEngine.LoadResult.NoExistingSave -> {
+                val fresh = createInitialSnapshot()
+                val (synced, _) = persistSnapshotLocked(
+                    snapshot = fresh,
+                    removeLegacyAfterVerified = false,
+                    updateStateOnSuccess = false,
+                )
+                _saveRecoveryState.value = OfflineSaveRecoveryState.NoExistingSave
+                synced
+            }
+            is OfflineSavePersistenceEngine.LoadResult.Corrupted -> {
+                _saveRecoveryState.value = loadResult.state
+                throw OfflineSaveCorruptionException(
+                    recoveryState = loadResult.state,
+                    message = "Offline save data is corrupted and has been quarantined to prevent data loss: ${loadResult.state.reason}",
+                )
+            }
+            is OfflineSavePersistenceEngine.LoadResult.UnsupportedVersion -> {
+                _saveRecoveryState.value = loadResult.state
+                throw OfflineSaveUnsupportedVersionException(
+                    recoveryState = loadResult.state,
+                    message = "Offline save format v${loadResult.state.foundVersion} is newer than supported v${loadResult.state.maxSupportedVersion}. Original save preserved untouched.",
+                )
             }
         }
-        val fresh = createInitialSnapshot()
-        persistSnapshot(fresh)
-        return fresh
     }
 
     private fun createInitialSnapshot(): OfflineSaveSnapshot {
@@ -619,7 +648,11 @@ class OfflineGameRepository(
         return dto.applyGridDungeonDomainUpdate(updated)
     }
 
-    private fun persistSnapshot(snapshot: OfflineSaveSnapshot) {
+    private suspend fun persistSnapshotLocked(
+        snapshot: OfflineSaveSnapshot,
+        removeLegacyAfterVerified: Boolean = false,
+        updateStateOnSuccess: Boolean = true,
+    ): Pair<OfflineSaveSnapshot, OfflineSavePersistenceEngine.WriteResult> {
         val unlockedZordsCount = snapshot.zords.count { it.unlocked }.toLong()
         val recordedUnlocked = snapshot.profile.combatStats["zords_unlocked"] ?: 0L
         val synced = if (unlockedZordsCount > recordedUnlocked) {
@@ -631,17 +664,45 @@ class OfflineGameRepository(
         } else {
             snapshot
         }
-        storage.writeStateJson(json.encodeToString(synced))
-        snapshotFlow.value = synced
+        val writeResult = try {
+            runStorageIo {
+                persistenceEngine.write(
+                    snapshot = synced,
+                    removeLegacyAfterVerified = removeLegacyAfterVerified,
+                )
+            }
+        } catch (e: OfflineSaveWriteException) {
+            _saveRecoveryState.value = e.recoveryState
+            throw e
+        }
+        if (updateStateOnSuccess) {
+            _saveRecoveryState.value = OfflineSaveRecoveryState.LoadedValidCurrent(
+                slot = writeResult.slot,
+                generation = writeResult.generation,
+                migratedFromLegacy = false,
+                olderSlotWasCorrupt = false,
+            )
+        }
+        return synced to writeResult
     }
+
+    private fun battleClaimIdOrNull(battleInstanceId: String?): String? =
+        battleInstanceId?.trim()?.takeIf { it.isNotEmpty() }?.let { SecureRewardClaimEngine.battleRewardClaimId(it) }
 
     private suspend fun <T> mutateSnapshot(block: (OfflineSaveSnapshot) -> Pair<OfflineSaveSnapshot, T>): Result<T> =
         mutex.withLock {
             try {
-                val current = snapshotFlow.value ?: loadOrCreateSnapshot()
+                val current = snapshotFlow.value ?: loadOrCreateSnapshotLocked()
                 val (updated, result) = block(current)
-                persistSnapshot(updated)
+                if (updated != current) {
+                    val (synced, _) = persistSnapshotLocked(updated)
+                    snapshotFlow.value = synced
+                } else if (snapshotFlow.value == null) {
+                    snapshotFlow.value = current
+                }
                 Result.success(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -840,8 +901,77 @@ class OfflineGameRepository(
         secondaryShardTargetId: String?,
         secondaryShardAmount: Int,
         secondaryIsZordShard: Boolean,
-    ): Result<String?> = mutateSnapshot { snap ->
+        battleInstanceId: String?,
+    ): Result<String?> = recordBattleRewardsInternal(
+        coinsDelta = coinsDelta,
+        crystalsDelta = crystalsDelta,
+        keysDelta = keysDelta,
+        passXpDelta = passXpDelta,
+        alloysDelta = alloysDelta,
+        coresDelta = coresDelta,
+        playerXpDelta = playerXpDelta,
+        shardTargetId = shardTargetId,
+        shardAmount = shardAmount,
+        isZordShard = isZordShard,
+        isMissionVictory = isMissionVictory,
+        isBattleVictory = isBattleVictory,
+        missionId = missionId,
+        starsEarned = starsEarned,
+        gemColor = gemColor,
+        gemTier = gemTier,
+        gemAmount = gemAmount,
+        bonusLowerTierGemAmount = bonusLowerTierGemAmount,
+        storyDifficulty = storyDifficulty,
+        gridCredsDelta = gridCredsDelta,
+        materialXDelta = materialXDelta,
+        materialYDelta = materialYDelta,
+        materialZDelta = materialZDelta,
+        performanceScore = performanceScore,
+        protectedAllyHpPct = protectedAllyHpPct,
+        usedModeChange = usedModeChange,
+        secondaryShardTargetId = secondaryShardTargetId,
+        secondaryShardAmount = secondaryShardAmount,
+        secondaryIsZordShard = secondaryIsZordShard,
+        battleInstanceId = battleInstanceId,
+    ).map { it.first }
+
+    private suspend fun recordBattleRewardsInternal(
+        coinsDelta: Int,
+        crystalsDelta: Int,
+        keysDelta: Int,
+        passXpDelta: Int,
+        alloysDelta: Int,
+        coresDelta: Int,
+        playerXpDelta: Int,
+        shardTargetId: String?,
+        shardAmount: Int,
+        isZordShard: Boolean,
+        isMissionVictory: Boolean,
+        isBattleVictory: Boolean,
+        missionId: String?,
+        starsEarned: Int,
+        gemColor: GemColor?,
+        gemTier: GemTier?,
+        gemAmount: Int,
+        bonusLowerTierGemAmount: Int,
+        storyDifficulty: StoryDifficulty,
+        gridCredsDelta: Int,
+        materialXDelta: Int,
+        materialYDelta: Int,
+        materialZDelta: Int,
+        performanceScore: Int,
+        protectedAllyHpPct: Float?,
+        usedModeChange: Boolean,
+        secondaryShardTargetId: String?,
+        secondaryShardAmount: Int,
+        secondaryIsZordShard: Boolean,
+        battleInstanceId: String?,
+    ): Result<Pair<String?, Boolean>> = mutateSnapshot { snap ->
         val p = snap.profile
+        val battleClaimId = battleClaimIdOrNull(battleInstanceId)
+        if (battleClaimId != null && battleClaimId in p.claimedRewardLedger) {
+            return@mutateSnapshot snap to (null to true)
+        }
         val todayKey = DailyMissionCatalog.currentUtcDateKey()
         val domainBefore = p.toDomain()
         val postEventFarm = if (!missionId.isNullOrBlank()) MaterialFarmingCatalog.findPostEventFarm(missionId) else null
@@ -1252,11 +1382,22 @@ class OfflineGameRepository(
             }
         }
 
+        val finalProfile = if (battleClaimId != null) {
+            nextProfile.copy(
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(
+                    nextProfile.claimedRewardLedger,
+                    listOf(battleClaimId),
+                ),
+            )
+        } else {
+            nextProfile
+        }
+
         snap.copy(
-            profile = nextProfile,
+            profile = finalProfile,
             rangers = nextRangers,
             zords = nextZords,
-        ) to masteryMessage
+        ) to (masteryMessage to false)
     }
 
     override suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String> {
@@ -3136,8 +3277,31 @@ class OfflineGameRepository(
         usedModifierIds: List<String>,
         hiddenZordTriggered: Boolean,
         hiddenZordDefeated: Boolean,
-    ): Result<TowerFloorRewards?> = mutateSnapshot { snap ->
+        battleInstanceId: String?,
+    ): Result<TowerFloorRewards?> = recordBattleTowerOutcomeInternal(
+        towerId = towerId,
+        floor = floor,
+        victory = victory,
+        usedModifierIds = usedModifierIds,
+        hiddenZordTriggered = hiddenZordTriggered,
+        hiddenZordDefeated = hiddenZordDefeated,
+        battleInstanceId = battleInstanceId,
+    ).map { it.first }
+
+    private suspend fun recordBattleTowerOutcomeInternal(
+        towerId: BattleTowerId,
+        floor: Int,
+        victory: Boolean,
+        usedModifierIds: List<String>,
+        hiddenZordTriggered: Boolean,
+        hiddenZordDefeated: Boolean,
+        battleInstanceId: String?,
+    ): Result<Pair<TowerFloorRewards?, Boolean>> = mutateSnapshot { snap ->
         val p = snap.profile
+        val battleClaimId = battleClaimIdOrNull(battleInstanceId)
+        if (battleClaimId != null && battleClaimId in p.claimedRewardLedger) {
+            return@mutateSnapshot snap to (null to true)
+        }
         val domain = p.toDomain()
         val clampedFloor = floor.coerceIn(1, towerId.maxFloor)
         val snapshot = BattleTowerCatalog.snapshotFor(domain, towerId)
@@ -3151,7 +3315,14 @@ class OfflineGameRepository(
                 BattleTowerCatalog.checkpointFloorFor(towerId, snapshot.highestFloor)
             }
             nextProgress["${towerId.key}_current"] = resetFloor.toString()
-            return@mutateSnapshot snap.copy(profile = p.copy(towerProgress = nextProgress)) to null
+            val nextLedger = if (battleClaimId != null) {
+                SecureRewardClaimEngine.appendToLedger(p.claimedRewardLedger, listOf(battleClaimId))
+            } else {
+                p.claimedRewardLedger
+            }
+            return@mutateSnapshot snap.copy(
+                profile = p.copy(towerProgress = nextProgress, claimedRewardLedger = nextLedger),
+            ) to (null to false)
         }
 
         val rewards = BattleTowerCatalog.previewFloorRewards(
@@ -3248,7 +3419,17 @@ class OfflineGameRepository(
                 it.copy(shards = it.shards + rewards.featuredShardAmount)
             }
         }
-        snap.copy(profile = nextProfile, rangers = nextRangers) to rewards
+        val finalProfile = if (battleClaimId != null) {
+            nextProfile.copy(
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(
+                    nextProfile.claimedRewardLedger,
+                    listOf(battleClaimId),
+                ),
+            )
+        } else {
+            nextProfile
+        }
+        snap.copy(profile = finalProfile, rangers = nextRangers) to (rewards to false)
     }
 
     override suspend fun recordCombatTelemetry(
@@ -4618,10 +4799,34 @@ class OfflineGameRepository(
         weekKey: String,
         victory: Boolean,
         usedZordPhase: Boolean,
-    ): Result<String> = mutateSnapshot { snap ->
+        battleInstanceId: String?,
+        masterDropRoll: Int?,
+    ): Result<String> = recordSpecialOpsResultInternal(
+        operationId = operationId,
+        difficulty = difficulty,
+        weekKey = weekKey,
+        victory = victory,
+        usedZordPhase = usedZordPhase,
+        battleInstanceId = battleInstanceId,
+        masterDropRoll = masterDropRoll,
+    ).map { it.first }
+
+    private suspend fun recordSpecialOpsResultInternal(
+        operationId: String,
+        difficulty: SpecialOpsDifficulty,
+        weekKey: String,
+        victory: Boolean,
+        usedZordPhase: Boolean,
+        battleInstanceId: String?,
+        masterDropRoll: Int?,
+    ): Result<Pair<String, Boolean>> = mutateSnapshot { snap ->
         val op = SpecialOpsCatalog.operationById(operationId)
             ?: throw IllegalArgumentException("Unknown Special Operation: $operationId")
         val p = snap.profile
+        val battleClaimId = battleClaimIdOrNull(battleInstanceId)
+        if (battleClaimId != null && battleClaimId in p.claimedRewardLedger) {
+            return@mutateSnapshot snap to ("Special Ops result already recorded." to true)
+        }
         val sameWeek = p.specOpsWeekKey == weekKey
         val weeklyClears = if (sameWeek) p.specOpsWeeklyClears.toMutableMap() else mutableMapOf()
         val diffClears = if (sameWeek) p.specOpsDifficultyClears.toMutableMap() else mutableMapOf()
@@ -4634,6 +4839,11 @@ class OfflineGameRepository(
         }
 
         if (!victory) {
+            val nextLedger = if (battleClaimId != null) {
+                SecureRewardClaimEngine.appendToLedger(p.claimedRewardLedger, listOf(battleClaimId))
+            } else {
+                p.claimedRewardLedger
+            }
             val nextP = p.copy(
                 powerCoins = p.powerCoins + 55L,
                 passXp = p.passXp + 25L,
@@ -4643,8 +4853,9 @@ class OfflineGameRepository(
                 specOpsChallengeProgress = challengeProg,
                 specOpsClaimedChallenges = claimedChallenges,
                 specOpsShopPurchases = shopPurchases,
+                claimedRewardLedger = nextLedger,
             )
-            return@mutateSnapshot snap.copy(profile = nextP) to "Consolation supplies recovered (+55 Coins)."
+            return@mutateSnapshot snap.copy(profile = nextP) to ("Consolation supplies recovered (+55 Coins)." to false)
         }
 
         val clearKey = SpecialOpsCatalog.difficultyClearKey(weekKey, operationId, difficulty)
@@ -4693,7 +4904,7 @@ class OfflineGameRepository(
         if (difficulty == SpecialOpsDifficulty.MASTER && op.arenaMode == com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION) {
             val assignedWeapon = SpecialOpsWeaponCatalog.assignedWeaponForMission(operationId, permanentAssignments)
             if (assignedWeapon != null && !assignedWeapon.isSoloArenaExclusive) {
-                val roll = kotlin.random.Random.nextInt(100)
+                val roll = (masterDropRoll ?: PvEBattleRewardTransactionEngine.deterministicMasterDropRoll(battleInstanceId)).coerceIn(0, 99)
                 if (roll < assignedWeapon.masterDropChancePct) {
                     if (assignedWeapon.id in nextUnlockedWeapons) {
                         extraCrystalsFromDupWeapon = 65L
@@ -4758,9 +4969,20 @@ class OfflineGameRepository(
                 nextRangers = updateOrAddRanger(nextRangers, op.rewardShardTargetId) { it.copy(shards = it.shards + shardQty) }
             }
         }
+        val finalP = if (battleClaimId != null) {
+            nextP.copy(
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(
+                    nextP.claimedRewardLedger,
+                    listOf(battleClaimId),
+                ),
+            )
+        } else {
+            nextP
+        }
         val tag = if (isFirstClear) "First Clear" else "Repeat Clear"
-        snap.copy(profile = nextP, rangers = nextRangers, zords = nextZords) to
-            "${op.title} [${difficulty.label}] ($tag): +${crystalsEarned + extraCrystalsFromDupWeapon} Spec Ops Crystals • +$coinsEarned Coins$weaponDropBanner"
+        snap.copy(profile = finalP, rangers = nextRangers, zords = nextZords) to (
+            "${op.title} [${difficulty.label}] ($tag): +${crystalsEarned + extraCrystalsFromDupWeapon} Spec Ops Crystals • +$coinsEarned Coins$weaponDropBanner" to false
+            )
     }
 
     override suspend fun claimSpecialOpsChallenge(
@@ -5102,7 +5324,12 @@ class OfflineGameRepository(
         bonusMaterials: Map<com.example.model.ZordMaterialId, Int>,
         weeklyItemId: String?,
         weekKey: String,
+        battleInstanceId: String?,
     ): Result<String> = mutateSnapshot { snap ->
+        val battleClaimId = battleClaimIdOrNull(battleInstanceId)
+        if (battleClaimId != null && battleClaimId in snap.profile.claimedRewardLedger) {
+            return@mutateSnapshot snap to "Grid Dungeon room reward already recorded."
+        }
         val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeRoomRewardClaimMutation(
             profile = snap.profile.toDomain(),
             roomId = roomId,
@@ -5117,7 +5344,17 @@ class OfflineGameRepository(
             val added = zordShards[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
-        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        val baseNextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        val nextP = if (battleClaimId != null) {
+            baseNextP.copy(
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(
+                    baseNextP.claimedRewardLedger,
+                    listOf(battleClaimId),
+                ),
+            )
+        } else {
+            baseNextP
+        }
         snap.copy(profile = nextP, zords = nextZords) to msg
     }
 
@@ -5126,7 +5363,22 @@ class OfflineGameRepository(
         bossId: String,
         isFirstWeeklyClear: Boolean,
         rewards: com.example.model.GridDungeonRewardBundle,
-    ): Result<Unit> = mutateSnapshot { snap ->
+        battleInstanceId: String?,
+    ): Result<Unit> = recordGridDungeonBossClearInternal(
+        bossId = bossId,
+        rewards = rewards,
+        battleInstanceId = battleInstanceId,
+    ).map { Unit }
+
+    private suspend fun recordGridDungeonBossClearInternal(
+        bossId: String,
+        rewards: com.example.model.GridDungeonRewardBundle,
+        battleInstanceId: String?,
+    ): Result<Boolean> = mutateSnapshot { snap ->
+        val battleClaimId = battleClaimIdOrNull(battleInstanceId)
+        if (battleClaimId != null && battleClaimId in snap.profile.claimedRewardLedger) {
+            return@mutateSnapshot snap to true
+        }
         val nextDomain = com.example.model.GridDungeonProgressionEngine.computeBossClearMutation(
             profile = snap.profile.toDomain(),
             bossId = bossId,
@@ -5136,8 +5388,18 @@ class OfflineGameRepository(
             val added = rewards.zordCrystalsEarned[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
-        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
-        snap.copy(profile = nextP, zords = nextZords) to Unit
+        val baseNextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        val nextP = if (battleClaimId != null) {
+            baseNextP.copy(
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(
+                    baseNextP.claimedRewardLedger,
+                    listOf(battleClaimId),
+                ),
+            )
+        } else {
+            baseNextP
+        }
+        snap.copy(profile = nextP, zords = nextZords) to false
     }
 
     override suspend fun discoverGridDungeonSecret(
@@ -5524,7 +5786,12 @@ class OfflineGameRepository(
         rewards: com.example.model.GridDungeonRewardBundle,
         droppedChallengeWeaponId: String?,
         weekKey: String,
+        battleInstanceId: String?,
     ): Result<String> = mutateSnapshot { snap ->
+        val battleClaimId = battleClaimIdOrNull(battleInstanceId)
+        if (battleClaimId != null && battleClaimId in snap.profile.claimedRewardLedger) {
+            return@mutateSnapshot snap to "Challenge Mode clear already recorded."
+        }
         val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeChallengeClearMutation(
             profile = snap.profile.toDomain(),
             dungeonId = dungeonId,
@@ -5563,7 +5830,17 @@ class OfflineGameRepository(
         } else {
             updatedExisting
         }
-        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        val baseNextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        val nextP = if (battleClaimId != null) {
+            baseNextP.copy(
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(
+                    baseNextP.claimedRewardLedger,
+                    listOf(battleClaimId),
+                ),
+            )
+        } else {
+            baseNextP
+        }
         val finalMsg = if (pyramidasBonus > 0) {
             "$msg • +$pyramidasBonus ${PyramidasAcquisitionPolicy.PYRAMIDAS_GEM_NAME}s!"
         } else {
@@ -5647,6 +5924,232 @@ class OfflineGameRepository(
         } else ""
         snap.copy(profile = nextP) to
             "${rewards.arenaKind.title} Complete (Wave ${rewards.wavesCleared}): +${rewards.specOpsCrystals} Spec Ops Crystals$dropSuffix"
+    }
+
+    override suspend fun recordDurableBattleReward(
+        record: PendingBattleRewardRecord,
+        fallbackProfile: PlayerProfile,
+    ): BattleRewardPersistenceOutcome {
+        val bid = record.battleInstanceId.trim()
+        if (bid.isEmpty()) {
+            return BattleRewardPersistenceOutcome.Rejected(bid, "Missing battleInstanceId.")
+        }
+        return when (val payload = record.payload) {
+            is PendingBattleRewardPayload.MissionReward -> {
+                recordBattleRewardsInternal(
+                    coinsDelta = payload.coinsDelta,
+                    crystalsDelta = payload.crystalsDelta,
+                    keysDelta = payload.keysDelta,
+                    passXpDelta = payload.passXpDelta,
+                    alloysDelta = payload.alloysDelta,
+                    coresDelta = payload.coresDelta,
+                    playerXpDelta = payload.playerXpDelta,
+                    shardTargetId = payload.shardTargetId,
+                    shardAmount = payload.shardAmount,
+                    isZordShard = payload.isZordShard,
+                    isMissionVictory = payload.isMissionVictory,
+                    isBattleVictory = payload.isBattleVictory,
+                    missionId = payload.missionId,
+                    starsEarned = payload.starsEarned,
+                    gemColor = payload.gemColorName?.let { name -> GemColor.entries.firstOrNull { it.name == name } },
+                    gemTier = payload.gemTierName?.let { name -> GemTier.entries.firstOrNull { it.name == name } },
+                    gemAmount = payload.gemAmount,
+                    bonusLowerTierGemAmount = payload.bonusLowerTierGemAmount,
+                    storyDifficulty = StoryDifficulty.entries.firstOrNull { it.name == payload.storyDifficultyName }
+                        ?: StoryDifficulty.NORMAL,
+                    gridCredsDelta = payload.gridCredsDelta,
+                    materialXDelta = payload.materialXDelta,
+                    materialYDelta = payload.materialYDelta,
+                    materialZDelta = payload.materialZDelta,
+                    performanceScore = payload.performanceScore,
+                    protectedAllyHpPct = payload.protectedAllyHpPct,
+                    usedModeChange = payload.usedModeChange,
+                    secondaryShardTargetId = payload.secondaryShardTargetId,
+                    secondaryShardAmount = payload.secondaryShardAmount,
+                    secondaryIsZordShard = payload.secondaryIsZordShard,
+                    battleInstanceId = bid,
+                ).fold(
+                    onSuccess = { (msg, already) ->
+                        if (already) {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, "Battle reward already recorded.")
+                        } else {
+                            BattleRewardPersistenceOutcome.Recorded(bid, msg)
+                        }
+                    },
+                    onFailure = { err -> offlineFailureToOutcome(bid, err) },
+                )
+            }
+            is PendingBattleRewardPayload.BattleTowerReward -> {
+                val towerId = BattleTowerId.entries.firstOrNull { it.key == payload.towerIdKey || it.name == payload.towerIdKey }
+                    ?: return BattleRewardPersistenceOutcome.Rejected(bid, "Unknown Battle Tower: ${payload.towerIdKey}")
+                recordBattleTowerOutcomeInternal(
+                    towerId = towerId,
+                    floor = payload.floor,
+                    victory = payload.victory,
+                    usedModifierIds = payload.usedModifierIds,
+                    hiddenZordTriggered = payload.hiddenZordTriggered,
+                    hiddenZordDefeated = payload.hiddenZordDefeated,
+                    battleInstanceId = bid,
+                ).fold(
+                    onSuccess = { (rewards, already) ->
+                        if (already) {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, "Battle Tower outcome already recorded.")
+                        } else {
+                            BattleRewardPersistenceOutcome.Recorded(
+                                battleInstanceId = bid,
+                                message = rewards?.specialSummary?.takeIf { it.isNotBlank() },
+                                towerRewards = rewards,
+                            )
+                        }
+                    },
+                    onFailure = { err -> offlineFailureToOutcome(bid, err) },
+                )
+            }
+            is PendingBattleRewardPayload.SpecialOpsReward -> {
+                val difficulty = SpecialOpsDifficulty.entries.firstOrNull { it.name == payload.difficultyName }
+                    ?: return BattleRewardPersistenceOutcome.Rejected(bid, "Unknown Special Ops difficulty: ${payload.difficultyName}")
+                recordSpecialOpsResultInternal(
+                    operationId = payload.operationId,
+                    difficulty = difficulty,
+                    weekKey = payload.weekKey,
+                    victory = payload.victory,
+                    usedZordPhase = payload.usedZordPhase,
+                    battleInstanceId = bid,
+                    masterDropRoll = payload.masterDropRoll,
+                ).fold(
+                    onSuccess = { (msg, already) ->
+                        if (already) {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, msg)
+                        } else {
+                            BattleRewardPersistenceOutcome.Recorded(bid, msg)
+                        }
+                    },
+                    onFailure = { err -> offlineFailureToOutcome(bid, err) },
+                )
+            }
+            is PendingBattleRewardPayload.GridDungeonRoomReward -> {
+                val mats = buildMap {
+                    payload.bonusMaterialsByKey.forEach { (k, v) ->
+                        val id = ZordMaterialId.entries.firstOrNull { it.key == k || it.name == k }
+                        if (id != null && v > 0) put(id, v)
+                    }
+                }
+                claimGridDungeonRoomReward(
+                    profile = fallbackProfile,
+                    roomId = payload.roomId,
+                    credits = payload.credits,
+                    powerCoins = payload.powerCoins,
+                    morphinCrystals = payload.morphinCrystals,
+                    zordShards = payload.zordShards,
+                    bonusMaterials = mats,
+                    weeklyItemId = payload.weeklyItemId,
+                    weekKey = payload.weekKey,
+                    battleInstanceId = bid,
+                ).fold(
+                    onSuccess = { msg ->
+                        if (msg == "Grid Dungeon room reward already recorded.") {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, msg)
+                        } else {
+                            BattleRewardPersistenceOutcome.Recorded(bid, msg)
+                        }
+                    },
+                    onFailure = { err ->
+                        val msg = err.localizedMessage.orEmpty()
+                        if (msg.contains("already", ignoreCase = true)) {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, msg)
+                        } else {
+                            offlineFailureToOutcome(bid, err)
+                        }
+                    },
+                )
+            }
+            is PendingBattleRewardPayload.GridDungeonBossReward -> {
+                recordGridDungeonBossClearInternal(
+                    bossId = payload.bossId,
+                    rewards = payload.rewards.toDomain(),
+                    battleInstanceId = bid,
+                ).fold(
+                    onSuccess = { already ->
+                        if (already) {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, "Boss clear already recorded.")
+                        } else {
+                            BattleRewardPersistenceOutcome.Recorded(bid)
+                        }
+                    },
+                    onFailure = { err -> offlineFailureToOutcome(bid, err) },
+                )
+            }
+            is PendingBattleRewardPayload.GridDungeonChallengeReward -> {
+                recordGridDungeonChallengeClear(
+                    profile = fallbackProfile,
+                    dungeonId = payload.dungeonId,
+                    bossId = payload.bossId,
+                    selectedModifierIds = payload.selectedModifierIds,
+                    rewards = payload.rewards.toDomain(),
+                    droppedChallengeWeaponId = payload.droppedChallengeWeaponId,
+                    weekKey = payload.weekKey,
+                    battleInstanceId = bid,
+                ).fold(
+                    onSuccess = { msg ->
+                        if (msg == "Challenge Mode clear already recorded.") {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, msg)
+                        } else {
+                            BattleRewardPersistenceOutcome.Recorded(bid, msg)
+                        }
+                    },
+                    onFailure = { err -> offlineFailureToOutcome(bid, err) },
+                )
+            }
+            is PendingBattleRewardPayload.GridDungeonDefeatOnly -> {
+                BattleRewardPersistenceOutcome.Recorded(bid)
+            }
+            is PendingBattleRewardPayload.EndlessArenaReward -> {
+                val kind = com.example.model.EndlessArenaKind.entries.firstOrNull {
+                    it.key == payload.arenaKindKey || it.name == payload.arenaKindKey
+                } ?: return BattleRewardPersistenceOutcome.Rejected(bid, "Unknown Endless Arena kind: ${payload.arenaKindKey}")
+                val rewards = com.example.model.EndlessArenaFinalRewards(
+                    runId = payload.runId,
+                    arenaKind = kind,
+                    wavesCleared = payload.wavesCleared,
+                    bossesDefeated = payload.bossesDefeated,
+                    specOpsCrystals = payload.specOpsCrystals,
+                    powerCoins = payload.powerCoins,
+                    upgradeCores = payload.upgradeCores,
+                    zordAlloys = payload.zordAlloys,
+                    passXp = payload.passXp,
+                    earnedWeaponIds = payload.earnedWeaponIds,
+                )
+                recordEndlessArenaRunFinalization(fallbackProfile, rewards).fold(
+                    onSuccess = { msg -> BattleRewardPersistenceOutcome.Recorded(bid, msg) },
+                    onFailure = { err ->
+                        val msg = err.localizedMessage.orEmpty()
+                        if (msg.contains("already finalized", ignoreCase = true)) {
+                            BattleRewardPersistenceOutcome.AlreadyRecorded(bid, msg)
+                        } else {
+                            offlineFailureToOutcome(bid, err)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun offlineFailureToOutcome(
+        battleInstanceId: String,
+        error: Throwable,
+    ): BattleRewardPersistenceOutcome = when {
+        error is IllegalArgumentException ->
+            BattleRewardPersistenceOutcome.Rejected(battleInstanceId, error.localizedMessage ?: "Invalid battle reward.")
+        error is IllegalStateException && (
+            error.localizedMessage.orEmpty().contains("unlock", ignoreCase = true) ||
+                error.localizedMessage.orEmpty().contains("unknown", ignoreCase = true)
+            ) ->
+            BattleRewardPersistenceOutcome.Rejected(battleInstanceId, error.localizedMessage ?: "Battle reward rejected.")
+        else ->
+            BattleRewardPersistenceOutcome.RetryRequired(
+                battleInstanceId,
+                error.localizedMessage ?: "Transient offline save failure.",
+            )
     }
 
     companion object {

@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.combat.BattleMode
+import com.example.combat.BattleState
 import com.example.data.InMemoryOfflineStorage
 import com.example.data.OfflineGameRepository
 import com.example.model.AdditiveStatModifiers
@@ -28,7 +29,10 @@ import com.example.model.ZordMaterialId
 import com.example.viewmodel.CombatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -622,27 +626,35 @@ class Phase1MachineMoonBaseTest {
             isChallengeMode = true,
             selectedChallengeModifierIds = listOf("mod_mmb_orbital_lockdown"),
         )
-        // Take turns until Solaris is damaged below 84% HP (capped at 6 turns) before casting Astral Dawn Sanctuary (move 2)
-        var t1 = 0
-        while (t1 < 6 && vmHealBase.battleState.value!!.result == null &&
-            vmHealBase.battleState.value!!.allies.first().let { it.hp > (it.maxHp * 0.84f).toInt() }
-        ) {
-            vmHealBase.performRangerMove(0)
-            advanceUntilIdle()
-            t1++
+        // Use identical controlled wounded starting state on both VMs to eliminate RNG crit variance
+        // before invoking the real Astral Dawn Sanctuary (move 2) healing pipeline.
+        val battleStateField = CombatViewModel::class.java.getDeclaredField("_battleState").apply {
+            isAccessible = true
         }
-        var t2 = 0
-        while (t2 < 6 && vmLockdown.battleState.value!!.result == null &&
-            vmLockdown.battleState.value!!.allies.first().let { it.hp > (it.maxHp * 0.84f).toInt() }
-        ) {
-            vmLockdown.performRangerMove(0)
-            advanceUntilIdle()
-            t2++
+        @Suppress("UNCHECKED_CAST")
+        fun mutateBattleState(vm: CombatViewModel, transform: (BattleState) -> BattleState) {
+            val flow = battleStateField.get(vm) as MutableStateFlow<BattleState?>
+            flow.value = transform(requireNotNull(flow.value))
+        }
+        listOf(vmHealBase, vmLockdown).forEach { vm ->
+            mutateBattleState(vm) { state ->
+                state.copy(
+                    allies = state.allies.map { unit ->
+                        unit.copy(
+                            hp = (unit.maxHp * 0.50f).toInt(),
+                            ep = 60,
+                            statuses = emptyList(),
+                        )
+                    },
+                )
+            }
         }
         val basePreUnit = vmHealBase.battleState.value!!.allies.first()
         val lockdownPreUnit = vmLockdown.battleState.value!!.allies.first()
         assertNull(vmHealBase.battleState.value!!.result)
         assertNull(vmLockdown.battleState.value!!.result)
+        assertEquals(basePreUnit.hp, lockdownPreUnit.hp)
+        assertEquals(basePreUnit.maxHp, lockdownPreUnit.maxHp)
         assertTrue("Expected Solaris damaged in base battle (${basePreUnit.hp}/${basePreUnit.maxHp})", basePreUnit.hp < basePreUnit.maxHp)
         assertTrue("Expected Solaris damaged in lockdown battle (${lockdownPreUnit.hp}/${lockdownPreUnit.maxHp})", lockdownPreUnit.hp < lockdownPreUnit.maxHp)
         assertTrue(basePreUnit.ep >= 40)
@@ -661,7 +673,12 @@ class Phase1MachineMoonBaseTest {
         val postHealLockdownHp = postHealLockdownUnit.hp
         val noModDelta = postHealNoModHp - preHealNoModHp
         val lockdownDelta = postHealLockdownHp - preHealLockdownHp
+        val expectedLockdownDelta = (noModDelta * 0.65f).roundToInt()
         assertTrue("Expected positive heal without Lockdown ($noModDelta) and reduced heal with Lockdown ($lockdownDelta)", lockdownDelta in 1 until noModDelta)
+        assertTrue(
+            "Expected Orbital Lockdown -35% heal reduction (~$expectedLockdownDelta vs actual $lockdownDelta from base $noModDelta)",
+            abs(lockdownDelta - expectedLockdownDelta) <= 2,
+        )
         // EP delta identical between base and Lockdown (no EP penalty from Orbital Lockdown)
         assertEquals(postHealNoModUnit.ep - preHealNoModEp, postHealLockdownUnit.ep - preHealLockdownEp)
 
@@ -683,37 +700,44 @@ class Phase1MachineMoonBaseTest {
         val naniteTargetIdx = vmNanite.battleState.value!!.enemies
             .indexOfFirst { it.barrierShieldHp == 0 }
             .takeIf { it >= 0 } ?: 0
+        // Set controlled non-lethal enemy deficit and sturdy ally barrier so RNG misses/crits
+        // cannot prematurely end the battle before end-of-turn Nanite Servo Repair resolves.
+        mutateBattleState(vmNanite) { state ->
+            state.copy(
+                allies = state.allies.map { ally ->
+                    ally.copy(barrierShieldHp = ally.maxHp * 3)
+                },
+                enemies = state.enemies.mapIndexed { idx, enemy ->
+                    if (idx == naniteTargetIdx) {
+                        enemy.copy(
+                            hp = (enemy.maxHp * 0.80f).toInt(),
+                            barrierShieldHp = 0,
+                        )
+                    } else {
+                        enemy
+                    }
+                },
+            )
+        }
         vmNanite.selectEnemyTarget(naniteTargetIdx)
-        val enemyInitialHp = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
+        val targetMaxHp = vmNanite.battleState.value!!.enemies[naniteTargetIdx].maxHp
         vmNanite.performRangerMove(0)
         testDispatcher.scheduler.runCurrent()
-        var enemyHpRightAfterPlayerHit = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
-        var expectedTurn = 2
-        while (enemyHpRightAfterPlayerHit >= enemyInitialHp && expectedTurn <= 4 && vmNanite.battleState.value!!.result == null) {
-            advanceUntilIdle()
-            if (vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp >= enemyInitialHp) {
-                expectedTurn += 1
-                vmNanite.performRangerMove(0)
-                testDispatcher.scheduler.runCurrent()
-                enemyHpRightAfterPlayerHit = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
-            } else {
-                enemyHpRightAfterPlayerHit = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
-                break
-            }
-        }
+        val enemyHpRightAfterPlayerHit = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
         assertTrue(
-            "Expected Floor 4 Challenge enemy to survive move 0 ($enemyInitialHp -> $enemyHpRightAfterPlayerHit)",
-            enemyHpRightAfterPlayerHit in 1 until enemyInitialHp,
+            "Expected Floor 4 Challenge enemy damaged and alive before end-of-turn regen ($enemyHpRightAfterPlayerHit / $targetMaxHp)",
+            enemyHpRightAfterPlayerHit in 1 until targetMaxHp,
         )
         advanceUntilIdle()
         val afterNaniteTurn = vmNanite.battleState.value!!
         assertNull("Expected battle still active after Turn 1", afterNaniteTurn.result)
         val enemyAfterRegen = afterNaniteTurn.enemies[naniteTargetIdx]
-        val expectedRegen = (enemyAfterRegen.maxHp * 0.05f).toInt().coerceAtLeast(1)
-        assertEquals(expectedTurn, afterNaniteTurn.turnNumber)
-        assertTrue(
-            "Expected Nanite regen of ~$expectedRegen to persist ($enemyHpRightAfterPlayerHit -> ${enemyAfterRegen.hp})",
-            enemyAfterRegen.hp > enemyHpRightAfterPlayerHit,
+        val expectedRegen = (enemyAfterRegen.maxHp * 0.05f).roundToInt().coerceAtLeast(1)
+        assertEquals(2, afterNaniteTurn.turnNumber)
+        assertEquals(
+            "Expected exact 5% Nanite Servo Repair regen ($expectedRegen) to persist ($enemyHpRightAfterPlayerHit -> ${enemyAfterRegen.hp})",
+            (enemyHpRightAfterPlayerHit + expectedRegen).coerceAtMost(enemyAfterRegen.maxHp),
+            enemyAfterRegen.hp,
         )
     }
 

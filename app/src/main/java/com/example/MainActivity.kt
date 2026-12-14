@@ -272,7 +272,11 @@ private fun RangerSagaShell(
                         OfflineGameRepository(app)
                     }
                 }
-                GameViewModel(repo, currentUserId)
+                GameViewModel(
+                    repository = repo,
+                    currentUserId = currentUserId,
+                    pendingRewardStorage = com.example.data.SharedPreferencesPendingBattleRewardStorage(app),
+                )
             }
         },
     )
@@ -347,8 +351,10 @@ private fun RangerSagaShell(
                         )
                     }
                 },
+                onDurablyAccepted = {
+                    combatViewModel.consumeCompletionEvent()
+                },
             )
-            combatViewModel.consumeCompletionEvent()
         }
     }
 
@@ -1209,9 +1215,15 @@ private fun RangerSagaShell(
                 resultSummary.maxTowerFloor > 0 &&
                 resultSummary.completedTowerFloor < resultSummary.maxTowerFloor
 
-            val resolvedBattleInstanceId = remember(resultSummary, lastBattleCompletionEvent?.battleInstanceId) {
-                lastBattleCompletionEvent?.battleInstanceId?.takeIf { it.isNotBlank() }
-                    ?: "${activeBattle.mode.name}_${activeBattle.title}_${resultSummary?.completedTowerFloor ?: 0}_${System.identityHashCode(resultSummary)}"
+            val resolvedBattleInstanceId = remember(
+                resultSummary?.battleInstanceId,
+                activeBattle.battleInstanceId,
+                lastBattleCompletionEvent?.battleInstanceId,
+            ) {
+                resultSummary?.battleInstanceId?.takeIf { it.isNotBlank() }
+                    ?: activeBattle.battleInstanceId.takeIf { it.isNotBlank() }
+                    ?: lastBattleCompletionEvent?.battleInstanceId?.takeIf { it.isNotBlank() }
+                    ?: "${activeBattle.mode.name}_${activeBattle.title}_${resultSummary?.completedTowerFloor ?: 0}"
             }
 
             val handleExitBattle: () -> Unit = {

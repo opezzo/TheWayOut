@@ -61,7 +61,8 @@ class CombatOverhaulV2IntegrationTest {
         val megazords = allProfiles.filter { it.isMegazord }
 
         assertEquals(20, individuals.size)
-        assertEquals(20, megazords.size)
+        assertEquals(21, megazords.size)
+        assertTrue("Expected zord_torozord in Megazord profiles", megazords.any { it.zordId == "zord_torozord" })
 
         val torBattle = ZordCombatReworkCatalog.profileFor("zord_tor_shuttle", "battle")
         assertTrue(torBattle.isMegazord)

@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   build:
@@ -86,13 +88,30 @@ jobs:
             echo "::warning::app/google-services.json is missing; debug APK will launch safely in Offline Mode, while Google Sign-In/Firestore/Firebase AI Logic require app/google-services.json or the GOOGLE_SERVICES_JSON secret"
           fi
 
-      - name: Set up Gradle
+      - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
+      - name: Compile production and unit-test Kotlin
+        run: ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --console=plain
+
+      - name: Run unit-test suite
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+
+      - name: Upload unit test reports (XML & HTML)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RangerSaga-unit-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
 
       - name: Save APK for download
         uses: actions/upload-artifact@v4

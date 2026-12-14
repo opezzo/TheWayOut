@@ -465,6 +465,7 @@ data class BattleResultSummary(
     val postBattleRangerHp: Map<String, Int> = emptyMap(),
     val postBattleRangerMaxHp: Map<String, Int> = emptyMap(),
     val weeklySecurityPersistKeys: Set<String> = emptySet(),
+    val battleInstanceId: String = "",
 )
 
 data class ProtectedAllyUnit(
@@ -605,6 +606,8 @@ data class BattleState(
     val isZeoCrystalSanctumRoom: Boolean = false,
     // === Carrier Zord Battle Runtime Telemetry ===
     val carrierAssistedUltUsedCount: Int = 0,
+    // === Stable Persistent Battle Instance Identity ===
+    val battleInstanceId: String = "",
 ) {
     val activeMasterDebuffName: String get() = activeMasterDebuff?.title.orEmpty()
     val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive || allies.any { it.isBlackTigerMegazord }
