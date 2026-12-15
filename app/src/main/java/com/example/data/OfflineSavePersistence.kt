@@ -560,6 +560,215 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         }
     }
 
+    /**
+     * Pure read-only inspection of current storage without mutating engine state, writing
+     * metadata hints, cleaning up legacy payloads, or quarantining damaged slots.
+     * Used by offline save export and import preview so inspection never alters active saves.
+     */
+    fun inspectSnapshotReadOnly(): LoadResult<T> {
+        val kv = storage as? KeyValueOfflineStorage
+        if (kv == null) {
+            val raw = storage.readStateJson() ?: return LoadResult.NoExistingSave
+            if (raw.isBlank()) {
+                return LoadResult.Corrupted(
+                    OfflineSaveRecoveryState.CorruptedAllSlots(
+                        reason = "Single-slot offline storage payload is blank",
+                        quarantinedKeys = emptySet(),
+                    ),
+                )
+            }
+            val version = OfflineSaveIntegrity.peekFormatVersion(raw)
+            if (version != null && version > OfflineSaveKeys.CURRENT_FORMAT_VERSION) {
+                return LoadResult.UnsupportedVersion(
+                    OfflineSaveRecoveryState.UnsupportedVersion(
+                        foundVersion = version,
+                        maxSupportedVersion = OfflineSaveKeys.CURRENT_FORMAT_VERSION,
+                        affectedSlots = setOf(OfflineSaveSlot.A),
+                    ),
+                )
+            }
+            val asEnv = validateSlot(OfflineSaveSlot.A, raw)
+            if (asEnv is SlotValidation.Valid) {
+                return LoadResult.Loaded(
+                    snapshot = asEnv.snapshot,
+                    slot = OfflineSaveSlot.A,
+                    generation = asEnv.envelope.generation,
+                    recoveryState = OfflineSaveRecoveryState.LoadedValidCurrent(
+                        slot = OfflineSaveSlot.A,
+                        generation = asEnv.envelope.generation,
+                    ),
+                )
+            }
+            val asLegacy = parseLegacySnapshotOrNull(raw)
+            if (asLegacy != null) {
+                return LoadResult.LegacyMigrationNeeded(asLegacy, raw)
+            }
+            return LoadResult.Corrupted(
+                OfflineSaveRecoveryState.CorruptedAllSlots(
+                    reason = "Single-slot offline storage payload failed validation",
+                    quarantinedKeys = emptySet(),
+                ),
+            )
+        }
+
+        val rawA = kv.readKey(OfflineSaveKeys.KEY_SLOT_A)
+        val rawB = kv.readKey(OfflineSaveKeys.KEY_SLOT_B)
+        val activeHint = OfflineSaveSlot.fromIdOrNull(kv.readKey(OfflineSaveKeys.KEY_ACTIVE_SLOT))
+        val rawLegacy = kv.readKey(OfflineSaveKeys.KEY_SAVE_JSON)
+
+        val valA = validateSlot(OfflineSaveSlot.A, rawA)
+        val valB = validateSlot(OfflineSaveSlot.B, rawB)
+
+        val unsupportedSlots = buildSet {
+            if (valA is SlotValidation.UnsupportedVersion) add(OfflineSaveSlot.A)
+            if (valB is SlotValidation.UnsupportedVersion) add(OfflineSaveSlot.B)
+        }
+        if (unsupportedSlots.isNotEmpty()) {
+            val highestFound = maxOf(
+                (valA as? SlotValidation.UnsupportedVersion)?.foundVersion ?: 0,
+                (valB as? SlotValidation.UnsupportedVersion)?.foundVersion ?: 0,
+            )
+            return LoadResult.UnsupportedVersion(
+                OfflineSaveRecoveryState.UnsupportedVersion(
+                    foundVersion = highestFound,
+                    maxSupportedVersion = OfflineSaveKeys.CURRENT_FORMAT_VERSION,
+                    affectedSlots = unsupportedSlots,
+                ),
+            )
+        }
+
+        if (valA is SlotValidation.Valid && valB is SlotValidation.Valid) {
+            val winner = when {
+                valB.envelope.generation > valA.envelope.generation -> valB
+                valA.envelope.generation > valB.envelope.generation -> valA
+                activeHint == OfflineSaveSlot.B -> valB
+                else -> valA
+            }
+            return LoadResult.Loaded(
+                snapshot = winner.snapshot,
+                slot = winner.slot,
+                generation = winner.envelope.generation,
+                recoveryState = OfflineSaveRecoveryState.LoadedValidCurrent(
+                    slot = winner.slot,
+                    generation = winner.envelope.generation,
+                ),
+            )
+        }
+
+        if (valA is SlotValidation.Valid) {
+            return LoadResult.Loaded(
+                snapshot = valA.snapshot,
+                slot = OfflineSaveSlot.A,
+                generation = valA.envelope.generation,
+                recoveryState = OfflineSaveRecoveryState.LoadedValidCurrent(
+                    slot = OfflineSaveSlot.A,
+                    generation = valA.envelope.generation,
+                ),
+            )
+        }
+
+        if (valB is SlotValidation.Valid) {
+            return LoadResult.Loaded(
+                snapshot = valB.snapshot,
+                slot = OfflineSaveSlot.B,
+                generation = valB.envelope.generation,
+                recoveryState = OfflineSaveRecoveryState.LoadedValidCurrent(
+                    slot = OfflineSaveSlot.B,
+                    generation = valB.envelope.generation,
+                ),
+            )
+        }
+
+        if (rawLegacy != null) {
+            val legacyVersion = OfflineSaveIntegrity.peekFormatVersion(rawLegacy)
+            if (legacyVersion != null && legacyVersion > OfflineSaveKeys.CURRENT_FORMAT_VERSION) {
+                return LoadResult.UnsupportedVersion(
+                    OfflineSaveRecoveryState.UnsupportedVersion(
+                        foundVersion = legacyVersion,
+                        maxSupportedVersion = OfflineSaveKeys.CURRENT_FORMAT_VERSION,
+                        affectedSlots = emptySet(),
+                    ),
+                )
+            }
+            val parsedLegacy = parseLegacySnapshotOrNull(rawLegacy)
+            if (parsedLegacy != null) {
+                return LoadResult.LegacyMigrationNeeded(parsedLegacy, rawLegacy)
+            }
+            return LoadResult.Corrupted(
+                OfflineSaveRecoveryState.CorruptedAllSlots(
+                    reason = "Legacy save payload failed validation",
+                    quarantinedKeys = emptySet(),
+                ),
+            )
+        }
+
+        val corruptDualSlots = listOfNotNull(
+            valA as? SlotValidation.Corrupt,
+            valB as? SlotValidation.Corrupt,
+        )
+        if (corruptDualSlots.isNotEmpty()) {
+            return LoadResult.Corrupted(
+                OfflineSaveRecoveryState.CorruptedAllSlots(
+                    reason = corruptDualSlots.joinToString("; ") { "Slot ${it.slot.id}: ${it.reason}" },
+                    quarantinedKeys = emptySet(),
+                ),
+            )
+        }
+
+        return LoadResult.NoExistingSave
+    }
+
+    /**
+     * Atomically commits an explicitly user-confirmed imported offline save using dual-slot
+     * alternation and mandatory read-back verification.
+     *
+     * Never silently overwrites [OfflineSaveRecoveryState.UnsupportedVersion] saves on disk.
+     * Can restore over previously quarantined [OfflineSaveRecoveryState.CorruptedAllSlots]
+     * state, and leaves [lastKnownGoodSlot] untouched if any write or read-back check fails.
+     */
+    fun importSnapshot(
+        snapshot: T,
+        extraGenerationFloor: Long = 0L,
+    ): WriteResult {
+        if (lastKnownGoodSlot == null && failClosedState == null) {
+            when (val preCheck = inspectSnapshotReadOnly()) {
+                is LoadResult.Loaded -> {
+                    lastKnownGoodSlot = preCheck.slot
+                    currentGeneration = maxOf(currentGeneration, preCheck.generation)
+                }
+                is LoadResult.UnsupportedVersion -> {
+                    throw OfflineSaveUnsupportedVersionException(
+                        recoveryState = preCheck.state,
+                        message = "Refusing to overwrite unsupported offline save format v${preCheck.state.foundVersion}.",
+                    )
+                }
+                else -> Unit
+            }
+        }
+
+        val blocked = failClosedState
+        if (blocked is OfflineSaveRecoveryState.UnsupportedVersion) {
+            throw OfflineSaveUnsupportedVersionException(
+                recoveryState = blocked,
+                message = "Refusing to overwrite unsupported offline save format v${blocked.foundVersion}.",
+            )
+        }
+
+        val kv = storage as? KeyValueOfflineStorage
+        val result = if (kv != null) {
+            writeDualSlot(
+                kv = kv,
+                snapshot = snapshot,
+                removeLegacyAfterVerified = false,
+                extraGenerationFloor = extraGenerationFloor,
+            )
+        } else {
+            writeLegacySingleSlotFallback(storage, snapshot)
+        }
+        failClosedState = null
+        return result
+    }
+
     private fun loadDualSlot(kv: KeyValueOfflineStorage): LoadResult<T> {
         unquarantinedCorruptSlots.clear()
         val rawA = kv.readKey(OfflineSaveKeys.KEY_SLOT_A)
@@ -829,9 +1038,11 @@ internal class OfflineSavePersistenceEngine<T : Any>(
         kv: KeyValueOfflineStorage,
         snapshot: T,
         removeLegacyAfterVerified: Boolean,
+        extraGenerationFloor: Long = 0L,
     ): WriteResult {
         val diskGenerationFloor = computeDiskGenerationFloor(kv)
-        val nextGeneration = safeIncrementGeneration(maxOf(currentGeneration, diskGenerationFloor))
+        val safeExtraFloor = safeGenerationHint(extraGenerationFloor)
+        val nextGeneration = safeIncrementGeneration(maxOf(currentGeneration, diskGenerationFloor, safeExtraFloor))
         val targetSlot = lastKnownGoodSlot?.alternate() ?: OfflineSaveSlot.A
 
         // Never destroy an unquarantined corrupted slot: complete quarantine before reusing it.

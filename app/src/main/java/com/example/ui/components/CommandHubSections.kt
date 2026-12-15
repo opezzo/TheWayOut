@@ -252,14 +252,14 @@ fun CommandRangerTeamOverviewCard(
                                 shape = RoundedCornerShape(9.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(74.dp)
+                                    .heightIn(min = 74.dp)
                                     .testTag("command_team_slot_$slotIndex"),
                             ) {
                                 Column(
                                     modifier = Modifier
-                                        .fillMaxSize()
+                                        .fillMaxWidth()
                                         .padding(horizontal = 6.dp, vertical = 5.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),

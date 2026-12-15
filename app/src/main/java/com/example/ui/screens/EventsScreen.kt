@@ -1575,7 +1575,7 @@ private fun ZordCampaignStageBriefing(
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("deploy_zord_event_stage_${mission.id}"),
             ) {
                 Icon(
@@ -1593,7 +1593,7 @@ private fun ZordCampaignStageBriefing(
                     },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

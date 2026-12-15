@@ -308,6 +308,66 @@ internal class OfflineSaveLegacyMigrator<T : Any>(
         )
     }
 
+    /**
+     * Pure read-only inspection of legacy SharedPreferences without creating or modifying files.
+     */
+    fun peekLegacySnapshotReadOnly(): T? {
+        val legacy = runCatching { legacyStorageProvider() }.getOrNull() ?: return null
+        val legacyRawA = runCatching { legacy.readKey(OfflineSaveKeys.KEY_SLOT_A) }.getOrNull()
+        val legacyRawB = runCatching { legacy.readKey(OfflineSaveKeys.KEY_SLOT_B) }.getOrNull()
+        val legacyRawV1 = runCatching { legacy.readKey(OfflineSaveKeys.KEY_SAVE_JSON) }.getOrNull()
+        val activeHint = OfflineSaveSlot.fromIdOrNull(
+            runCatching { legacy.readKey(OfflineSaveKeys.KEY_ACTIVE_SLOT) }.getOrNull(),
+        )
+        val validA = inspectSlot(OfflineSaveSlot.A, legacyRawA) as? InspectedSlot.Valid
+        val validB = inspectSlot(OfflineSaveSlot.B, legacyRawB) as? InspectedSlot.Valid
+        val winner = selectAuthoritativeWinner(validA, validB, activeHint)
+        if (winner != null) return winner.snapshot
+        return legacyRawV1?.let { parseLegacyV1SnapshotOrNull(it) }
+    }
+
+    /**
+     * Pure read-only inspection of the highest generation present in legacy SharedPreferences
+     * so an import committed prior to first-time migration supersedes legacy generations cleanly.
+     */
+    fun peekLegacyGenerationFloor(): Long {
+        val legacy = runCatching { legacyStorageProvider() }.getOrNull() ?: return 0L
+        var maxGen = safeGenerationHint(
+            runCatching { legacy.readKey(OfflineSaveKeys.KEY_LAST_GENERATION)?.toLongOrNull() }.getOrNull(),
+        )
+        listOf(OfflineSaveKeys.KEY_SLOT_A, OfflineSaveKeys.KEY_SLOT_B).forEach { key ->
+            val raw = runCatching { legacy.readKey(key) }.getOrNull()
+            val gen = safeGenerationHint(raw?.let { OfflineSaveIntegrity.peekGeneration(it) })
+            if (gen > maxGen) maxGen = gen
+        }
+        return maxGen
+    }
+
+    /**
+     * Records verified completion in `migration_state.json` after an imported save has been
+     * read-back verified, preventing an older legacy SharedPreferences save from overwriting it
+     * on the next cold start.
+     */
+    fun markMigrationCompletedFromImport(
+        authoritativeSlot: OfflineSaveSlot,
+        authoritativeGeneration: Long,
+        authoritativePayloadSha256: String?,
+    ) {
+        val existing = targetStorage.readMigrationMarker()
+        if (existing?.status == OfflineSaveMigrationMarker.STATUS_COMPLETED) return
+        targetStorage.writeMigrationMarker(
+            OfflineSaveMigrationMarker(
+                status = OfflineSaveMigrationMarker.STATUS_COMPLETED,
+                completedAtEpochMs = clockMs(),
+                migratedFromPrefs = OfflineSaveKeys.PREFS_NAME,
+                authoritativeSlot = authoritativeSlot.id,
+                authoritativeGeneration = authoritativeGeneration,
+                authoritativePayloadSha256 = authoritativePayloadSha256,
+                legacyRetained = true,
+            ),
+        )
+    }
+
     private fun reconcileSlotIntoTarget(
         slot: OfflineSaveSlot,
         leg: InspectedSlot<T>,

@@ -269,7 +269,7 @@ fun CommandScreen(
                                 onSelectPlayerInsignia = handleSelectInsignia,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(274.dp),
+                                    .heightIn(min = 274.dp),
                             )
                         }
                         item(key = "wide_stats") {
@@ -360,7 +360,7 @@ fun CommandScreen(
                             onSelectPlayerInsignia = handleSelectInsignia,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(254.dp),
+                                .heightIn(min = 254.dp),
                         )
                     }
 
@@ -543,7 +543,7 @@ private fun CommandCenterpieceCard(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
                         colors = listOf(plate.gradientStart, plate.gradientMid, plate.gradientEnd),
@@ -643,9 +643,9 @@ private fun CommandCenterpieceCard(
 
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(horizontal = 11.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // TOP ROW: Equipped Player Plate Banner Badge + Commander Level Crest
                 Row(
@@ -720,8 +720,7 @@ private fun CommandCenterpieceCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -729,7 +728,7 @@ private fun CommandCenterpieceCard(
                     Box(
                         modifier = Modifier
                             .weight(0.95f)
-                            .fillMaxHeight(),
+                            .height(158.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Hd2dRangerSpritePreview(
@@ -790,9 +789,7 @@ private fun CommandCenterpieceCard(
 
                     // RIGHT IDENTITY STAGE: Commander Callsign, Large Illuminated Player Title, & Ranger Power Readout
                     Column(
-                        modifier = Modifier
-                            .weight(1.05f)
-                            .fillMaxHeight(),
+                        modifier = Modifier.weight(1.05f),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.Start,
                     ) {
@@ -893,7 +890,7 @@ private fun CommandCenterpieceCard(
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = title.accentColor,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
@@ -1066,14 +1063,14 @@ private fun CommandCareerStatsBanner(
         border = BorderStroke(1.dp, BorderSteel),
         shape = RoundedCornerShape(8.dp),
         modifier = modifier
-            .height(32.dp)
+            .heightIn(min = 32.dp)
             .testTag("command_career_stats_banner"),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

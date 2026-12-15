@@ -728,4 +728,25 @@ interface GameDataRepository {
         record: PendingBattleRewardRecord,
         fallbackProfile: PlayerProfile,
     ): BattleRewardPersistenceOutcome
+
+    suspend fun exportOfflineSavePackage(): Result<OfflineSaveExportResult> =
+        Result.failure(
+            UnsupportedOperationException(
+                "Offline save export is only supported for local offline profiles and cannot access cloud accounts.",
+            ),
+        )
+
+    suspend fun inspectOfflineSaveImport(rawContent: String): Result<OfflineSaveImportPreview> =
+        Result.failure(
+            UnsupportedOperationException(
+                "Offline save import is only supported for local offline profiles and cannot overwrite cloud accounts.",
+            ),
+        )
+
+    suspend fun commitOfflineSaveImport(preview: OfflineSaveImportPreview): Result<OfflineSaveSummary> =
+        Result.failure(
+            UnsupportedOperationException(
+                "Offline save import cannot be committed into a cloud account.",
+            ),
+        )
 }

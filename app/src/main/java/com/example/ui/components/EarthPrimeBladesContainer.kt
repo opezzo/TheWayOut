@@ -302,13 +302,13 @@ private fun <T> BladeNavigationBar(
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .testTag("${testTagPrefix}_blade_nav_bar"),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 3.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -326,7 +326,6 @@ private fun <T> BladeNavigationBar(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
                         .padding(horizontal = 3.dp)
                         .let { base ->
                             if (useScroll) {
@@ -346,10 +345,9 @@ private fun <T> BladeNavigationBar(
                         Box(
                             modifier = Modifier
                                 .then(if (useScroll) Modifier else Modifier.weight(1f))
-                                .fillMaxHeight()
                                 .heightIn(min = 48.dp)
                                 .clickable(role = Role.Tab) { onSelectIndex(idx) }
-                                .padding(vertical = 7.dp)
+                                .padding(vertical = 5.dp)
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(
                                     if (selected) {
@@ -408,7 +406,7 @@ private fun <T> BladeNavigationBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
+                        .heightIn(min = 44.dp)
                         .let { base ->
                             if (onCenterIndicatorClick != null) {
                                 base
@@ -422,7 +420,7 @@ private fun <T> BladeNavigationBar(
                                 base
                             }
                         }
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {

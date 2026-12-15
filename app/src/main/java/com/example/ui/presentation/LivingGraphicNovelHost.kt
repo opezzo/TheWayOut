@@ -542,6 +542,7 @@ private fun Level3SignatureCinematic(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .widthIn(max = 580.dp)
                     .align(Alignment.CenterHorizontally),
             ) {
@@ -549,47 +550,55 @@ private fun Level3SignatureCinematic(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    scene.captionNarration?.let { caption ->
-                        Surface(
-                            color = MorphinGold,
-                            border = BorderStroke(1.2.dp, VfxPaletteTokens.InkOutline),
-                            shape = RoundedCornerShape(4.dp),
-                        ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        scene.captionNarration?.let { caption ->
+                            Surface(
+                                color = MorphinGold,
+                                border = BorderStroke(1.2.dp, VfxPaletteTokens.InkOutline),
+                                shape = RoundedCornerShape(4.dp),
+                            ) {
+                                Text(
+                                    text = caption,
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ObsidianVoid,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = scene.title.uppercase(),
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Black,
+                            color = TextPrimary,
+                        )
+
+                        if (scene.speakerRole.isNotBlank()) {
                             Text(
-                                text = caption,
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ObsidianVoid,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                text = scene.speakerRole,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scene.accentColor,
                             )
                         }
-                    }
 
-                    Text(
-                        text = scene.title.uppercase(),
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Black,
-                        color = TextPrimary,
-                    )
-
-                    if (scene.speakerRole.isNotBlank()) {
-                        Text(
-                            text = scene.speakerRole,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = scene.accentColor,
-                        )
-                    }
-
-                    if (scene.dialogue.isNotBlank()) {
-                        Text(
-                            text = scene.dialogue,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                            lineHeight = 18.sp,
-                        )
+                        if (scene.dialogue.isNotBlank()) {
+                            Text(
+                                text = scene.dialogue,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                lineHeight = 18.sp,
+                            )
+                        }
                     }
 
                     PresentationActionBar(
@@ -605,6 +614,7 @@ private fun Level3SignatureCinematic(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Level4GraphicNovelSequence(
     event: PresentationEvent,
@@ -756,6 +766,7 @@ private fun Level4GraphicNovelSequence(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .widthIn(max = 640.dp)
                     .align(Alignment.CenterHorizontally),
             ) {
@@ -763,81 +774,92 @@ private fun Level4GraphicNovelSequence(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    scene.captionNarration?.let { caption ->
-                        Surface(
-                            color = MorphinGold.copy(alpha = 0.94f),
-                            border = BorderStroke(1.2.dp, VfxPaletteTokens.InkOutline),
-                            shape = RoundedCornerShape(4.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = caption,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ObsidianVoid,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (scene.speakerName.isNotBlank()) {
-                            Text(
-                                text = scene.speakerName.uppercase(),
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = scene.accentColor,
-                            )
-                        }
-                        if (scene.speakerRole.isNotBlank()) {
-                            Text(
-                                text = "• ${scene.speakerRole}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        scene.badges.forEach { badge ->
-                            val badgeColor = when (badge) {
-                                "TERRA VENTURE" -> CyberCyan
-                                "GRID PORTAL" -> ShadowViolet
-                                else -> MorphinGold
-                            }
+                        scene.captionNarration?.let { caption ->
                             Surface(
-                                color = badgeColor.copy(alpha = 0.18f),
-                                border = BorderStroke(1.dp, badgeColor),
+                                color = MorphinGold.copy(alpha = 0.94f),
+                                border = BorderStroke(1.2.dp, VfxPaletteTokens.InkOutline),
                                 shape = RoundedCornerShape(4.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = badge,
-                                    fontSize = 8.5.sp,
+                                    text = caption,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = badgeColor,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                    color = ObsidianVoid,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 )
                             }
                         }
-                    }
 
-                    if (scene.dialogue.isNotBlank()) {
-                        Surface(
-                            color = ObsidianVoid.copy(alpha = 0.80f),
-                            border = BorderStroke(1.2.dp, scene.accentColor.copy(alpha = 0.65f)),
-                            shape = RoundedCornerShape(8.dp),
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = scene.dialogue,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary,
-                                lineHeight = 18.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            )
+                            if (scene.speakerName.isNotBlank()) {
+                                Text(
+                                    text = scene.speakerName.uppercase(),
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = scene.accentColor,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
+                            }
+                            if (scene.speakerRole.isNotBlank()) {
+                                Text(
+                                    text = "• ${scene.speakerRole}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
+                            }
+                            scene.badges.forEach { badge ->
+                                val badgeColor = when (badge) {
+                                    "TERRA VENTURE" -> CyberCyan
+                                    "GRID PORTAL" -> ShadowViolet
+                                    else -> MorphinGold
+                                }
+                                Surface(
+                                    color = badgeColor.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, badgeColor),
+                                    shape = RoundedCornerShape(4.dp),
+                                ) {
+                                    Text(
+                                        text = badge,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = badgeColor,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        if (scene.dialogue.isNotBlank()) {
+                            Surface(
+                                color = ObsidianVoid.copy(alpha = 0.80f),
+                                border = BorderStroke(1.2.dp, scene.accentColor.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = scene.dialogue,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                     }
 
@@ -908,6 +930,9 @@ private fun PresentationActionBar(
                 text = primaryLabel,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -920,7 +945,7 @@ private fun PresentationRewardCard(item: RewardToastItem) {
         border = BorderStroke(1.4.dp, item.accentColor),
         shape = ArcadePixelShapeSmall,
         modifier = Modifier
-            .width(92.dp)
+            .widthIn(min = 92.dp, max = 132.dp)
             .testTag("lgn_reward_card_${item.kind.name.lowercase()}"),
     ) {
         Column(
@@ -1005,7 +1030,7 @@ private fun PresentationRewardCard(item: RewardToastItem) {
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

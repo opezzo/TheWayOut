@@ -89,7 +89,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 @Serializable
-private data class OfflineProfileDto(
+internal data class OfflineProfileDto(
     val userId: String = OfflineGameRepository.OFFLINE_USER_ID,
     val callsign: String = "OfflineRanger",
     val level: Long = 1L,
@@ -221,7 +221,7 @@ private data class OfflineProfileDto(
 )
 
 @Serializable
-private data class OfflineRangerDto(
+internal data class OfflineRangerDto(
     val rangerId: String,
     val unlocked: Boolean = false,
     val shards: Long = 0L,
@@ -236,7 +236,7 @@ private data class OfflineRangerDto(
 )
 
 @Serializable
-private data class OfflineZordDto(
+internal data class OfflineZordDto(
     val zordId: String,
     val unlocked: Boolean = false,
     val shards: Long = 0L,
@@ -251,7 +251,7 @@ private data class OfflineZordDto(
 )
 
 @Serializable
-private data class OfflinePvpLogDto(
+internal data class OfflinePvpLogDto(
     val id: String,
     val opponentName: String,
     val opponentRating: Long,
@@ -262,7 +262,7 @@ private data class OfflinePvpLogDto(
 )
 
 @Serializable
-private data class OfflineSaveSnapshot(
+internal data class OfflineSaveSnapshot(
     val profile: OfflineProfileDto,
     val rangers: List<OfflineRangerDto>,
     val zords: List<OfflineZordDto>,
@@ -6277,6 +6277,177 @@ class OfflineGameRepository(
         battleInstanceId: String,
         error: Throwable,
     ): BattleRewardPersistenceOutcome = classifyOfflineFailureToOutcome(battleInstanceId, error)
+
+    private sealed class ReadOnlySnapshotInspection {
+        data class Found(val snapshot: OfflineSaveSnapshot) : ReadOnlySnapshotInspection()
+        data object None : ReadOnlySnapshotInspection()
+        data class Corrupted(val reason: String) : ReadOnlySnapshotInspection()
+        data class Unsupported(val foundVersion: Int, val maxVersion: Int) : ReadOnlySnapshotInspection()
+    }
+
+    private suspend fun inspectExistingOfflineSnapshotReadOnlyLocked(): ReadOnlySnapshotInspection {
+        snapshotFlow.value?.let { return ReadOnlySnapshotInspection.Found(it) }
+        val storageCheck = runStorageIo { persistenceEngine.inspectSnapshotReadOnly() }
+        return when (storageCheck) {
+            is OfflineSavePersistenceEngine.LoadResult.Loaded -> ReadOnlySnapshotInspection.Found(storageCheck.snapshot)
+            is OfflineSavePersistenceEngine.LoadResult.LegacyMigrationNeeded -> ReadOnlySnapshotInspection.Found(storageCheck.snapshot)
+            is OfflineSavePersistenceEngine.LoadResult.UnsupportedVersion -> ReadOnlySnapshotInspection.Unsupported(
+                storageCheck.state.foundVersion,
+                storageCheck.state.maxSupportedVersion,
+            )
+            is OfflineSavePersistenceEngine.LoadResult.Corrupted -> ReadOnlySnapshotInspection.Corrupted(storageCheck.state.reason)
+            OfflineSavePersistenceEngine.LoadResult.NoExistingSave -> {
+                val legacySnap = runStorageIo { legacyMigrator?.peekLegacySnapshotReadOnly() }
+                if (legacySnap != null) {
+                    ReadOnlySnapshotInspection.Found(legacySnap)
+                } else {
+                    ReadOnlySnapshotInspection.None
+                }
+            }
+        }
+    }
+
+    override suspend fun exportOfflineSavePackage(): Result<OfflineSaveExportResult> =
+        exportOfflineSavePackageWithClock { System.currentTimeMillis() }
+
+    suspend fun exportOfflineSavePackageWithClock(
+        clockMs: () -> Long = { System.currentTimeMillis() },
+    ): Result<OfflineSaveExportResult> = mutex.withLock {
+        if (!isOfflineMode) {
+            return@withLock Result.failure(
+                IllegalStateException("Offline save export is isolated from cloud accounts."),
+            )
+        }
+        return@withLock try {
+            when (val inspected = inspectExistingOfflineSnapshotReadOnlyLocked()) {
+                is ReadOnlySnapshotInspection.Found -> {
+                    val snap = inspected.snapshot
+                    if (snap.profile.userId != OFFLINE_USER_ID) {
+                        return@withLock Result.failure(
+                            IllegalStateException("Refusing to export a non-offline profile."),
+                        )
+                    }
+                    val payloadJson = json.encodeToString(snap)
+                    val exported = OfflineSaveTransferSerializer.buildExportResult(
+                        snapshot = snap,
+                        payloadJson = payloadJson,
+                        exportedAtEpochMs = clockMs(),
+                    )
+                    Result.success(exported)
+                }
+                ReadOnlySnapshotInspection.None -> Result.failure(
+                    IllegalStateException("No offline save exists to export yet. Enter Offline Mode first to create a save."),
+                )
+                is ReadOnlySnapshotInspection.Corrupted -> Result.failure(
+                    IllegalStateException("Existing offline save failed integrity checks (${inspected.reason}) and cannot be exported."),
+                )
+                is ReadOnlySnapshotInspection.Unsupported -> Result.failure(
+                    IllegalStateException("Existing offline save uses newer format v${inspected.foundVersion} (max supported v${inspected.maxVersion}) and cannot be exported."),
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun inspectOfflineSaveImport(rawContent: String): Result<OfflineSaveImportPreview> =
+        mutex.withLock {
+            if (!isOfflineMode) {
+                return@withLock Result.failure(
+                    IllegalStateException("Offline save import is isolated from cloud accounts."),
+                )
+            }
+            return@withLock try {
+                val validation = OfflineSaveTransferSerializer.parseAndValidateImport(rawContent) { payload ->
+                    json.decodeFromString<OfflineSaveSnapshot>(payload)
+                }
+                when (validation) {
+                    is OfflineSaveValidationResult.Invalid -> {
+                        Result.failure(OfflineSaveImportValidationException(validation))
+                    }
+                    is OfflineSaveValidationResult.Valid -> {
+                        val currentSummary = when (val current = inspectExistingOfflineSnapshotReadOnlyLocked()) {
+                            is ReadOnlySnapshotInspection.Found ->
+                                OfflineSaveTransferSerializer.buildSummary(current.snapshot)
+                            else -> null
+                        }
+                        Result.success(
+                            OfflineSaveImportPreview(
+                                rawFileContent = rawContent,
+                                envelope = validation.envelope,
+                                incomingSummary = validation.summary,
+                                currentSaveSummary = currentSummary,
+                                payloadSha256 = validation.envelope.payloadSha256,
+                            ),
+                        )
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    override suspend fun commitOfflineSaveImport(preview: OfflineSaveImportPreview): Result<OfflineSaveSummary> =
+        mutex.withLock {
+            if (!isOfflineMode) {
+                return@withLock Result.failure(
+                    IllegalStateException("Offline save import cannot overwrite cloud accounts."),
+                )
+            }
+            return@withLock try {
+                val revalidation = OfflineSaveTransferSerializer.parseAndValidateImport(preview.rawFileContent) { payload ->
+                    json.decodeFromString<OfflineSaveSnapshot>(payload)
+                }
+                val valid = when (revalidation) {
+                    is OfflineSaveValidationResult.Valid -> revalidation
+                    is OfflineSaveValidationResult.Invalid -> {
+                        return@withLock Result.failure(OfflineSaveImportValidationException(revalidation))
+                    }
+                }
+                val decodedSnapshot = json.decodeFromString<OfflineSaveSnapshot>(valid.envelope.payloadJson)
+                if (decodedSnapshot.profile.userId != OFFLINE_USER_ID) {
+                    return@withLock Result.failure(
+                        IllegalStateException("Imported save must belong to the offline local profile."),
+                    )
+                }
+
+                val reconciled = reconcileCatalogAdditions(decodedSnapshot)
+                val legacyFloor = runStorageIo { legacyMigrator?.peekLegacyGenerationFloor() ?: 0L }
+                val writeResult = runStorageIo {
+                    val res = persistenceEngine.importSnapshot(
+                        snapshot = reconciled,
+                        extraGenerationFloor = legacyFloor,
+                    )
+                    val importedSha = OfflineSaveIntegrity.sha256Hex(json.encodeToString(reconciled))
+                    legacyMigrator?.markMigrationCompletedFromImport(
+                        authoritativeSlot = res.slot,
+                        authoritativeGeneration = res.generation,
+                        authoritativePayloadSha256 = importedSha,
+                    )
+                    res
+                }
+
+                pendingReconciliationRetry = false
+                _saveRecoveryState.value = OfflineSaveRecoveryState.LoadedValidCurrent(
+                    slot = writeResult.slot,
+                    generation = writeResult.generation,
+                    migratedFromLegacy = false,
+                    olderSlotWasCorrupt = false,
+                    metadataUpdateFailed = !writeResult.metadataUpdated,
+                    legacyCleanupFailed = !writeResult.legacyCleanupSucceeded,
+                )
+                snapshotFlow.value = reconciled
+                Result.success(OfflineSaveTransferSerializer.buildSummary(reconciled))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
 
     companion object {
         const val OFFLINE_USER_ID = "offline_local_ranger"

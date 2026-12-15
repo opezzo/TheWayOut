@@ -76,12 +76,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalFontFamilyMode
 import com.example.model.CurrencyType
 import com.example.model.GameCatalog
 import com.example.model.GemColor
@@ -197,7 +200,7 @@ fun CommandCenterTopHeader(
                         .testTag("top_bar_keys_readout"),
                 )
             } else {
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.heightIn(min = 26.dp))
             }
         }
 
@@ -303,10 +306,11 @@ private fun ExpandableResourceDrawer(
         // Section 1: Active Team Overview (Cumulative Team Power + Rangers & Equipped Weapons)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
@@ -317,6 +321,8 @@ private fun ExpandableResourceDrawer(
                     fontWeight = FontWeight.ExtraBold,
                     color = MorphinGold,
                     letterSpacing = 0.8.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Surface(
@@ -492,11 +498,14 @@ private fun ExpandableResourceDrawer(
                             modifier = Modifier.weight(1f),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Row(
+                                    modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
@@ -510,6 +519,8 @@ private fun ExpandableResourceDrawer(
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(
@@ -517,6 +528,8 @@ private fun ExpandableResourceDrawer(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
@@ -554,11 +567,14 @@ private fun ExpandableResourceDrawer(
                             modifier = Modifier.weight(1f),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Row(
+                                    modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
@@ -573,6 +589,8 @@ private fun ExpandableResourceDrawer(
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = color.accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(
@@ -581,6 +599,7 @@ private fun ExpandableResourceDrawer(
                                     fontWeight = FontWeight.Bold,
                                     color = if (sm + md + lg + sc > 0L) TextPrimary else TextSecondary,
                                     maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
@@ -1084,10 +1103,23 @@ private fun CommandConsoleNavKey(
                 modifier = Modifier.size(if (ultraDense) 18.dp else if (dense) 19.dp else 20.dp),
             )
             val displayLabel = if (useCompactLabel) item.compactLabel else item.label
+            val currentFontScale = LocalDensity.current.fontScale.coerceAtLeast(0.75f)
+            val baseTabSp = if (ultraDense) 8.sp else if (dense) 8.5.sp else 9.5.sp
+            // Allow modest growth while keeping dense mobile bottom nav tabs readable without mid-word truncation
+            val cappedNavFontSp = if (dense && currentFontScale > 1.18f) {
+                baseTabSp * (1.18f / currentFontScale)
+            } else {
+                baseTabSp
+            }
+            val activeDisplayFamily = if (LocalFontFamilyMode.current == "clean") {
+                FontFamily.Default
+            } else {
+                PixelifySansFamily
+            }
             Text(
                 text = displayLabel.uppercase(),
-                fontFamily = PixelifySansFamily,
-                fontSize = if (ultraDense) 8.sp else if (dense) 8.5.sp else 9.5.sp,
+                fontFamily = activeDisplayFamily,
+                fontSize = cappedNavFontSp,
                 fontWeight = if (item.selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = contentTint,
                 maxLines = 1,

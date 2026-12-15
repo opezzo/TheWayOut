@@ -944,9 +944,9 @@ private fun EarthPrimeActMissionCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(24.dp)
+                        .heightIn(min = 28.dp)
                         .testTag("campaign_zord_option_box_${mission.id}"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -955,6 +955,9 @@ private fun EarthPrimeActMissionCard(
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
                         letterSpacing = 0.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

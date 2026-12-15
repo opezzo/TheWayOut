@@ -284,20 +284,25 @@ fun BattleScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f),
                     ) {
-                        IconButton(onClick = onExitBattle, modifier = Modifier.testTag("battle_exit_button")) {
+                        IconButton(
+                            onClick = onExitBattle,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("battle_exit_button"),
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Retreat from battle",
                                 tint = TextPrimary,
                             )
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = state.title.uppercase(),
                                 fontFamily = PixelifySansFamily,
@@ -320,6 +325,8 @@ fun BattleScreen(
                                 fontFamily = PixelifySansFamily,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 color = if (state.inZordPhase) ArcadeNeonGold else DragonEmerald,
                             )
                         }
@@ -336,7 +343,7 @@ fun BattleScreen(
                             border = BorderStroke(1.5.dp, if (speedMult > 1) ArcadeNeonCyan else BorderSteel),
                             onClick = onCycleCombatSpeed,
                             modifier = Modifier
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("battle_speed_button"),
                         ) {
                             Row(
@@ -359,7 +366,7 @@ fun BattleScreen(
                             border = BorderStroke(1.5.dp, if (state.autoBattle) ArcadeNeonGold else ArcadeNeonCyan.copy(alpha = 0.7f)),
                             onClick = onToggleAuto,
                             modifier = Modifier
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("battle_auto_button"),
                         ) {
                             Row(
@@ -430,6 +437,7 @@ fun BattleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .heightIn(min = 196.dp)
                     .graphicsLayer {
                         translationX = impactState.shakeX
                         translationY = impactState.shakeY
@@ -1069,7 +1077,7 @@ fun RangerCommandDeck(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (zordReady) MorphinGold else TextPrimary,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
@@ -1080,7 +1088,7 @@ fun RangerCommandDeck(
                                             },
                                             fontSize = 8.5.sp,
                                             color = if (zordReady) DragonEmerald else TextSecondary,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
@@ -2411,7 +2419,7 @@ private fun ZordMoveActionCard(
         ),
         shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
@@ -2426,8 +2434,8 @@ private fun ZordMoveActionCard(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2451,9 +2459,9 @@ private fun ZordMoveActionCard(
                         text = move.name,
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = 10.sp,
-                        lineHeight = 11.sp,
+                        lineHeight = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -2542,7 +2550,7 @@ private fun SupportMoveActionBar(
         ),
         shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
@@ -2557,8 +2565,8 @@ private fun SupportMoveActionBar(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -2583,7 +2591,7 @@ private fun SupportMoveActionBar(
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -2645,7 +2653,7 @@ private fun TacticalMoveActionButton(
         ),
         shape = RoundedCornerShape(9.dp),
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(9.dp))
             .semantics {
                 role = Role.Button
@@ -2660,8 +2668,8 @@ private fun TacticalMoveActionButton(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 3.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2686,7 +2694,7 @@ private fun TacticalMoveActionButton(
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -2754,7 +2762,7 @@ private fun SkillActionButton(
         ),
         shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
@@ -2769,8 +2777,8 @@ private fun SkillActionButton(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2789,9 +2797,9 @@ private fun SkillActionButton(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
                     fontSize = 10.sp,
-                    lineHeight = 11.sp,
+                    lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
@@ -2844,7 +2852,7 @@ private fun WeaponAbilityActionButton(
         ),
         shape = RoundedCornerShape(9.dp),
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(9.dp))
             .semantics {
                 role = Role.Button
@@ -2859,8 +2867,8 @@ private fun WeaponAbilityActionButton(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 3.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2888,7 +2896,7 @@ private fun WeaponAbilityActionButton(
                     style = MaterialTheme.typography.labelMedium,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(

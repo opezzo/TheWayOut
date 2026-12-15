@@ -7,10 +7,14 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 private val RangerColorScheme = darkColorScheme(
@@ -51,6 +55,28 @@ private val RangerShapes = Shapes(
     extraLarge = ArcadePixelShapeLarge,
 )
 
+private val LocalRootSystemFontScale = staticCompositionLocalOf<Float?> { null }
+val LocalFontFamilyMode = staticCompositionLocalOf { "arcade" }
+
+const val MIN_PLAYER_FONT_SCALE: Float = 0.85f
+const val MAX_PLAYER_FONT_SCALE: Float = 1.35f
+const val MIN_EFFECTIVE_FONT_SCALE: Float = 0.75f
+const val MAX_EFFECTIVE_FONT_SCALE: Float = 1.65f
+
+/**
+ * Single authoritative font-scale resolver combining Android's system accessibility
+ * [systemFontScale] with the player's in-game [playerFontSizeScale] preference.
+ */
+fun resolveEffectiveFontScale(
+    systemFontScale: Float,
+    playerFontSizeScale: Float,
+): Float {
+    val safeSystem = systemFontScale.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.80f, 1.50f) ?: 1.0f
+    val safePlayer = playerFontSizeScale.takeIf { it.isFinite() && it > 0f }
+        ?.coerceIn(MIN_PLAYER_FONT_SCALE, MAX_PLAYER_FONT_SCALE) ?: 1.0f
+    return (safeSystem * safePlayer).coerceIn(MIN_EFFECTIVE_FONT_SCALE, MAX_EFFECTIVE_FONT_SCALE)
+}
+
 fun createScaledTypography(scale: Float, familyMode: String): Typography {
     val displayFamily = if (familyMode == "clean") FontFamily.Default else PixelifySansFamily
     val bodyFamily = if (familyMode == "clean") FontFamily.Default else ChakraPetchFamily
@@ -86,13 +112,35 @@ fun RangerSagaTheme(
     textFontFamily: String = "arcade",
     content: @Composable () -> Unit,
 ) {
-    val typography = remember(fontSizeScale, textFontFamily) {
-        createScaledTypography(fontSizeScale, textFontFamily)
+    val currentDensity = LocalDensity.current
+    val rootSystemFontScale = LocalRootSystemFontScale.current ?: currentDensity.fontScale
+    val effectiveFontScale = remember(rootSystemFontScale, fontSizeScale) {
+        resolveEffectiveFontScale(
+            systemFontScale = rootSystemFontScale,
+            playerFontSizeScale = fontSizeScale,
+        )
     }
-    MaterialTheme(
-        colorScheme = RangerColorScheme,
-        typography = typography,
-        shapes = RangerShapes,
-        content = content,
-    )
+    val scaledDensity = remember(currentDensity.density, effectiveFontScale) {
+        Density(
+            density = currentDensity.density,
+            fontScale = effectiveFontScale,
+        )
+    }
+    // Keep MaterialTheme.typography at scale = 1.0f because LocalDensity.fontScale
+    // uniformly scales every sp unit (both MaterialTheme styles and explicit sp styles).
+    val typography = remember(textFontFamily) {
+        createScaledTypography(1.0f, textFontFamily)
+    }
+    CompositionLocalProvider(
+        LocalRootSystemFontScale provides rootSystemFontScale,
+        LocalFontFamilyMode provides textFontFamily,
+        LocalDensity provides scaledDensity,
+    ) {
+        MaterialTheme(
+            colorScheme = RangerColorScheme,
+            typography = typography,
+            shapes = RangerShapes,
+            content = content,
+        )
+    }
 }

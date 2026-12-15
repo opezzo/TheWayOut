@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.OfflineBolt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsMma
 import androidx.compose.material3.Button
@@ -33,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +83,7 @@ import com.example.ui.theme.TextSecondary
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
     onPlayOffline: () -> Unit = {},
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -143,7 +147,7 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (onOpenSettings != null) 44.dp else 6.dp))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 ArcadePixelPanel(
@@ -334,6 +338,30 @@ fun AuthScreen(
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
                 )
+            }
+        }
+
+        if (onOpenSettings != null) {
+            Surface(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(10.dp),
+                color = ArcadePanelDeep.copy(alpha = 0.92f),
+                border = BorderStroke(1.5.dp, ArcadeNeonGold.copy(alpha = 0.78f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .size(48.dp)
+                    .testTag("pre_login_settings_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "Open Settings",
+                        tint = ArcadeNeonGold,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
     }

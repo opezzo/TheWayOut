@@ -16,14 +16,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -122,7 +125,8 @@ fun TurnCountdownHeaderTimer(
     ) {
         Column(
             modifier = Modifier
-                .width(68.dp)
+                .width(IntrinsicSize.Max)
+                .widthIn(min = 68.dp, max = 104.dp)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -240,6 +244,8 @@ fun TurnIndicatorSystem(
         else -> "FOE"
     }
 
+    val isEnlargedFont = density.fontScale > 1.05f
+
     Surface(
         color = SteelSurface,
         border = BorderStroke(1.5.dp, animatedPhaseColor.copy(alpha = borderGlow)),
@@ -263,19 +269,19 @@ fun TurnIndicatorSystem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Compact left-hand Phase + Round Pill (single compact strip, zero extra vertical rows)
+            // Compact left-hand Phase + Round Pill (preserves 22.dp compact HUD at normal scale; grows vertically if fontScale > 1.05f)
             Surface(
                 color = CommandDeck,
                 border = BorderStroke(1.dp, animatedPhaseColor.copy(alpha = 0.78f)),
                 shape = ArcadePixelShapeSmall,
                 modifier = Modifier
-                    .height(22.dp)
+                    .then(if (isEnlargedFont) Modifier.heightIn(min = 24.dp) else Modifier.height(22.dp))
                     .semantics {
                         contentDescription = "$phaseLabel round $turnNumber"
                     },
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = if (isEnlargedFont) 3.dp else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -289,7 +295,6 @@ fun TurnIndicatorSystem(
                         text = compactPhaseTag,
                         fontFamily = PixelifySansFamily,
                         fontSize = 8.5.sp,
-                        lineHeight = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = animatedPhaseColor,
                         maxLines = 1,
@@ -298,7 +303,6 @@ fun TurnIndicatorSystem(
                         text = "R${turnNumber.toString().padStart(2, '0')}",
                         fontFamily = PixelifySansFamily,
                         fontSize = 8.5.sp,
-                        lineHeight = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = ArcadeNeonGold,
                         maxLines = 1,
@@ -310,15 +314,14 @@ fun TurnIndicatorSystem(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(28.dp)
+                    .then(if (isEnlargedFont) Modifier.heightIn(min = 30.dp) else Modifier.height(28.dp))
                     .clip(ArcadePixelShapeSmall),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 // Continuous glowing timeline rail & subtle right-to-left pulse ticks behind the icons
                 Canvas(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(28.dp),
+                        .matchParentSize(),
                 ) {
                     val midY = size.height * 0.44f
                     drawLine(

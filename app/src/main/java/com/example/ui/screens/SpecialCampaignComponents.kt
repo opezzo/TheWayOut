@@ -1087,7 +1087,7 @@ private fun SpecialCampaignStageBriefing(
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("deploy_special_${mission.id}"),
             ) {
                 Icon(
@@ -1106,7 +1106,7 @@ private fun SpecialCampaignStageBriefing(
                     style = MaterialTheme.typography.labelLarge,
                     color = if (isUnlocked) TextPrimary else MetallicChrome,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

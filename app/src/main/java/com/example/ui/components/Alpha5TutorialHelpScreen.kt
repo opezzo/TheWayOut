@@ -1,8 +1,7 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,12 +17,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.Alpha5TutorialCatalog
 import com.example.model.TutorialMessageDef
-import com.example.model.TutorialSectionId
 import com.example.ui.theme.*
 
 @Composable
@@ -33,69 +33,95 @@ fun Alpha5TutorialHelpScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    BackHandler(onBack = onClose)
+
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("tutorial_help_screen_root"),
         color = ObsidianVoid,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 600.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Header
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.SmartToy,
-                        contentDescription = "Alpha 5 Hub",
-                        tint = MorphinGold,
-                        modifier = Modifier.size(28.dp),
-                    )
-                    Column {
-                        Text(
-                            text = "ALPHA 5 TUTORIAL & HELP CENTER",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SmartToy,
+                            contentDescription = null,
+                            tint = MorphinGold,
+                            modifier = Modifier.size(26.dp),
                         )
-                        Text(
-                            text = "Revisit completed briefings and browse all 11 Command Grid curriculum guides.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "ALPHA 5 TUTORIAL & HELP CENTER",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Revisit completed briefings and browse all 11 Command Grid curriculum guides.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onClose,
+                        shape = RoundedCornerShape(10.dp),
+                        color = SteelSurface,
+                        border = BorderStroke(1.5.dp, MorphinGold.copy(alpha = 0.75f)),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("tutorial_help_close_button"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close Tutorial Help Center",
+                                tint = TextPrimary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                 }
-                IconButton(
-                    onClick = onClose,
+
+                HorizontalDivider(color = BorderSteel)
+
+                // Tutorial List
+                LazyColumn(
                     modifier = Modifier
-                        .size(48.dp)
-                        .border(1.dp, BorderSteel, RoundedCornerShape(8.dp)),
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Close",
-                        tint = TextPrimary,
-                    )
-                }
-            }
-
-            Divider(color = BorderSteel)
-
-            // Tutorial List
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
                 items(Alpha5TutorialCatalog.tutorials) { tutorial ->
                     val isCompleted = tutorial.id in completedTutorialIds
                     Surface(
@@ -149,7 +175,8 @@ fun Alpha5TutorialHelpScreen(
                                         text = tutorial.sectionId.description,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
-                                        maxLines = 1,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -171,6 +198,7 @@ fun Alpha5TutorialHelpScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -50,6 +52,7 @@ import com.example.ui.theme.ArcadePixelOutline
 import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.LocalFontFamilyMode
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PixelifySansFamily
@@ -252,6 +255,11 @@ fun ArcadeActionButton(
             .padding(contentPadding),
         contentAlignment = Alignment.Center,
     ) {
+        val activeDisplayFamily = if (LocalFontFamilyMode.current == "clean") {
+            FontFamily.Default
+        } else {
+            PixelifySansFamily
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -267,14 +275,15 @@ fun ArcadeActionButton(
             }
             Text(
                 text = text.uppercase(),
-                fontFamily = PixelifySansFamily,
+                fontFamily = activeDisplayFamily,
                 fontSize = fontSize,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
+                letterSpacing = 0.6.sp,
                 color = effectiveFg,
-                maxLines = 1,
-                softWrap = false,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
     }
@@ -365,15 +374,20 @@ fun ArcadePixelBadge(
             .padding(horizontal = 5.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val activeDisplayFamily = if (LocalFontFamilyMode.current == "clean") {
+            FontFamily.Default
+        } else {
+            PixelifySansFamily
+        }
         Text(
             text = text.uppercase(),
-            fontFamily = PixelifySansFamily,
+            fontFamily = activeDisplayFamily,
             fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,
             color = textColor,
-            maxLines = 1,
-            softWrap = false,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -418,12 +432,18 @@ fun ArcadeSectionHeader(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val activeDisplayFamily = if (LocalFontFamilyMode.current == "clean") {
+            FontFamily.Default
+        } else {
+            PixelifySansFamily
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -434,12 +454,12 @@ fun ArcadeSectionHeader(
                 )
                 Text(
                     text = title.uppercase(),
-                    fontFamily = PixelifySansFamily,
+                    fontFamily = activeDisplayFamily,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
+                    letterSpacing = 0.9.sp,
                     color = accent,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

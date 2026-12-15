@@ -73,6 +73,7 @@ import com.example.ui.components.CommandCenterSnackbarHost
 import com.example.ui.components.CommandCenterTopHeader
 import com.example.ui.components.CommandNavItem
 import com.example.ui.components.SaveWarningNoticeCard
+import com.example.ui.components.UserSettingsState
 import com.example.ui.screens.ActiveCombatScreen
 import com.example.ui.screens.BattlePassScreen
 import com.example.ui.screens.BattleTowerScreen
@@ -204,7 +205,43 @@ private fun AppContent() {
         }
     }
 
+    var preLoginSettings by rememberSaveable(stateSaver = UserSettingsState.Saver) {
+        mutableStateOf(UserSettingsState())
+    }
+    var showPreLoginSettings by rememberSaveable { mutableStateOf(false) }
+    var showPreLoginTutorialHelp by rememberSaveable { mutableStateOf(false) }
+
+    val updatePreLoginSettings: (
+        Float,
+        Boolean,
+        Float,
+        Float,
+        Float,
+        Boolean,
+        Boolean,
+        Boolean,
+        Boolean,
+        Float,
+        String,
+    ) -> Unit = { brightness, screenShake, masterVol, musicVol, sfxVol, muted, haptics, reducedFlashes, notifications, fontSizeScale, textFontFamily ->
+        preLoginSettings = UserSettingsState(
+            brightness = brightness,
+            screenShake = screenShake,
+            masterVolume = masterVol,
+            musicVolume = musicVol,
+            sfxVolume = sfxVol,
+            muted = muted,
+            haptics = haptics,
+            reducedFlashes = reducedFlashes,
+            notifications = notifications,
+            fontSizeScale = fontSizeScale,
+            textFontFamily = textFontFamily,
+        )
+    }
+
     val enterOfflineMode: () -> Unit = {
+        showPreLoginSettings = false
+        showPreLoginTutorialHelp = false
         OfflineSessionPreferences.setOfflineSessionActive(context, true)
         isOfflineSession = true
     }
@@ -222,18 +259,67 @@ private fun AppContent() {
                     isOfflineMode = true,
                     onRequestSignIn = exitOfflineToSignIn,
                     onSwitchToOffline = enterOfflineMode,
+                    fallbackSettings = preLoginSettings,
+                    onUpdateFallbackSettings = updatePreLoginSettings,
                 )
             }
         }
         user == null -> {
-            AuthScreen(
-                onAuthSuccess = {
-                    OfflineSessionPreferences.setOfflineSessionActive(context, false)
-                    isOfflineSession = false
-                    currentUser = safeFirebaseAuth(context)?.currentUser
-                },
-                onPlayOffline = enterOfflineMode,
-            )
+            RangerSagaTheme(
+                fontSizeScale = preLoginSettings.fontSizeScale,
+                textFontFamily = preLoginSettings.textFontFamily,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AuthScreen(
+                        onAuthSuccess = {
+                            showPreLoginSettings = false
+                            showPreLoginTutorialHelp = false
+                            OfflineSessionPreferences.setOfflineSessionActive(context, false)
+                            isOfflineSession = false
+                            currentUser = safeFirebaseAuth(context)?.currentUser
+                        },
+                        onPlayOffline = enterOfflineMode,
+                        onOpenSettings = { showPreLoginSettings = true },
+                    )
+                    if (showPreLoginSettings) {
+                        val preLoginTransferController =
+                            com.example.ui.components.rememberPreLoginOfflineSaveController()
+                        com.example.ui.components.SettingsModal(
+                            profile = preLoginSettings.toProfile(),
+                            isOfflineMode = true,
+                            isPreLogin = true,
+                            onUpdateSettings = updatePreLoginSettings,
+                            onOpenTutorialHelp = {
+                                showPreLoginSettings = false
+                                showPreLoginTutorialHelp = true
+                            },
+                            onSignOut = { showPreLoginSettings = false },
+                            onSignIn = { showPreLoginSettings = false },
+                            onClose = { showPreLoginSettings = false },
+                            offlineSaveTransferState = preLoginTransferController.state,
+                            onRequestExportOfflineSave = preLoginTransferController::requestExport,
+                            onRequestImportOfflineSave = preLoginTransferController::requestImport,
+                            onRequestPreImportBackup = preLoginTransferController::requestPreImportBackup,
+                            onConfirmOfflineSaveImport = preLoginTransferController::confirmImport,
+                            onCancelOfflineSaveImport = preLoginTransferController::cancelImport,
+                            onDismissOfflineSaveStatus = preLoginTransferController::dismissStatus,
+                        )
+                    }
+                    if (showPreLoginTutorialHelp) {
+                        com.example.ui.components.Alpha5TutorialHelpScreen(
+                            completedTutorialIds = emptyList(),
+                            onReplayTutorial = {
+                                showPreLoginTutorialHelp = false
+                                showPreLoginSettings = true
+                            },
+                            onClose = {
+                                showPreLoginTutorialHelp = false
+                                showPreLoginSettings = true
+                            },
+                        )
+                    }
+                }
+            }
         }
         else -> {
             key(user.uid) {
@@ -242,6 +328,8 @@ private fun AppContent() {
                     isOfflineMode = false,
                     onRequestSignIn = exitOfflineToSignIn,
                     onSwitchToOffline = enterOfflineMode,
+                    fallbackSettings = preLoginSettings,
+                    onUpdateFallbackSettings = updatePreLoginSettings,
                 )
             }
         }
@@ -254,6 +342,20 @@ private fun RangerSagaShell(
     isOfflineMode: Boolean,
     onRequestSignIn: () -> Unit,
     onSwitchToOffline: () -> Unit,
+    fallbackSettings: UserSettingsState = UserSettingsState(),
+    onUpdateFallbackSettings: (
+        Float,
+        Boolean,
+        Float,
+        Float,
+        Float,
+        Boolean,
+        Boolean,
+        Boolean,
+        Boolean,
+        Float,
+        String,
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -309,8 +411,9 @@ private fun RangerSagaShell(
     var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
     var activeCutscene by remember { mutableStateOf<ActiveCutscenePrompt?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
-    var showSettingsModal by remember { mutableStateOf(false) }
-    var showTutorialHelpCenter by remember { mutableStateOf(false) }
+    var showSettingsModal by rememberSaveable { mutableStateOf(false) }
+    var showTutorialHelpCenter by rememberSaveable { mutableStateOf(false) }
+    var returnToSettingsFromHelp by rememberSaveable { mutableStateOf(false) }
     var pendingExpeditionHubTab by remember { mutableStateOf<Int?>(null) }
     var pendingLeaderboardScope by remember { mutableStateOf(com.example.model.LeaderboardScope.GLOBAL) }
     var hasRequestedPlay by rememberSaveable { mutableStateOf(false) }
@@ -411,8 +514,8 @@ private fun RangerSagaShell(
 
     val profile = (dashboardState as? UiState.Success)?.data?.profile
     RangerSagaTheme(
-        fontSizeScale = profile?.settingsFontSizeScale ?: 1.0f,
-        textFontFamily = profile?.settingsTextFontFamily ?: "arcade",
+        fontSizeScale = profile?.settingsFontSizeScale ?: fallbackSettings.fontSizeScale,
+        textFontFamily = profile?.settingsTextFontFamily ?: fallbackSettings.textFontFamily,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (!hasEnteredCommandHub) {
@@ -431,6 +534,7 @@ private fun RangerSagaShell(
                     } else {
                         null
                     },
+                    onOpenSettings = { showSettingsModal = true },
                 )
             } else {
         val navController = rememberNavController()
@@ -1613,33 +1717,88 @@ private fun RangerSagaShell(
         }
 
         if (showSettingsModal) {
-            (dashboardState as? UiState.Success)?.data?.let { data ->
-                com.example.ui.components.SettingsModal(
-                    profile = data.profile,
-                    isOfflineMode = isOfflineMode,
-                    onUpdateSettings = viewModel::updateUserSettings,
-                    onOpenTutorialHelp = {
-                        showSettingsModal = false
-                        showTutorialHelpCenter = true
-                    },
-                    onSignOut = { signOut(credentialManager, scope); showSettingsModal = false },
-                    onSignIn = { onRequestSignIn(); showSettingsModal = false },
-                    onClose = { showSettingsModal = false },
-                )
-            }
+            val loadedData = (dashboardState as? UiState.Success)?.data
+            val effectiveProfile = loadedData?.profile ?: fallbackSettings.toProfile()
+            val offlineSaveTransferState by viewModel.offlineSaveTransferState.collectAsStateWithLifecycle()
+            val transferController = com.example.ui.components.rememberViewModelOfflineSaveController(
+                viewModel = viewModel,
+                isOfflineMode = isOfflineMode,
+                transferState = offlineSaveTransferState,
+            )
+            com.example.ui.components.SettingsModal(
+                profile = effectiveProfile,
+                isOfflineMode = isOfflineMode,
+                isPreLogin = loadedData == null,
+                onUpdateSettings = { brightness, screenShake, masterVol, musicVol, sfxVol, muted, haptics, reducedFlashes, notifications, fontSizeScale, textFontFamily ->
+                    if (loadedData != null) {
+                        viewModel.updateUserSettings(
+                            brightness = brightness,
+                            screenShake = screenShake,
+                            masterVolume = masterVol,
+                            musicVolume = musicVol,
+                            sfxVolume = sfxVol,
+                            muted = muted,
+                            haptics = haptics,
+                            reducedFlashes = reducedFlashes,
+                            notifications = notifications,
+                            fontSizeScale = fontSizeScale,
+                            textFontFamily = textFontFamily,
+                        )
+                    } else {
+                        onUpdateFallbackSettings(
+                            brightness,
+                            screenShake,
+                            masterVol,
+                            musicVol,
+                            sfxVol,
+                            muted,
+                            haptics,
+                            reducedFlashes,
+                            notifications,
+                            fontSizeScale,
+                            textFontFamily,
+                        )
+                    }
+                },
+                onOpenTutorialHelp = {
+                    showSettingsModal = false
+                    returnToSettingsFromHelp = true
+                    showTutorialHelpCenter = true
+                },
+                onSignOut = { signOut(credentialManager, scope); showSettingsModal = false },
+                onSignIn = { onRequestSignIn(); showSettingsModal = false },
+                onClose = { showSettingsModal = false },
+                offlineSaveTransferState = transferController.state,
+                onRequestExportOfflineSave = transferController::requestExport,
+                onRequestImportOfflineSave = transferController::requestImport,
+                onRequestPreImportBackup = transferController::requestPreImportBackup,
+                onConfirmOfflineSaveImport = transferController::confirmImport,
+                onCancelOfflineSaveImport = transferController::cancelImport,
+                onDismissOfflineSaveStatus = transferController::dismissStatus,
+            )
         }
 
         if (showTutorialHelpCenter) {
-            (dashboardState as? UiState.Success)?.data?.let { data ->
-                com.example.ui.components.Alpha5TutorialHelpScreen(
-                    completedTutorialIds = data.profile.completedTutorialIds,
-                    onReplayTutorial = { tutorial ->
-                        showTutorialHelpCenter = false
+            val completedIds = (dashboardState as? UiState.Success)?.data?.profile?.completedTutorialIds.orEmpty()
+            com.example.ui.components.Alpha5TutorialHelpScreen(
+                completedTutorialIds = completedIds,
+                onReplayTutorial = { tutorial ->
+                    showTutorialHelpCenter = false
+                    returnToSettingsFromHelp = false
+                    if (hasEnteredCommandHub) {
                         viewModel.showTutorial(tutorial)
-                    },
-                    onClose = { showTutorialHelpCenter = false },
-                )
-            }
+                    } else {
+                        showSettingsModal = true
+                    }
+                },
+                onClose = {
+                    showTutorialHelpCenter = false
+                    if (returnToSettingsFromHelp) {
+                        returnToSettingsFromHelp = false
+                        showSettingsModal = true
+                    }
+                },
+            )
         }
       }
     }

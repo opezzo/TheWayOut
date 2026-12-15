@@ -7,9 +7,16 @@ import com.example.combat.BattleLaunchConfig
 import com.example.combat.BattleResultSummary
 import com.example.data.GameDataRepository
 import com.example.data.GameRepository
+import com.example.data.OfflineGameRepository
 import com.example.data.OfflineSaveCorruptionException
+import com.example.data.OfflineSaveExportResult
+import com.example.data.OfflineSaveImportDialogState
+import com.example.data.OfflineSaveImportPreview
+import com.example.data.OfflineSaveImportValidationException
 import com.example.data.OfflineSaveRecoveryState
+import com.example.data.OfflineSaveTransferUiState
 import com.example.data.OfflineSaveUnsupportedVersionException
+import com.example.data.OfflineSaveValidationErrorCode
 import com.example.data.OfflineSaveWriteException
 import com.example.model.AuricConquerorRules
 import com.example.model.BattlePassCatalog
@@ -3215,6 +3222,245 @@ class GameViewModel(
                 .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Arena rewards already recorded" }
         }
+    }
+
+    // --- Batch 3: Portable Offline Save Export / Import (strictly isolated from Cloud accounts) ---
+
+    private val _offlineSaveTransferState = MutableStateFlow(OfflineSaveTransferUiState())
+    val offlineSaveTransferState: StateFlow<OfflineSaveTransferUiState> =
+        _offlineSaveTransferState.asStateFlow()
+
+    fun isOfflineSaveTransferAllowed(): Boolean =
+        repository.isOfflineMode && currentUserId == OfflineGameRepository.OFFLINE_USER_ID
+
+    suspend fun prepareOfflineSaveExport(): Result<OfflineSaveExportResult> {
+        if (!isOfflineSaveTransferAllowed()) {
+            val msg = "Offline save export is isolated from Cloud Mode and is unavailable here."
+            _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                isBusy = false,
+                statusMessage = msg,
+                statusIsError = true,
+            )
+            return Result.failure(IllegalStateException(msg))
+        }
+        _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+            isBusy = true,
+            statusMessage = null,
+            statusIsError = false,
+        )
+        val result = repository.exportOfflineSavePackage()
+        result.onFailure { err ->
+            _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                isBusy = false,
+                statusMessage = err.localizedMessage ?: "Failed to prepare offline save export.",
+                statusIsError = true,
+            )
+        }
+        return result
+    }
+
+    fun reportOfflineSaveExportOutcome(
+        verified: Boolean,
+        fileName: String?,
+        callsign: String?,
+        errorMessage: String? = null,
+        cancelled: Boolean = false,
+    ) {
+        if (cancelled) {
+            _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                isBusy = false,
+                statusMessage = "Export cancelled. Your active offline save was not changed.",
+                statusIsError = false,
+            )
+            return
+        }
+        _offlineSaveTransferState.value = if (verified) {
+            val label = fileName?.takeIf { it.isNotBlank() } ?: "selected file"
+            val who = callsign?.takeIf { it.isNotBlank() } ?: "OfflineRanger"
+            _offlineSaveTransferState.value.copy(
+                isBusy = false,
+                statusMessage = "Exported offline save for $who to $label (SHA-256 verified).",
+                statusIsError = false,
+            )
+        } else {
+            _offlineSaveTransferState.value.copy(
+                isBusy = false,
+                statusMessage = errorMessage ?: "Export write could not be verified. Active save unchanged.",
+                statusIsError = true,
+            )
+        }
+    }
+
+    fun inspectIncomingOfflineSave(rawContent: String) {
+        if (!isOfflineSaveTransferAllowed()) {
+            _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                isBusy = false,
+                dialogState = OfflineSaveImportDialogState.ValidationError(
+                    code = OfflineSaveValidationErrorCode.NON_OFFLINE_PROFILE,
+                    title = "Cloud Mode Protected",
+                    message = "Offline save import cannot be used while signed into a Cloud account.",
+                ),
+            )
+            return
+        }
+        viewModelScope.launch {
+            _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                isBusy = true,
+                statusMessage = null,
+                statusIsError = false,
+            )
+            repository.inspectOfflineSaveImport(rawContent)
+                .onSuccess { preview ->
+                    _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                        isBusy = false,
+                        dialogState = OfflineSaveImportDialogState.AwaitingConfirmation(preview = preview),
+                    )
+                }
+                .onFailure { err ->
+                    val dialog = if (err is OfflineSaveImportValidationException) {
+                        OfflineSaveImportDialogState.ValidationError(
+                            code = err.invalid.code,
+                            title = err.invalid.title,
+                            message = err.invalid.message,
+                        )
+                    } else {
+                        OfflineSaveImportDialogState.ValidationError(
+                            code = OfflineSaveValidationErrorCode.INVALID_JSON,
+                            title = "Could Not Validate Save File",
+                            message = err.localizedMessage ?: "Selected file failed offline save validation.",
+                        )
+                    }
+                    _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                        isBusy = false,
+                        dialogState = dialog,
+                    )
+                }
+        }
+    }
+
+    fun reportOfflineSaveReadFailure(message: String) {
+        _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+            isBusy = false,
+            dialogState = OfflineSaveImportDialogState.ValidationError(
+                code = OfflineSaveValidationErrorCode.EMPTY_OR_OVERSIZED,
+                title = "Unable to Open Save File",
+                message = message,
+            ),
+        )
+    }
+
+    fun onOfflineSaveFilePickerCancelled() {
+        _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+            isBusy = false,
+            statusMessage = "Import cancelled. Your existing offline save was left untouched.",
+            statusIsError = false,
+        )
+    }
+
+    suspend fun preparePreImportBackupExport(): Result<OfflineSaveExportResult> {
+        if (!isOfflineSaveTransferAllowed()) {
+            return Result.failure(IllegalStateException("Offline backup is unavailable in Cloud Mode."))
+        }
+        return repository.exportOfflineSavePackage()
+    }
+
+    fun onPreImportBackupResult(
+        verified: Boolean,
+        fileName: String? = null,
+        sha256: String? = null,
+        errorMessage: String? = null,
+    ) {
+        val currentDialog = _offlineSaveTransferState.value.dialogState
+        if (currentDialog !is OfflineSaveImportDialogState.AwaitingConfirmation) return
+        _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+            dialogState = if (verified) {
+                currentDialog.copy(
+                    backupCreated = true,
+                    backupFileName = fileName ?: "backup.json",
+                    backupSha256 = sha256,
+                    backupError = null,
+                    isBusy = false,
+                )
+            } else {
+                currentDialog.copy(
+                    backupCreated = false,
+                    backupFileName = null,
+                    backupSha256 = null,
+                    backupError = errorMessage ?: "Backup could not be verified. Your current save was not replaced.",
+                    isBusy = false,
+                )
+            },
+        )
+    }
+
+    fun confirmOfflineSaveImport() {
+        if (!isOfflineSaveTransferAllowed()) {
+            cancelOfflineSaveImport()
+            return
+        }
+        val currentDialog = _offlineSaveTransferState.value.dialogState
+        if (currentDialog !is OfflineSaveImportDialogState.AwaitingConfirmation || currentDialog.isBusy) {
+            return
+        }
+        viewModelScope.launch {
+            _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                isBusy = true,
+                dialogState = currentDialog.copy(isBusy = true),
+            )
+            repository.commitOfflineSaveImport(currentDialog.preview)
+                .onSuccess { importedSummary ->
+                    syncRecoveryStateFromRepository()
+                    _activeSaveWarning.value = null
+                    _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                        isBusy = false,
+                        dialogState = OfflineSaveImportDialogState.Idle,
+                        statusMessage = "Imported offline save: ${importedSummary.callsign} (Lv ${importedSummary.level}, ${importedSummary.unlockedRangersCount} Rangers).",
+                        statusIsError = false,
+                    )
+                }
+                .onFailure { err ->
+                    val dialog = if (err is OfflineSaveImportValidationException) {
+                        OfflineSaveImportDialogState.ValidationError(
+                            code = err.invalid.code,
+                            title = err.invalid.title,
+                            message = err.invalid.message,
+                        )
+                    } else {
+                        OfflineSaveImportDialogState.ValidationError(
+                            code = OfflineSaveValidationErrorCode.SEMANTIC_VALIDATION_FAILED,
+                            title = "Import Failed — Original Save Preserved",
+                            message = (err.localizedMessage ?: "Storage write failed.") +
+                                " Your existing offline save remains intact.",
+                        )
+                    }
+                    _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+                        isBusy = false,
+                        dialogState = dialog,
+                    )
+                }
+        }
+    }
+
+    fun cancelOfflineSaveImport() {
+        val wasAwaitingConfirm =
+            _offlineSaveTransferState.value.dialogState is OfflineSaveImportDialogState.AwaitingConfirmation
+        _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+            isBusy = false,
+            dialogState = OfflineSaveImportDialogState.Idle,
+            statusMessage = if (wasAwaitingConfirm) {
+                "Import cancelled. Your existing offline save was not changed."
+            } else {
+                _offlineSaveTransferState.value.statusMessage
+            },
+            statusIsError = false,
+        )
+    }
+
+    fun dismissOfflineSaveTransferStatus() {
+        _offlineSaveTransferState.value = _offlineSaveTransferState.value.copy(
+            statusMessage = null,
+            statusIsError = false,
+        )
     }
 
     private companion object {

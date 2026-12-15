@@ -30,15 +30,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,6 +109,7 @@ fun TitleScreen(
     onSwitchOffline: (() -> Unit)? = null,
     onRequestSignIn: (() -> Unit)? = null,
     onReturnToTitle: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "titleScreenAnim")
@@ -295,7 +302,7 @@ fun TitleScreen(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(top = 14.dp),
+                modifier = Modifier.padding(top = if (onOpenSettings != null) 46.dp else 14.dp),
             ) {
                 ArcadePixelPanel(
                     borderColor = ArcadeNeonCyan,
@@ -598,6 +605,30 @@ fun TitleScreen(
                         fontWeight = FontWeight.Bold,
                         color = if (effectiveInitializing) DragonEmerald else TextSecondary,
                         textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+
+        if (onOpenSettings != null) {
+            Surface(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(10.dp),
+                color = ObsidianVoid.copy(alpha = 0.90f),
+                border = BorderStroke(1.5.dp, ArcadeNeonGold.copy(alpha = 0.78f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .size(48.dp)
+                    .testTag("title_settings_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "Open Settings",
+                        tint = ArcadeNeonGold,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
