@@ -209,13 +209,18 @@ interface KeyValueOfflineStorage : OfflineStorage {
 }
 
 /**
- * Production Android [SharedPreferences]-backed offline save storage.
- *
- * Uses synchronous [SharedPreferences.Editor.commit] for all save slot, metadata,
- * migration, and quarantine writes so write failures are explicitly detected rather than
- * silently dropped. Callers must invoke save operations off the main thread.
+ * Marker interface for real disk-backed offline storage implementations so [OfflineGameRepository]
+ * automatically routes all storage I/O onto [kotlinx.coroutines.Dispatchers.IO].
  */
-class SharedPreferencesOfflineStorage(context: Context) : KeyValueOfflineStorage {
+interface DiskBackedOfflineStorage : KeyValueOfflineStorage
+
+/**
+ * Legacy Android [SharedPreferences]-backed offline save storage ("ranger_saga_offline_save_v1").
+ *
+ * Retained in Phase 1F-2 as the read-only migration source for existing installs and for legacy
+ * compatibility tests. Uses synchronous [SharedPreferences.Editor.commit] for all writes.
+ */
+class SharedPreferencesOfflineStorage(context: Context) : DiskBackedOfflineStorage {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -271,16 +276,10 @@ class SharedPreferencesOfflineStorage(context: Context) : KeyValueOfflineStorage
         const val KEY_OFFLINE_SESSION_ACTIVE = OfflineSaveKeys.KEY_OFFLINE_SESSION_ACTIVE
 
         fun isOfflineSessionActive(context: Context): Boolean =
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_OFFLINE_SESSION_ACTIVE, false)
+            OfflineSessionPreferences.isOfflineSessionActive(context)
 
         fun setOfflineSessionActive(context: Context, active: Boolean) {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_OFFLINE_SESSION_ACTIVE, active)
-                .apply()
+            OfflineSessionPreferences.setOfflineSessionActive(context, active)
         }
     }
 }

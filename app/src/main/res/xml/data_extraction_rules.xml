@@ -1,19 +1,27 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android 12+ (API 31+) Auto Backup and Device-to-Device transfer rules.
+   Product policy (Phase 1F-1):
+   - Offline-only saves, offline session state, offline-scoped pending battle rewards,
+     and the reserved Phase 1F-2 atomic offline save directory are device-local and
+     excluded from both cloud backup and device-to-device transfer.
+   - Cloud-scoped pending battle rewards (ranger_saga_pending_battle_rewards_v1.xml)
+     and Firebase Auth state remain eligible for normal backup/transfer behavior so
+     legitimate undelivered cloud rewards are not silently discarded.
+   - Android backup XML path attributes do not support wildcards (*), so dynamic
+     debug-only keys (e.g. Firebase App Check debug token stores) are not wildcarded.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="ranger_saga_offline_save_v1.xml" />
+        <exclude domain="sharedpref" path="ranger_saga_session_prefs_v1.xml" />
+        <exclude domain="sharedpref" path="ranger_saga_offline_pending_battle_rewards_v1.xml" />
+        <exclude domain="file" path="ranger_saga_saves" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="ranger_saga_offline_save_v1.xml" />
+        <exclude domain="sharedpref" path="ranger_saga_session_prefs_v1.xml" />
+        <exclude domain="sharedpref" path="ranger_saga_offline_pending_battle_rewards_v1.xml" />
+        <exclude domain="file" path="ranger_saga_saves" />
     </device-transfer>
-    -->
 </data-extraction-rules>

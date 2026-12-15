@@ -53,7 +53,7 @@ class SharedPreferencesOfflineStorageRobolectricTest {
         SharedPreferencesOfflineStorage.setOfflineSessionActive(context, true)
         assertTrue(SharedPreferencesOfflineStorage.isOfflineSessionActive(context))
 
-        val repo1 = OfflineGameRepository(context)
+        val repo1 = OfflineGameRepository(SharedPreferencesOfflineStorage(context))
         assertTrue(repo1.ensurePlayerInitialized().isSuccess)
         val initialCoins = repo1.observeProfile(uid).first()!!.powerCoins
 
@@ -88,7 +88,7 @@ class SharedPreferencesOfflineStorageRobolectricTest {
         val damagedSlotB = "{corrupted_shared_prefs_slot_b"
         assertTrue(prefs.edit().putString(OfflineSaveKeys.KEY_SLOT_B, damagedSlotB).commit())
 
-        val repo2 = OfflineGameRepository(context)
+        val repo2 = OfflineGameRepository(SharedPreferencesOfflineStorage(context))
         assertTrue(repo2.ensurePlayerInitialized().isSuccess)
         assertEquals(initialCoins, repo2.observeProfile(uid).first()!!.powerCoins)
         val recovery = repo2.currentSaveRecoveryState()
@@ -127,7 +127,7 @@ class SharedPreferencesOfflineStorageRobolectricTest {
         val prefs = context.getSharedPreferences(SharedPreferencesOfflineStorage.PREFS_NAME, Context.MODE_PRIVATE)
         assertTrue(prefs.edit().putString(SharedPreferencesOfflineStorage.KEY_SAVE_JSON, legacyJson).commit())
 
-        val migratedRepo = OfflineGameRepository(context)
+        val migratedRepo = OfflineGameRepository(SharedPreferencesOfflineStorage(context))
         assertTrue(migratedRepo.ensurePlayerInitialized().isSuccess)
         assertEquals(expectedCoins, migratedRepo.observeProfile(uid).first()!!.powerCoins)
         assertNull(prefs.getString(SharedPreferencesOfflineStorage.KEY_SAVE_JSON, null))
@@ -140,7 +140,7 @@ class SharedPreferencesOfflineStorageRobolectricTest {
                 .putString(OfflineSaveKeys.KEY_SLOT_B, "broken_b")
                 .commit(),
         )
-        val corruptRepo = OfflineGameRepository(context)
+        val corruptRepo = OfflineGameRepository(SharedPreferencesOfflineStorage(context))
         val failRes = corruptRepo.ensurePlayerInitialized()
         assertTrue(failRes.isFailure)
         assertTrue(failRes.exceptionOrNull() is OfflineSaveCorruptionException)

@@ -61,6 +61,7 @@ import com.example.combat.BattleMode
 import com.example.data.GameDataRepository
 import com.example.data.GameRepository
 import com.example.data.OfflineGameRepository
+import com.example.data.OfflineSessionPreferences
 import com.example.data.SharedPreferencesOfflineStorage
 import com.example.model.GridDungeonRegistry
 import com.example.ui.components.BackupRecoveryNoticeCard
@@ -184,7 +185,7 @@ private fun AppContent() {
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
     var isOfflineSession by remember {
         mutableStateOf(
-            firebaseAuth == null || SharedPreferencesOfflineStorage.isOfflineSessionActive(context),
+            firebaseAuth == null || OfflineSessionPreferences.isOfflineSessionActive(context),
         )
     }
 
@@ -194,7 +195,7 @@ private fun AppContent() {
         } else {
             val listener = FirebaseAuth.AuthStateListener { auth ->
                 currentUser = auth.currentUser
-                if (auth.currentUser != null && !SharedPreferencesOfflineStorage.isOfflineSessionActive(context)) {
+                if (auth.currentUser != null && !OfflineSessionPreferences.isOfflineSessionActive(context)) {
                     isOfflineSession = false
                 }
             }
@@ -204,11 +205,11 @@ private fun AppContent() {
     }
 
     val enterOfflineMode: () -> Unit = {
-        SharedPreferencesOfflineStorage.setOfflineSessionActive(context, true)
+        OfflineSessionPreferences.setOfflineSessionActive(context, true)
         isOfflineSession = true
     }
     val exitOfflineToSignIn: () -> Unit = {
-        SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+        OfflineSessionPreferences.setOfflineSessionActive(context, false)
         isOfflineSession = false
     }
 
@@ -227,7 +228,7 @@ private fun AppContent() {
         user == null -> {
             AuthScreen(
                 onAuthSuccess = {
-                    SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+                    OfflineSessionPreferences.setOfflineSessionActive(context, false)
                     isOfflineSession = false
                     currentUser = safeFirebaseAuth(context)?.currentUser
                 },

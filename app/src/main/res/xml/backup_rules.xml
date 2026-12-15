@@ -1,13 +1,15 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android 7-11 (API 24-30) Auto Backup rules.
+   Mirrors data_extraction_rules.xml so offline-only saves, offline session state,
+   offline-scoped pending battle rewards, and the reserved Phase 1F-2 atomic save
+   directory are consistently excluded from backup across all supported API levels.
+   Cloud-scoped pending battle rewards (ranger_saga_pending_battle_rewards_v1.xml)
+   and Firebase Auth state are intentionally not excluded.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="ranger_saga_offline_save_v1.xml" />
+    <exclude domain="sharedpref" path="ranger_saga_session_prefs_v1.xml" />
+    <exclude domain="sharedpref" path="ranger_saga_offline_pending_battle_rewards_v1.xml" />
+    <exclude domain="file" path="ranger_saga_saves" />
 </full-backup-content>

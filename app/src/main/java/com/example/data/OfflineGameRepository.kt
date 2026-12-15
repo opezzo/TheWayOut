@@ -276,10 +276,17 @@ private data class OfflineSaveSnapshot(
 class OfflineGameRepository(
     private val storage: OfflineStorage,
     private val ioDispatcher: CoroutineDispatcher? =
-        if (storage is SharedPreferencesOfflineStorage) Dispatchers.IO else null,
+        if (storage is DiskBackedOfflineStorage) Dispatchers.IO else null,
+    private val legacyMigrationSourceProvider: (() -> KeyValueOfflineStorage)? = null,
 ) : GameDataRepository {
 
-    constructor(context: Context) : this(SharedPreferencesOfflineStorage(context), Dispatchers.IO)
+    constructor(context: Context) : this(
+        storage = AtomicFileOfflineStorage(context.applicationContext),
+        ioDispatcher = Dispatchers.IO,
+        legacyMigrationSourceProvider = {
+            SharedPreferencesOfflineStorage(context.applicationContext)
+        },
+    )
 
     override val isOfflineMode: Boolean = true
 
@@ -318,6 +325,21 @@ class OfflineGameRepository(
                 snapshot.profile.level >= 1L
         },
     )
+
+    private val legacyMigrator: OfflineSaveLegacyMigrator<OfflineSaveSnapshot>? =
+        if (storage is AtomicFileOfflineStorage && legacyMigrationSourceProvider != null) {
+            OfflineSaveLegacyMigrator(
+                targetStorage = storage,
+                legacyStorageProvider = legacyMigrationSourceProvider,
+                decodeSnapshot = { payloadJson -> json.decodeFromString<OfflineSaveSnapshot>(payloadJson) },
+                validateSnapshotSemantics = { snapshot ->
+                    snapshot.profile.userId.isNotBlank() &&
+                        snapshot.profile.level >= 1L
+                },
+            )
+        } else {
+            null
+        }
 
     private val offlineHoloSimOpponents: List<PvpProfile> = listOf(
         PvpProfile(
@@ -458,9 +480,46 @@ class OfflineGameRepository(
     }
 
     private suspend fun loadOrCreateSnapshotLocked(): OfflineSaveSnapshot {
+        val migrationOutcome = legacyMigrator?.let { migrator ->
+            runStorageIo { migrator.migrateIfNeeded() }
+        }
+        when (migrationOutcome) {
+            is OfflineSaveLegacyMigrator.Outcome.CorruptedLegacy -> {
+                pendingReconciliationRetry = false
+                _saveRecoveryState.value = migrationOutcome.state
+                throw OfflineSaveCorruptionException(
+                    recoveryState = migrationOutcome.state,
+                    message = "Legacy offline save data is corrupted and has been preserved safely: ${migrationOutcome.state.reason}",
+                )
+            }
+            is OfflineSaveLegacyMigrator.Outcome.UnsupportedLegacyVersion -> {
+                pendingReconciliationRetry = false
+                _saveRecoveryState.value = migrationOutcome.state
+                throw OfflineSaveUnsupportedVersionException(
+                    recoveryState = migrationOutcome.state,
+                    message = "Legacy offline save format v${migrationOutcome.state.foundVersion} is newer than supported v${migrationOutcome.state.maxSupportedVersion}. Original save preserved untouched.",
+                )
+            }
+            is OfflineSaveLegacyMigrator.Outcome.MissingMigratedFiles -> {
+                pendingReconciliationRetry = false
+                _saveRecoveryState.value = migrationOutcome.state
+                throw OfflineSaveCorruptionException(
+                    recoveryState = migrationOutcome.state,
+                    message = migrationOutcome.state.reason,
+                )
+            }
+            else -> Unit
+        }
+        val migratedThisLaunch = migrationOutcome is OfflineSaveLegacyMigrator.Outcome.Migrated
+
         val loadResult = runStorageIo { persistenceEngine.load() }
         return when (loadResult) {
             is OfflineSavePersistenceEngine.LoadResult.Loaded -> {
+                val baseRecoveryState = if (migratedThisLaunch && loadResult.recoveryState is OfflineSaveRecoveryState.LoadedValidCurrent) {
+                    loadResult.recoveryState.copy(migratedFromLegacy = true)
+                } else {
+                    loadResult.recoveryState
+                }
                 val reconciled = reconcileCatalogAdditions(loadResult.snapshot)
                 if (reconciled != loadResult.snapshot) {
                     try {
@@ -470,7 +529,7 @@ class OfflineGameRepository(
                             updateStateOnSuccess = false,
                         )
                         pendingReconciliationRetry = false
-                        val finalState = when (val rs = loadResult.recoveryState) {
+                        val finalState = when (val rs = baseRecoveryState) {
                             is OfflineSaveRecoveryState.LoadedValidCurrent -> rs.copy(
                                 slot = writeResult.slot,
                                 generation = writeResult.generation,
@@ -491,12 +550,12 @@ class OfflineGameRepository(
                         // changes as durable; safely retry reconciliation later.
                         pendingReconciliationRetry = true
                         val warning = "Your existing save loaded safely, but updating catalog/weekly data could not be saved yet (${e.recoveryState.reason})."
-                        _saveRecoveryState.value = attachReconciliationWarning(loadResult.recoveryState, warning)
+                        _saveRecoveryState.value = attachReconciliationWarning(baseRecoveryState, warning)
                         loadResult.snapshot
                     }
                 } else {
                     pendingReconciliationRetry = false
-                    _saveRecoveryState.value = loadResult.recoveryState
+                    _saveRecoveryState.value = baseRecoveryState
                     loadResult.snapshot
                 }
             }
@@ -2383,7 +2442,7 @@ class OfflineGameRepository(
             weekKey = weekKey,
         )
         val ledgerKey = com.example.model.TerraVentureCatalog.challengeLedgerKey(challenge, dayKey, weekKey)
-        val nextLedger = (snap.profile.claimedRewardLedger + ledgerKey).distinct().takeLast(380)
+        val nextLedger = SecureRewardClaimEngine.appendToLedger(snap.profile.claimedRewardLedger, listOf(ledgerKey))
         val domainAfterChallenge = liveDomain.copy(
             completedMasterChallengeIds = completedChallenges,
             claimedRewardLedger = nextLedger,
@@ -2511,7 +2570,7 @@ class OfflineGameRepository(
             throw IllegalStateException("${reward.title} has already been claimed.")
         }
         val newClaimed = (snap.profile.claimedMasterRewardIds + rewardId).distinct()
-        val nextLedger = (snap.profile.claimedRewardLedger + ledgerKey).distinct().takeLast(380)
+        val nextLedger = SecureRewardClaimEngine.appendToLedger(snap.profile.claimedRewardLedger, listOf(ledgerKey))
 
         var updatedRangers = snap.rangers
         var updatedZords = snap.zords

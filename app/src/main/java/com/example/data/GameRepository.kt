@@ -5813,7 +5813,7 @@ class GameRepository(
                     weekKey = weekKey,
                 )
                 val ledgerKey = com.example.model.TerraVentureCatalog.challengeLedgerKey(challenge, dayKey, weekKey)
-                val nextLedger = (live.claimedRewardLedger + ledgerKey).distinct().takeLast(380)
+                val nextLedger = SecureRewardClaimEngine.appendToLedger(live.claimedRewardLedger, listOf(ledgerKey))
                 val outcome = com.example.model.TerraVentureCatalog.applyMasterXp(
                     profile = live.copy(completedMasterChallengeIds = completedChallenges),
                     xpDelta = challenge.xpAward,
@@ -6046,7 +6046,7 @@ class GameRepository(
                 }
 
                 val newClaimed = (live.claimedMasterRewardIds + rewardId).distinct()
-                val nextLedger = (live.claimedRewardLedger + ledgerKey).distinct().takeLast(380)
+                val nextLedger = SecureRewardClaimEngine.appendToLedger(live.claimedRewardLedger, listOf(ledgerKey))
                 val hasWeaponBlueprint = weaponRewardIds.any { it in newClaimed }
                 val profileUpdates = mutableMapOf<String, Any>(
                     "claimedMasterRewardIds" to newClaimed,
