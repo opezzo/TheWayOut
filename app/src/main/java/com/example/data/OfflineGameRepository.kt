@@ -1161,7 +1161,8 @@ class OfflineGameRepository(
 
         if (isBattleVictory && !missionId.isNullOrBlank() && starsEarned > 0 && !isDailyFarm) {
             val isEarthPrimeMission = EarthPrimeCampaignCatalog.isActMissionId(missionId)
-            val clampedLegacyStars = starsEarned.coerceIn(1, 3).toLong()
+            val maxMissionStars = CampaignCatalog.maxStarsForMission(missionId)
+            val clampedLegacyStars = starsEarned.coerceIn(1, maxMissionStars).toLong()
             val prevStars = p.missionStars[missionId] ?: 0L
             val bestStars = max(prevStars, clampedLegacyStars)
             updatedMissionStars = p.missionStars + (missionId to bestStars)
@@ -1549,7 +1550,7 @@ class OfflineGameRepository(
             if (chest.id in p.claimedChapterChests) {
                 throw IllegalStateException("Chapter Star Chest already claimed!")
             }
-            val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, p.missionStars)
+            val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, p.missionStars, p.activityBestStars)
             if (earnedStars < chest.requiredStars) {
                 val scopeLabel = if (chapter.chapterNumber == 0) chapter.title else "Chapter ${chapter.chapterNumber}"
                 throw IllegalStateException("Earn ${chest.requiredStars}★ in $scopeLabel to unlock this chest!")
@@ -1593,7 +1594,7 @@ class OfflineGameRepository(
             ?: return Result.failure(IllegalArgumentException("Unknown campaign chapter"))
         return mutateSnapshot { snap ->
             val p = snap.profile
-            val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, p.missionStars)
+            val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, p.missionStars, p.activityBestStars)
             val claimable = chapter.starChests.filter { chest ->
                 chest.id !in p.claimedChapterChests && earnedStars >= chest.requiredStars
             }

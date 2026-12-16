@@ -612,9 +612,22 @@ private fun ExpeditionSinglePageBladeContent(
             data.zords.any { it.zordId == zId && it.unlocked }
         }
     }
-    val sceneZordId = deployment?.zordId?.ifBlank { null } ?: partnerTurboZordId
-    val sceneZordFormId = remember(sceneZordId, data.zords) {
-        sceneZordId?.let { zId -> data.zords.find { it.zordId == zId }?.selectedFormId } ?: ""
+    val showcaseZordId = remember(expedition.id, expedition.featuredRangerId) {
+        com.example.ui.components.ExpeditionBannerComposition.defaultShowcaseZordId(
+            expeditionId = expedition.id,
+            featuredRangerId = expedition.featuredRangerId,
+        )
+    }
+    val sceneZordId = if (deployment != null) {
+        deployment.zordId.ifBlank { null } ?: partnerTurboZordId
+    } else {
+        partnerTurboZordId ?: showcaseZordId
+    }
+    val sceneZordFormId = remember(sceneZordId, expedition.id, data.zords) {
+        val ownedForm = sceneZordId?.let { zId ->
+            data.zords.find { it.zordId == zId }?.selectedFormId?.ifBlank { null }
+        }
+        ownedForm ?: com.example.ui.components.ExpeditionBannerComposition.defaultShowcaseZordFormId(expedition.id)
     }
 
     Column(
@@ -638,7 +651,7 @@ private fun ExpeditionSinglePageBladeContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .heightIn(min = 104.dp, max = 172.dp),
+                .heightIn(min = 116.dp, max = 188.dp),
         )
 
         // 2. Story Brief & Completion / 1st-Clear Status Row

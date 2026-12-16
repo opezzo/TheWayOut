@@ -1,12 +1,23 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +32,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FastForward
@@ -64,7 +77,9 @@ import com.example.model.ComicSceneDef
 import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.GameCatalog
 import com.example.ui.presentation.LivingGraphicNovelSceneCanvas
+import com.example.ui.presentation.PresentationDialoguePlacement
 import com.example.ui.presentation.PresentationEventAdapters
+import com.example.ui.presentation.PresentationTransitionStyle
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -83,6 +98,7 @@ import com.example.ui.theme.TextSecondary
  * Supports Alpha 5 Grid guidance panels, Terra Venture comms frames, Morphin Grid Energy Portals,
  * Injured Master Kaku, Red Dragon Thunder Zord, Lost Galaxy Green silhouette reveal, and Act Finale cut-to-black.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComicCutsceneOverlay(
     scene: ComicSceneDef,
@@ -97,8 +113,7 @@ fun ComicCutsceneOverlay(
 
     var panelIndex by remember(scene.id) { mutableIntStateOf(0) }
     val safeIndex = panelIndex.coerceIn(0, (scene.panels.size - 1).coerceAtLeast(0))
-    val panel = scene.panels.getOrNull(safeIndex) ?: return
-    val isLastPanel = safeIndex >= scene.panels.lastIndex
+    if (scene.panels.isEmpty()) return
 
     val unifiedEvent = remember(scene.id, missionId) {
         PresentationEventAdapters.fromCampaignScene(
@@ -107,7 +122,6 @@ fun ComicCutsceneOverlay(
             confirmLabel = confirmLabel,
         )
     }
-    val activeBeat = unifiedEvent.effectiveScenes.getOrNull(safeIndex)
     var panelElapsedMs by remember(scene.id, safeIndex) { mutableLongStateOf(0L) }
     var totalElapsedMs by remember(scene.id) { mutableLongStateOf(0L) }
 
@@ -123,276 +137,346 @@ fun ComicCutsceneOverlay(
         }
     }
 
-    val bgBrush = if (panel.isCutToBlack) {
-        Brush.verticalGradient(listOf(ObsidianVoid, ObsidianVoid))
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                ObsidianVoid.copy(alpha = 0.22f),
-                ObsidianVoid.copy(alpha = 0.68f),
-            ),
-        )
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(ObsidianVoid)
             .testTag("comic_cutscene_overlay"),
     ) {
-        // Shared Live Living Graphic Novel Stage behind the graphic-novel dialogue frame
-        if (!panel.isCutToBlack && activeBeat != null) {
-            val norm = (panelElapsedMs.toFloat() / activeBeat.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-            LivingGraphicNovelSceneCanvas(
-                scene = activeBeat,
-                sceneElapsedMs = panelElapsedMs,
-                totalElapsedMs = totalElapsedMs,
-                normalizedProgress = norm,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        AnimatedContent(
+            targetState = safeIndex,
+            transitionSpec = {
+                val style = unifiedEvent.effectiveScenes.getOrNull(targetState)?.transitionStyle
+                    ?: PresentationTransitionStyle.CROSSFADE
+                when (style) {
+                    PresentationTransitionStyle.CUT_TO_BLACK ->
+                        fadeIn(tween(380, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(260, easing = FastOutSlowInEasing))
+                    PresentationTransitionStyle.CINEMATIC_PUSH ->
+                        (fadeIn(tween(320, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 16 }) togetherWith
+                            (fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 16 })
+                    PresentationTransitionStyle.CROSSFADE ->
+                        fadeIn(tween(280, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(200, easing = FastOutSlowInEasing))
+                }
+            },
+            label = "comic_cutscene_panel_transition",
+            modifier = Modifier.fillMaxSize(),
+        ) { targetIdx ->
+            val panel = scene.panels.getOrNull(targetIdx) ?: return@AnimatedContent
+            val activeBeat = unifiedEvent.effectiveScenes.getOrNull(targetIdx)
+            val isLastPanel = targetIdx >= scene.panels.lastIndex
+            val isTopDialogue = activeBeat?.dialoguePlacement == PresentationDialoguePlacement.TOP
+            val safeStageBand = if (isTopDialogue) 0.48f to 0.94f else 0.10f to 0.54f
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgBrush)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            contentAlignment = if (panel.isCutToBlack) Alignment.Center else Alignment.BottomCenter,
-        ) {
-        if (panel.isCutToBlack) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 540.dp)
-                    .padding(horizontal = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    text = panel.speakerName.uppercase(),
-                    fontFamily = PixelifySansFamily,
-                    fontSize = 12.sp,
-                    color = MorphinGold,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                )
-                Text(
-                    text = panel.dialogue,
-                    fontFamily = PixelifySansFamily,
-                    fontSize = 26.sp,
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                )
-                panel.captionNarration?.let { caption ->
-                    Surface(
-                        color = MorphinGold.copy(alpha = 0.14f),
-                        border = BorderStroke(1.5.dp, MorphinGold),
-                        shape = RoundedCornerShape(6.dp),
+            if (panel.isCutToBlack) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(ObsidianVoid)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 540.dp)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Text(
-                            text = caption,
+                            text = panel.speakerName.uppercase(),
                             fontFamily = PixelifySansFamily,
                             fontSize = 12.sp,
                             color = MorphinGold,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            letterSpacing = 1.2.sp,
                         )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = onFinish,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MorphinGold,
-                        contentColor = ObsidianVoid,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth(0.75f)
-                        .heightIn(min = 50.dp)
-                        .testTag("cutscene_next_button"),
-                ) {
-                    Text(
-                        text = confirmLabel,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-            }
-        } else {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xD6111622)),
-                border = BorderStroke(1.8.dp, panel.accentColor.copy(alpha = 0.85f)),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Compact Issue Header Strip + Controls Inline
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${scene.title.uppercase()} • ${scene.locationLabel}",
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 11.5.sp,
-                                color = MorphinGold,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Surface(
-                            color = CommandDeck.copy(alpha = 0.85f),
-                            border = BorderStroke(1.dp, panel.accentColor),
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text(
-                                text = "PANEL ${safeIndex + 1} / ${scene.panels.size}",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-
-                    panel.captionNarration?.let { caption ->
-                        Surface(
-                            color = MorphinGold.copy(alpha = 0.92f),
-                            border = BorderStroke(1.2.dp, Color.Black),
-                            shape = RoundedCornerShape(4.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = caption,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.Black,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-
-                    // Compact Translucent Dialogue Content Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ComicPanelPortraitBox(panel = panel)
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = panel.speakerName.uppercase(),
-                                    fontFamily = PixelifySansFamily,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = panel.accentColor,
-                                )
-                                Text(
-                                    text = "• ${panel.speakerRole}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (panel.isAlpha5Guide) {
-                                    ComicTagPill("GUIDE", MorphinGold)
-                                } else if (panel.isTerraVentureComms) {
-                                    ComicTagPill("TERRA VENTURE", CyberCyan)
-                                } else if (panel.highlightGridPortal) {
-                                    ComicTagPill("GRID PORTAL", ShadowViolet)
-                                }
-                            }
+                        Text(
+                            text = panel.dialogue,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 26.sp,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                        )
+                        panel.captionNarration?.let { caption ->
                             Surface(
-                                color = Color(0xB80B101B),
-                                border = BorderStroke(1.2.dp, panel.accentColor.copy(alpha = 0.65f)),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
+                                color = MorphinGold.copy(alpha = 0.14f),
+                                border = BorderStroke(1.5.dp, MorphinGold),
+                                shape = RoundedCornerShape(6.dp),
                             ) {
                                 Text(
-                                    text = panel.dialogue,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextPrimary,
-                                    lineHeight = 17.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    text = caption,
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 12.sp,
+                                    color = MorphinGold,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                 )
                             }
                         }
-                    }
-
-                    // Compact Panel Controls
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedButton(
-                            onClick = onSkip,
-                            border = BorderStroke(1.dp, BorderSteel),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("cutscene_skip_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.FastForward,
-                                contentDescription = "Skip cutscene",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("SKIP", color = TextSecondary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        }
-
+                        Spacer(modifier = Modifier.height(8.dp))
                         Button(
-                            onClick = {
-                                if (isLastPanel) {
-                                    onFinish()
-                                } else {
-                                    panelIndex = safeIndex + 1
-                                }
-                            },
+                            onClick = onFinish,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = panel.accentColor,
+                                containerColor = MorphinGold,
                                 contentColor = ObsidianVoid,
                             ),
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .fillMaxWidth(0.75f)
+                                .heightIn(min = 50.dp)
                                 .testTag("cutscene_next_button"),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isLastPanel) confirmLabel else "NEXT PANEL",
+                                text = confirmLabel,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp,
                             )
                         }
                     }
                 }
+            } else {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val maxDialogueHeight = (maxHeight * 0.46f).coerceAtLeast(208.dp)
+
+                    // Shared Live Living Graphic Novel Stage coordinated with the dialogue dock
+                    if (activeBeat != null) {
+                        val norm = (panelElapsedMs.toFloat() / activeBeat.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                        LivingGraphicNovelSceneCanvas(
+                            scene = activeBeat,
+                            sceneElapsedMs = panelElapsedMs,
+                            totalElapsedMs = totalElapsedMs,
+                            normalizedProgress = norm,
+                            stageVerticalSafeBand = safeStageBand,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    val scrimBrush = if (isTopDialogue) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                ObsidianVoid.copy(alpha = 0.62f),
+                                ObsidianVoid.copy(alpha = 0.18f),
+                                Color.Transparent,
+                            ),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                ObsidianVoid.copy(alpha = 0.18f),
+                                ObsidianVoid.copy(alpha = 0.62f),
+                            ),
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(scrimBrush)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (!isTopDialogue) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xE0111622)),
+                            border = BorderStroke(1.8.dp, panel.accentColor.copy(alpha = 0.85f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 640.dp)
+                                .heightIn(max = maxDialogueHeight)
+                                .align(Alignment.CenterHorizontally)
+                                .testTag("cutscene_dialogue_card"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                // Compact Issue Header Strip + Controls Inline
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${scene.title.uppercase()} • ${scene.locationLabel}",
+                                            fontFamily = PixelifySansFamily,
+                                            fontSize = 11.5.sp,
+                                            color = MorphinGold,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        color = CommandDeck.copy(alpha = 0.85f),
+                                        border = BorderStroke(1.dp, panel.accentColor),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
+                                        Text(
+                                            text = "PANEL ${targetIdx + 1} / ${scene.panels.size}",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = TextPrimary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f, fill = false)
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    panel.captionNarration?.let { caption ->
+                                        Surface(
+                                            color = MorphinGold.copy(alpha = 0.92f),
+                                            border = BorderStroke(1.2.dp, Color.Black),
+                                            shape = RoundedCornerShape(4.dp),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
+                                                text = caption,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.Black,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                    }
+
+                                    // Compact Translucent Dialogue Content Row
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        ComicPanelPortraitBox(panel = panel, missionId = missionId)
+
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = panel.speakerName.uppercase(),
+                                                    fontFamily = PixelifySansFamily,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = panel.accentColor,
+                                                )
+                                                Text(
+                                                    text = "• ${panel.speakerRole}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (panel.isAlpha5Guide) {
+                                                    ComicTagPill("GUIDE", MorphinGold)
+                                                } else if (panel.isTerraVentureComms) {
+                                                    ComicTagPill("TERRA VENTURE", CyberCyan)
+                                                } else if (panel.highlightGridPortal) {
+                                                    ComicTagPill("GRID PORTAL", ShadowViolet)
+                                                }
+                                            }
+                                            Surface(
+                                                color = Color(0xB80B101B),
+                                                border = BorderStroke(1.2.dp, panel.accentColor.copy(alpha = 0.65f)),
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Text(
+                                                    text = panel.dialogue,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = TextPrimary,
+                                                    lineHeight = 17.sp,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Compact Panel Controls
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onSkip,
+                                        border = BorderStroke(1.dp, BorderSteel),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("cutscene_skip_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.FastForward,
+                                            contentDescription = "Skip cutscene",
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("SKIP", color = TextSecondary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            if (isLastPanel) {
+                                                onFinish()
+                                            } else {
+                                                panelIndex = targetIdx + 1
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = panel.accentColor,
+                                            contentColor = ObsidianVoid,
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("cutscene_next_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isLastPanel) confirmLabel else "NEXT PANEL",
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isTopDialogue) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
             }
-        }
         }
     }
 }
@@ -415,7 +499,10 @@ private fun ComicTagPill(label: String, color: Color) {
 }
 
 @Composable
-private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
+private fun ComicPanelPortraitBox(
+    panel: ComicPanelDef,
+    missionId: String? = null,
+) {
     val rangerId = when (panel.portraitKey) {
         EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "dairanger_red" -> EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
         EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "lost_galaxy_phoenix", "kendrix_civilian" -> EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID
@@ -433,10 +520,20 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
         "zord_mega_winger" -> "zord_mega_winger"
         else -> null
     }
+    val lowerSpeaker = panel.speakerName.lowercase()
+    val lowerMission = missionId.orEmpty().lowercase()
     val customAssetRes = when (panel.portraitKey) {
         "civilian_rescue_shuttle" -> R.drawable.img_zord_civilian_rescue_shuttle
-        "dark_fortress_dreadnought" -> R.drawable.img_enemy_dark_fortress_dreadnought
+        "dark_fortress_dreadnought", "emp_surge" -> R.drawable.img_enemy_dark_fortress_dreadnought
         "mutated_dreadnought_titan" -> R.drawable.img_enemy_mutated_dreadnought_titan
+        "alpha_5" -> R.drawable.img_mentor_alpha5
+        "terra_venture" -> R.drawable.img_terra_venture_exterior
+        "enemy_enforcer" -> R.drawable.img_enemy_prime_grid_anomaly_guardian_option_b
+        "enemy_boss" -> if ("malakor" in lowerSpeaker || lowerMission.startsWith("act2")) {
+            R.drawable.img_enemy_prime_archon_malakor_option_b
+        } else {
+            R.drawable.img_enemy_prime_dread_general_vexor_option_b
+        }
         else -> null
     }
 
@@ -535,33 +632,18 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
         }
         else -> {
             val badgeText = when (panel.portraitKey) {
-                "alpha_5" -> "A5"
                 "grid_portal" -> "PORTAL"
-                "terra_venture" -> "TV-01"
-                "kendrix_civilian" -> "KENDRIX"
-                "lost_galaxy_green" -> "LG-GRN"
                 "explosion" -> "BOOM!"
-                "emp_surge" -> "EMP!"
-                "enemy_enforcer", "enemy_boss" -> "HOSTILE"
                 else -> "GRID"
             }
             val subText = when (panel.portraitKey) {
-                "alpha_5" -> "ALPHA 5"
                 "grid_portal" -> "GRID RIFT"
-                "terra_venture" -> "TERRA VENTURE"
-                "kendrix_civilian" -> "SCIENCE OFFICER"
-                "lost_galaxy_green" -> "LOST GALAXY"
                 "explosion" -> "BLAST"
-                "emp_surge" -> "DISRUPTION"
                 else -> "TRANSMISSION"
             }
             val tileColor = when (panel.portraitKey) {
-                "lost_galaxy_green" -> DragonEmerald
                 "grid_portal" -> CyberCyan
-                "kendrix_civilian" -> CyberCyan
-                "alpha_5" -> MorphinGold
-                "emp_surge" -> ShadowViolet
-                "explosion", "enemy_enforcer", "enemy_boss" -> RangerCrimson
+                "explosion" -> RangerCrimson
                 else -> panel.accentColor
             }
             Surface(

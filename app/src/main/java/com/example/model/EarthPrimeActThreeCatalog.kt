@@ -545,7 +545,7 @@ object EarthPrimeActThreeCatalog {
                 EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID,
                 EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID,
             ),
-            customBackdropResId = R.drawable.img_pixel_command_backdrop,
+            customBackdropResId = R.drawable.img_bg_cutscene_megaship_bridge,
             environmentCue = "ACT3_ASTRO_INTERIOR",
             opponents = listOf(
                 CampaignOpponentDef("act3_astro_q1", "Quantron Boarder Alpha", OpponentTier.MINOR, "United Alliance of Evil", 1220, 174, 82, 114, Color(0xFF475569)),

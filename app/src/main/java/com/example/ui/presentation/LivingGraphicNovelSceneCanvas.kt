@@ -62,6 +62,7 @@ fun LivingGraphicNovelSceneCanvas(
     normalizedProgress: Float,
     modifier: Modifier = Modifier,
     showLetterboxInkFrame: Boolean = true,
+    stageVerticalSafeBand: Pair<Float, Float> = 0.0f to 1.0f,
 ) {
     val context = LocalContext.current
     val clockSec = (totalElapsedMs / 1000f).coerceAtLeast(0f)
@@ -72,12 +73,20 @@ fun LivingGraphicNovelSceneCanvas(
         true
     }
 
-    val resolvedEnv = remember(scene.environment, (clockSec * 12f).toInt()) {
+    // Only tick environment layout resolution at 6Hz for animated MMB machinery; static backdrops avoid per-frame churn
+    val mmbClockBucket = if (scene.environment.machineMoonBaseFloor != null) (clockSec * 6f).toInt() else 0
+    val resolvedEnv = remember(scene.environment, mmbClockBucket) {
         PresentationEnvironmentComposer.resolveEnvironment(
             directive = scene.environment,
             presentationClockSec = clockSec,
         )
     }
+
+    // Cache LivingEnvironmentController per environment ID and step incrementally rather than replaying from 0 on each frame
+    val livingController = remember(resolvedEnv.spec.id) {
+        com.example.combat.battlefield.living.LivingEnvironmentController(resolvedEnv.spec.id)
+    }
+    val lastClockRef = remember(resolvedEnv.spec.id) { floatArrayOf(0f) }
 
     val primaryAsset = remember(scene.primarySubject, scene.preferredAnimStateKey) {
         scene.primarySubject?.let {
@@ -89,10 +98,23 @@ fun LivingGraphicNovelSceneCanvas(
             PresentationAssetResolver.resolve(it)
         }
     }
+    val ensembleAssets = remember(scene.ensembleSubjects, scene.preferredAnimStateKey) {
+        scene.ensembleSubjects.map { subject ->
+            PresentationAssetResolver.resolve(subject, subject.preferredAnimStateKey ?: scene.preferredAnimStateKey)
+        }
+    }
 
     val backdropBitmap = rememberCrispDrawableBitmap(resolvedEnv.spec.backdropResId)
     val primaryStaticBitmap = rememberCrispDrawableBitmap(primaryAsset?.staticDrawableRes ?: 0)
     val secondaryStaticBitmap = rememberCrispDrawableBitmap(secondaryAsset?.staticDrawableRes ?: 0)
+    val ensembleStaticBitmaps = remember(ensembleAssets, context) {
+        ensembleAssets.map { asset ->
+            decodeCrispDrawableBitmap(context, asset.staticDrawableRes)
+        }
+    }
+
+    val safeTopFrac = stageVerticalSafeBand.first.coerceIn(0f, 0.85f)
+    val safeBottomFrac = stageVerticalSafeBand.second.coerceIn((safeTopFrac + 0.15f).coerceAtMost(1f), 1f)
 
     Box(
         modifier = modifier
@@ -100,6 +122,13 @@ fun LivingGraphicNovelSceneCanvas(
             .testTag("lgn_scene_canvas"),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val prevClock = lastClockRef[0]
+            val dt = if (clockSec >= prevClock) (clockSec - prevClock).coerceAtMost(0.05f) else 0.016f
+            if (dt > 0.0005f) {
+                livingController.advanceFrame(realDeltaSec = dt, combatSpeedMultiplier = 1, isIntenseCombat = false)
+                lastClockRef[0] = clockSec
+            }
+
             val t = normalizedProgress.coerceIn(0f, 1f)
             val smoothT = t * t * (3f - 2f * t)
             val cam = scene.camera
@@ -129,36 +158,70 @@ fun LivingGraphicNovelSceneCanvas(
                     lightingTint = scene.environment.lightingTint,
                     lightingIntensity = scene.environment.lightingIntensity,
                     panOffsetPx = panX * 0.35f,
+                    cachedLivingController = livingController,
                 )
 
-                // Layer 5 & 6: Secondary Subject (behind/beside primary subject)
-                secondaryAsset?.let { asset ->
-                    drawResolvedPresentationSubject(
-                        asset = asset,
-                        staticBitmap = secondaryStaticBitmap,
-                        sceneElapsedMs = sceneElapsedMs,
-                        clockSec = clockSec,
-                        normalizedProgress = t,
-                        isSecondary = true,
-                    )
-                }
+                val drawContactShadow = !resolvedEnv.spec.isZeroGravitySpaceOrSky
 
-                // Layer 7: Primary Subject (Animated Sprite-Sheet -> Approved Static -> Safe Emblem)
-                primaryAsset?.let { asset ->
-                    drawResolvedPresentationSubject(
-                        asset = asset,
-                        staticBitmap = primaryStaticBitmap,
-                        sceneElapsedMs = sceneElapsedMs,
-                        clockSec = clockSec,
-                        normalizedProgress = t,
-                        isSecondary = false,
-                    )
+                // Layer 5, 6 & 7: Coordinated Multi-Ranger Ensemble Formation OR Secondary + Primary Subject
+                if (ensembleAssets.isNotEmpty()) {
+                    val depthSortedIndices = ensembleAssets.indices.sortedBy { ensembleAssets[it].subject.stageGroundY }
+                    depthSortedIndices.forEach { idx ->
+                        val asset = ensembleAssets[idx]
+                        val slotScale = (scene.ensembleScaleMultipliers.getOrNull(idx) ?: 0.72f).coerceIn(0.42f, 1.05f)
+                        val phaseOffset = scene.ensemblePhaseOffsetsMs.getOrNull(idx) ?: 0L
+                        drawResolvedPresentationSubject(
+                            asset = asset,
+                            staticBitmap = ensembleStaticBitmaps.getOrNull(idx),
+                            sceneElapsedMs = sceneElapsedMs + phaseOffset,
+                            clockSec = clockSec + (phaseOffset / 1000f),
+                            normalizedProgress = t,
+                            isSecondary = false,
+                            scaleMultiplier = slotScale,
+                            safeTopFrac = safeTopFrac,
+                            safeBottomFrac = safeBottomFrac,
+                            drawContactShadow = drawContactShadow,
+                        )
+                    }
+                } else {
+                    secondaryAsset?.let { asset ->
+                        drawResolvedPresentationSubject(
+                            asset = asset,
+                            staticBitmap = secondaryStaticBitmap,
+                            sceneElapsedMs = sceneElapsedMs,
+                            clockSec = clockSec,
+                            normalizedProgress = t,
+                            isSecondary = true,
+                            safeTopFrac = safeTopFrac,
+                            safeBottomFrac = safeBottomFrac,
+                            drawContactShadow = drawContactShadow,
+                        )
+                    }
+
+                    primaryAsset?.let { asset ->
+                        drawResolvedPresentationSubject(
+                            asset = asset,
+                            staticBitmap = primaryStaticBitmap,
+                            sceneElapsedMs = sceneElapsedMs,
+                            clockSec = clockSec,
+                            normalizedProgress = t,
+                            isSecondary = false,
+                            safeTopFrac = safeTopFrac,
+                            safeBottomFrac = safeBottomFrac,
+                            drawContactShadow = drawContactShadow,
+                        )
+                    }
                 }
 
                 // Layer 8: Scene-Timed Presentation-Owned VFX Beats (100% isolated from CombatVfxManager)
+                val bandHeightPx = (safeBottomFrac - safeTopFrac) * size.height
                 val vfxAnchorX = (primaryAsset?.subject?.stageAnchorX ?: 0.50f) * size.width
-                val vfxAnchorY = (primaryAsset?.subject?.stageGroundY ?: 0.80f) * size.height - size.height * 0.24f
-                val vfxScaleRef = min(size.width, size.height) * 0.56f
+                val vfxAnchorY = if (safeTopFrac > 0.01f || safeBottomFrac < 0.99f) {
+                    (safeTopFrac + (safeBottomFrac - safeTopFrac) * 0.50f) * size.height
+                } else {
+                    (primaryAsset?.subject?.stageGroundY ?: 0.80f) * size.height - size.height * 0.24f
+                }
+                val vfxScaleRef = min(size.width, bandHeightPx.coerceAtLeast(size.height * 0.35f)) * 0.58f
                 scene.vfxBeats.forEach { beat ->
                     if (t in beat.startFraction..beat.endFraction) {
                         val span = (beat.endFraction - beat.startFraction).coerceAtLeast(0.01f)
@@ -186,21 +249,25 @@ fun LivingGraphicNovelSceneCanvas(
     }
 }
 
+private fun decodeCrispDrawableBitmap(
+    context: android.content.Context,
+    @DrawableRes drawableRes: Int,
+): ImageBitmap? {
+    if (drawableRes == 0) return null
+    return runCatching {
+        val opts = BitmapFactory.Options().apply {
+            inScaled = false
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        BitmapFactory.decodeResource(context.resources, drawableRes, opts)?.asImageBitmap()
+    }.getOrNull()
+}
+
 @Composable
 private fun rememberCrispDrawableBitmap(@DrawableRes drawableRes: Int): ImageBitmap? {
     val context = LocalContext.current
     return remember(drawableRes, context) {
-        if (drawableRes == 0) {
-            null
-        } else {
-            runCatching {
-                val opts = BitmapFactory.Options().apply {
-                    inScaled = false
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                BitmapFactory.decodeResource(context.resources, drawableRes, opts)?.asImageBitmap()
-            }.getOrNull()
-        }
+        decodeCrispDrawableBitmap(context, drawableRes)
     }
 }
 
@@ -246,24 +313,39 @@ private fun DrawScope.drawResolvedPresentationSubject(
     clockSec: Float,
     normalizedProgress: Float,
     isSecondary: Boolean,
+    scaleMultiplier: Float = 1.0f,
+    safeTopFrac: Float = 0.0f,
+    safeBottomFrac: Float = 1.0f,
+    drawContactShadow: Boolean = true,
 ) {
     val anchorX = size.width * asset.subject.stageAnchorX
-    val groundY = size.height * asset.subject.stageGroundY
+    val isBandConstrained = safeTopFrac > 0.01f || safeBottomFrac < 0.99f
+    val bandHeightPx = (safeBottomFrac - safeTopFrac) * size.height
+    val groundY = if (isBandConstrained) {
+        size.height * (safeBottomFrac - (safeBottomFrac - safeTopFrac) * 0.06f)
+    } else {
+        size.height * asset.subject.stageGroundY
+    }
     val entranceEase = ((normalizedProgress * 4.5f).coerceIn(0f, 1f)).let { p -> 1f - (1f - p) * (1f - p) }
-    val slideOffsetPx = (1f - entranceEase) * (if (isSecondary) 26f else -22f)
+    val slideOffsetPx = (1f - entranceEase) * (if (isSecondary) 22f else -18f)
     val groundCenter = Offset(anchorX + slideOffsetPx, groundY)
 
-    // Uniform base footprint respecting Auric oversized scale & uniform non-Auric sizing
-    val baseFootprint = min(size.width * 0.56f, size.height * 0.66f) * (if (isSecondary) 0.68f else 1.0f)
+    // Uniform base footprint respecting Auric oversized scale, uniform non-Auric sizing,
+    // ensemble scale multiplier, and the unobstructed vertical stage band so dialogue NEVER overlaps subjects.
+    val maxBandFootprint = if (isBandConstrained) bandHeightPx * 0.84f else size.height * 0.68f
+    val maxWidthFootprint = if (isSecondary) size.width * 0.44f else size.width * 0.54f
+    val baseFootprint = min(maxWidthFootprint, maxBandFootprint) * (if (isSecondary) 0.78f else 1.0f) * scaleMultiplier
     val drawW = baseFootprint * asset.drawScaleX
     val drawH = baseFootprint * asset.drawScaleY
 
-    // Ground spotlight & soft contact shadow
-    drawOval(
-        color = VfxPaletteTokens.InkOutline.copy(alpha = 0.58f * entranceEase),
-        topLeft = Offset(groundCenter.x - drawW * 0.34f, groundCenter.y - drawH * 0.05f),
-        size = Size(drawW * 0.68f, drawH * 0.11f),
-    )
+    // Ground spotlight & soft contact shadow (omitted in zero-gravity space/sky vistas)
+    if (drawContactShadow) {
+        drawOval(
+            color = VfxPaletteTokens.InkOutline.copy(alpha = 0.54f * entranceEase),
+            topLeft = Offset(groundCenter.x - drawW * 0.34f, groundCenter.y - drawH * 0.05f),
+            size = Size(drawW * 0.68f, drawH * 0.11f),
+        )
+    }
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(

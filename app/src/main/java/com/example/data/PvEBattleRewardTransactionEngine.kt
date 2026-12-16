@@ -241,7 +241,8 @@ object PvEBattleRewardTransactionEngine {
 
         if (req.isBattleVictory && !missionId.isNullOrBlank() && req.starsEarned > 0 && !isDailyFarm) {
             val isEarthPrimeMission = EarthPrimeCampaignCatalog.isActMissionId(missionId)
-            val clampedStars = req.starsEarned.coerceIn(1, 3).toLong()
+            val maxMissionStars = CampaignCatalog.maxStarsForMission(missionId)
+            val clampedStars = req.starsEarned.coerceIn(1, maxMissionStars).toLong()
             val prevStars = liveProfile.missionStars[missionId] ?: 0L
             val bestStars = max(prevStars, clampedStars)
             val nextMap = liveProfile.missionStars.toMutableMap()

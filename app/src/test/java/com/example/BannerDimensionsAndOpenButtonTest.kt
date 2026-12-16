@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.width
 import com.example.data.InMemoryOfflineStorage
 import com.example.data.OfflineGameRepository
 import com.example.model.EarthPrimeCampaignCatalog
+import com.example.model.EventRotationCatalog
 import com.example.model.SpecialCampaignCatalog
 import com.example.ui.screens.BannerOpenToggleButton
 import com.example.ui.screens.EarthPrimeActDropdownCard
@@ -117,8 +118,8 @@ class BannerDimensionsAndOpenButtonTest {
         composeRule.onNodeWithText("COMMAND CENTER EVENTS CONSOLE").assertIsDisplayed()
         composeRule.onNodeWithText("CHARACTER UNLOCK EVENTS").assertIsDisplayed()
 
-        // 2. Character Event Banner toggle button
-        val firstCharEvent = SpecialCampaignCatalog.eventCampaigns.first()
+        // 2. Character Event Banner toggle button (active rotating Character Event slot)
+        val firstCharEvent = EventRotationCatalog.activeRotationFor().characterEvent
         val charToggleNode = composeRule.onNodeWithTag("event_campaign_toggle_${firstCharEvent.id}")
         charToggleNode.assertIsDisplayed()
         charToggleNode.assertTextContains("OPEN")

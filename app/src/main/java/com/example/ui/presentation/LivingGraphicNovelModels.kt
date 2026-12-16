@@ -166,6 +166,212 @@ fun interface PresentationAudioCueHook {
 }
 
 /**
+ * Scene-aware dialogue card dock position chosen so dialogue never obscures focal characters,
+ * Zords, weapons, or key scene architecture while staying steady across consecutive beats.
+ */
+enum class PresentationDialoguePlacement {
+    /** Dock dialogue at the lower edge while framing focal artwork cleanly in the upper stage band. */
+    BOTTOM,
+
+    /** Dock dialogue at the upper band below the header while keeping the lower stage wide open. */
+    TOP,
+}
+
+/**
+ * Coordinated visual transition style between consecutive graphic-novel beats.
+ */
+enum class PresentationTransitionStyle {
+    /** Smooth calm opacity crossfade for consecutive dialogue beats in the same scene. */
+    CROSSFADE,
+
+    /** Gentle directional graphic-novel panel push when shifting vantage point or subject focus. */
+    CINEMATIC_PUSH,
+
+    /** Deep dramatic fade into obsidian black for Act finales and dramatic cliffhangers. */
+    CUT_TO_BLACK,
+}
+
+/**
+ * Stage choreography phase inside a Mission Victory Living Graphic Novel presentation.
+ */
+enum class VictoryStagePhase {
+    /** Individual participating Ranger victory pose spotlight with character weapon showcase. */
+    INDIVIDUAL_SPOTLIGHT,
+
+    /** Coordinated combined team roll call & formation across the authentic mission battlefield. */
+    TEAM_ROLL_CALL,
+}
+
+/**
+ * Authoritative per-Ranger victory & roll-call record for a Ranger who actually participated
+ * in the completed mission. Each participating Ranger appears strictly once.
+ */
+data class ParticipatingRangerVictoryRecord(
+    val rangerId: String,
+    val displayName: String,
+    val seasonLabel: String = "",
+    val suitFormId: String? = null,
+    val suitLabel: String? = null,
+    val alternateWeaponId: String? = null,
+    val weaponName: String? = null,
+    @param:DrawableRes val weaponDrawableRes: Int = 0,
+    val accentColor: Color = MorphinGold,
+    val survived: Boolean = true,
+    val hasVerifiedVictoryAsset: Boolean = true,
+    val hasVerifiedRollCallAsset: Boolean = true,
+    val victoryPoseTitle: String = "Signature Victory Stance",
+    val missingAssetNotice: String? = null,
+    val subjectRef: PresentationSubjectRef,
+)
+
+/**
+ * Computed normalized placement for a single Ranger in a combined team roll call / formation.
+ */
+data class VictoryEnsembleSlot(
+    val index: Int,
+    val anchorX: Float,
+    val groundY: Float,
+    val scaleMultiplier: Float,
+    val rowIndex: Int,
+    val facingLeft: Boolean,
+    val phaseOffsetMs: Long,
+)
+
+/**
+ * Pure responsive formation geometry solver for Combined Ranger Roll Call & Team Victory Poses
+ * on [LivingGraphicNovelSceneCanvas].
+ *
+ * Guarantees:
+ * - Solo (1) centers cleanly as a hero spotlight.
+ * - Standard teams (2–6) use balanced staggered chevron/V formations with full horizontal/vertical margin.
+ * - Large teams (7+) automatically transition to a staggered 2-row tiered formation so every
+ *   participating Ranger remains clearly visible, non-overlapping, unclipped, and readable.
+ */
+object VictoryEnsembleLayoutSolver {
+    fun computeLayout(
+        teamSize: Int,
+        patternName: String? = null,
+    ): List<VictoryEnsembleSlot> {
+        val count = teamSize.coerceAtLeast(0)
+        if (count == 0) return emptyList()
+        if (count == 1) {
+            return listOf(
+                VictoryEnsembleSlot(
+                    index = 0,
+                    anchorX = 0.50f,
+                    groundY = 0.87f,
+                    scaleMultiplier = 1.0f,
+                    rowIndex = 0,
+                    facingLeft = false,
+                    phaseOffsetMs = 0L,
+                ),
+            )
+        }
+        if (count <= 6) {
+            val patternElevationBoost = when (patternName) {
+                "MMPR_DIAMOND", "DINO_CHEVRON", "NINJA_CYCLONE" -> 0.015f
+                "MYSTIC_ARC", "IN_SPACE_WING", "ALIEN_WAVE" -> 0.020f
+                else -> 0.010f
+            }
+            val (xs, ys, baseScale) = when (count) {
+                2 -> Triple(
+                    listOf(0.35f, 0.65f),
+                    listOf(0.86f, 0.86f),
+                    0.90f,
+                )
+                3 -> Triple(
+                    listOf(0.50f, 0.24f, 0.76f),
+                    listOf(0.88f, 0.82f - patternElevationBoost, 0.82f - patternElevationBoost),
+                    0.82f,
+                )
+                4 -> Triple(
+                    listOf(0.39f, 0.61f, 0.19f, 0.81f),
+                    listOf(0.88f, 0.88f, 0.81f - patternElevationBoost, 0.81f - patternElevationBoost),
+                    0.75f,
+                )
+                5 -> Triple(
+                    listOf(0.50f, 0.32f, 0.68f, 0.15f, 0.85f),
+                    listOf(
+                        0.89f,
+                        0.84f - patternElevationBoost * 0.5f,
+                        0.84f - patternElevationBoost * 0.5f,
+                        0.79f - patternElevationBoost,
+                        0.79f - patternElevationBoost,
+                    ),
+                    0.69f,
+                )
+                else -> Triple(
+                    listOf(0.42f, 0.58f, 0.26f, 0.74f, 0.12f, 0.88f),
+                    listOf(
+                        0.89f,
+                        0.89f,
+                        0.83f - patternElevationBoost * 0.5f,
+                        0.83f - patternElevationBoost * 0.5f,
+                        0.77f - patternElevationBoost,
+                        0.77f - patternElevationBoost,
+                    ),
+                    0.63f,
+                )
+            }
+            return List(count) { idx ->
+                val x = xs[idx].coerceIn(0.11f, 0.89f)
+                val y = ys[idx].coerceIn(0.70f, 0.90f)
+                val facingLeft = x > 0.54f
+                VictoryEnsembleSlot(
+                    index = idx,
+                    anchorX = x,
+                    groundY = y,
+                    scaleMultiplier = baseScale,
+                    rowIndex = if (y < 0.84f) 1 else 0,
+                    facingLeft = facingLeft,
+                    phaseOffsetMs = idx * 140L,
+                )
+            }
+        }
+
+        // Large teams (7+): staggered 2-row tiered formation so back row sits cleanly between front row
+        val frontCount = (count + 1) / 2
+        val backCount = count - frontCount
+        val frontScale = (0.58f - ((frontCount - 4).coerceAtLeast(0) * 0.03f)).coerceAtLeast(0.48f)
+        val backScale = (frontScale * 0.90f).coerceAtLeast(0.46f)
+        val result = ArrayList<VictoryEnsembleSlot>(count)
+
+        for (i in 0 until frontCount) {
+            val frac = if (frontCount == 1) 0.5f else i.toFloat() / (frontCount - 1).toFloat()
+            val x = (0.12f + frac * 0.76f).coerceIn(0.11f, 0.89f)
+            result.add(
+                VictoryEnsembleSlot(
+                    index = i,
+                    anchorX = x,
+                    groundY = 0.89f,
+                    scaleMultiplier = frontScale,
+                    rowIndex = 0,
+                    facingLeft = x > 0.54f,
+                    phaseOffsetMs = i * 115L,
+                ),
+            )
+        }
+        for (j in 0 until backCount) {
+            val frac = if (backCount == 1) 0.5f else j.toFloat() / (backCount - 1).toFloat()
+            val x = (0.17f + frac * 0.66f).coerceIn(0.13f, 0.87f)
+            val idx = frontCount + j
+            result.add(
+                VictoryEnsembleSlot(
+                    index = idx,
+                    anchorX = x,
+                    groundY = 0.74f,
+                    scaleMultiplier = backScale,
+                    rowIndex = 1,
+                    facingLeft = x > 0.54f,
+                    phaseOffsetMs = idx * 115L,
+                ),
+            )
+        }
+        return result
+    }
+}
+
+/**
  * A single timed graphic-novel beat/scene within a Level 2, 3, or 4 presentation.
  */
 data class PresentationSceneBeat(
@@ -183,12 +389,17 @@ data class PresentationSceneBeat(
     val accentColor: Color = MorphinGold,
     val primarySubject: PresentationSubjectRef? = null,
     val secondarySubject: PresentationSubjectRef? = null,
+    val ensembleSubjects: List<PresentationSubjectRef> = emptyList(),
+    val ensembleScaleMultipliers: List<Float> = emptyList(),
+    val ensemblePhaseOffsetsMs: List<Long> = emptyList(),
     val preferredAnimStateKey: String? = null,
     val camera: PresentationCameraSpec = PresentationCameraSpec(),
     val environment: PresentationEnvironmentDirective = PresentationEnvironmentDirective(),
     val vfxBeats: List<PresentationVfxBeat> = emptyList(),
     val badges: List<String> = emptyList(),
     val audioCue: PresentationAudioCue? = null,
+    val dialoguePlacement: PresentationDialoguePlacement = PresentationDialoguePlacement.BOTTOM,
+    val transitionStyle: PresentationTransitionStyle = PresentationTransitionStyle.CROSSFADE,
 )
 
 /**
@@ -206,6 +417,30 @@ data class MissionResultPresentationData(
     val isAdvancingTowerFloor: Boolean = false,
     val towerAdvanceError: String? = null,
     val onAdvanceTowerFloor: (() -> Unit)? = null,
+    val isSoloMission: Boolean = false,
+    val participatingRangers: List<ParticipatingRangerVictoryRecord> = emptyList(),
+    val formationLabel: String = "",
+    val specialTeamTitle: String? = null,
+    val difficultyBadge: String = "",
+    val environmentDisplayName: String = "",
+    val performanceScore: Int = 0,
+    val maxPerformanceScore: Int = 1000,
+    val previousBestStars: Int = 0,
+    val pointsToNextStar: Int = 0,
+    val isNewRecord: Boolean = false,
+    val turnsTaken: Int = 0,
+    val unitedAttacksUsed: Int = 0,
+    val specialAttacksUsed: Int = 0,
+    val statusAppliedCount: Int = 0,
+    val supportMovesUsed: Int = 0,
+    val hadActiveSynergy: Boolean = false,
+    val usedZordPhase: Boolean = false,
+    val bossesDefeatedCount: Int = 0,
+    val raidDamageDealt: Long = 0L,
+    val ratingDelta: Int = 0,
+    val newlyUnlockedRangerName: String? = null,
+    val actFinaleCompleted: Boolean = false,
+    val missingVictoryAssetRangerIds: List<String> = emptyList(),
 )
 
 /**

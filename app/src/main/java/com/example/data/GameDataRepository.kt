@@ -58,6 +58,10 @@ interface GameDataRepository {
     /** Safely retries deferred optional startup reconciliation persistence if any is pending. */
     suspend fun retryPendingReconciliation(): Result<Unit> = Result.success(Unit)
 
+    /** Syncs the authoritative weekly event clock from server timestamp when online. */
+    suspend fun syncServerEventClock(): Result<Long> =
+        Result.success(com.example.model.ServerControlledEventClock.currentAuthoritativeEpochMs())
+
     suspend fun syncPvpProfile(
         profile: PlayerProfile,
         ownedRangers: List<OwnedRanger>,

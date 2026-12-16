@@ -360,13 +360,14 @@ object SpecialCampaignCatalog {
                 shardAmount = 0,
             ),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val inSpaceSilverEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
         id = CAMPAIGN_ID,
         featuredRangerId = FEATURED_RANGER_ID,
         eventBadge = "CHARACTER EVENT • IN SPACE SILVER",
-        bannerRes = R.drawable.img_pixel_events_banner,
+        bannerRes = R.drawable.img_event_banner_in_space_silver,
         accentColor = CyberCyan,
         chapter = inSpaceSilverCampaign,
         finalUnlockMissionId = FINAL_UNLOCK_MISSION_ID,
@@ -520,13 +521,14 @@ object SpecialCampaignCatalog {
                 shardAmount = 0,
             ),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val ninjorEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
         id = NINJOR_CAMPAIGN_ID,
         featuredRangerId = NINJOR_RANGER_ID,
         eventBadge = "CHARACTER EVENT • TEMPLE OF POWER",
-        bannerRes = R.drawable.img_pixel_command_backdrop,
+        bannerRes = R.drawable.img_event_banner_ninjor,
         accentColor = MorphinGold,
         chapter = ninjorCampaign,
         finalUnlockMissionId = NINJOR_FINAL_MISSION_ID,
@@ -674,13 +676,14 @@ object SpecialCampaignCatalog {
                 shardAmount = 0,
             ),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val mmprPinkEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
         id = MMPR_PINK_CAMPAIGN_ID,
         featuredRangerId = MMPR_PINK_RANGER_ID,
         eventBadge = "CHARACTER EVENT • MMPR PINK RANGER",
-        bannerRes = R.drawable.img_pixel_pass_banner,
+        bannerRes = R.drawable.img_event_banner_mmpr_pink,
         accentColor = Color(0xFFEC4899),
         chapter = mmprPinkCampaign,
         finalUnlockMissionId = MMPR_PINK_FINAL_MISSION_ID,
@@ -827,13 +830,14 @@ object SpecialCampaignCatalog {
                 shardAmount = 0,
             ),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val zeoAuricEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
         id = AURIC_CAMPAIGN_ID,
         featuredRangerId = AURIC_RANGER_ID,
         eventBadge = "CHARACTER EVENT • AURIC THE CONQUEROR",
-        bannerRes = R.drawable.img_pixel_events_banner,
+        bannerRes = R.drawable.img_event_banner_zeo_auric,
         accentColor = MorphinGold,
         chapter = zeoAuricCampaign,
         finalUnlockMissionId = AURIC_FINAL_MISSION_ID,
@@ -1055,13 +1059,14 @@ object SpecialCampaignCatalog {
                 shardAmount = 0,
             ),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val magnaDefenderEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
         id = MAGNA_DEFENDER_CAMPAIGN_ID,
         featuredRangerId = MAGNA_DEFENDER_RANGER_ID,
         eventBadge = "10K HIGH-DIFFICULTY • 6-MISSION EVENT",
-        bannerRes = R.drawable.img_pixel_events_banner,
+        bannerRes = R.drawable.img_event_banner_magna_defender,
         accentColor = DragonEmerald,
         chapter = magnaDefenderCampaign,
         finalUnlockMissionId = MAGNA_DEFENDER_FINAL_MISSION_ID,
@@ -1210,6 +1215,7 @@ object SpecialCampaignCatalog {
                 isZordShard = true,
             ),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val whiteFalconShardFarmMission: CampaignMissionDef = CampaignMissionDef(
@@ -1253,7 +1259,7 @@ object SpecialCampaignCatalog {
         id = WHITE_FALCON_CAMPAIGN_ID,
         featuredZordId = WHITE_FALCON_ZORD_ID,
         eventBadge = "ZORD EVENT • WHITE FALCONZORD",
-        bannerRes = R.drawable.img_pixel_arena_cityscape,
+        bannerRes = R.drawable.img_event_banner_white_falconzord,
         accentColor = MorphinGold,
         chapter = whiteFalconZordCampaign,
         finalUnlockMissionId = WHITE_FALCON_FINAL_MISSION_ID,
@@ -1372,6 +1378,7 @@ object SpecialCampaignCatalog {
             ChapterStarChestDef("chest_sp_red_dragon_6", RED_DRAGON_CAMPAIGN_ID, 6, "Thunder Qi Vault", 800, 90, 2, 5, "", 0),
             ChapterStarChestDef("chest_sp_red_dragon_9", RED_DRAGON_CAMPAIGN_ID, 9, "Celestial Dragon Reliquary", 1300, 150, 3, 8, RED_DRAGON_ZORD_ID, 10, isZordShard = true),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val redDragonShardFarmMission: CampaignMissionDef = CampaignMissionDef(
@@ -1415,7 +1422,7 @@ object SpecialCampaignCatalog {
         id = RED_DRAGON_CAMPAIGN_ID,
         featuredZordId = RED_DRAGON_ZORD_ID,
         eventBadge = "PERMANENT ZORD EVENT • RED DRAGON THUNDER ZORD",
-        bannerRes = R.drawable.img_campaign_act1_poster,
+        bannerRes = R.drawable.img_event_banner_red_dragon_zord,
         accentColor = RangerCrimson,
         chapter = redDragonThunderZordCampaign,
         finalUnlockMissionId = RED_DRAGON_FINAL_MISSION_ID,
@@ -1536,6 +1543,7 @@ object SpecialCampaignCatalog {
             ChapterStarChestDef("chest_sp_condor_6", CONDOR_GALACTAZORD_CAMPAIGN_ID, 6, "Transdagger Sky Vault", 840, 95, 2, 5, "", 0),
             ChapterStarChestDef("chest_sp_condor_9", CONDOR_GALACTAZORD_CAMPAIGN_ID, 9, "Condor Galactabeast Reliquary", 1350, 160, 3, 8, CONDOR_GALACTAZORD_ID, 10, isZordShard = true),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val condorGalactazordShardFarmMission: CampaignMissionDef = CampaignMissionDef(
@@ -1579,7 +1587,7 @@ object SpecialCampaignCatalog {
         id = CONDOR_GALACTAZORD_CAMPAIGN_ID,
         featuredZordId = CONDOR_GALACTAZORD_ID,
         eventBadge = "PERMANENT ZORD EVENT • CONDOR GALACTABEAST",
-        bannerRes = R.drawable.img_campaign_act1_poster,
+        bannerRes = R.drawable.img_event_banner_condor_galactazord,
         accentColor = Color(0xFF10B981),
         chapter = condorGalactazordCampaign,
         finalUnlockMissionId = CONDOR_GALACTAZORD_FINAL_MISSION_ID,
@@ -1700,6 +1708,7 @@ object SpecialCampaignCatalog {
             ChapterStarChestDef("chest_sp_dragonzord_6", DRAGONZORD_CAMPAIGN_ID, 6, "Tail Drill Alloy Vault", 760, 85, 2, 5, "", 0),
             ChapterStarChestDef("chest_sp_dragonzord_9", DRAGONZORD_CAMPAIGN_ID, 9, "Dragon Dagger Reliquary", 1220, 150, 3, 8, DRAGONZORD_ID, 10, isZordShard = true),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val dragonzordShardFarmMission: CampaignMissionDef = CampaignMissionDef(
@@ -1743,7 +1752,7 @@ object SpecialCampaignCatalog {
         id = DRAGONZORD_CAMPAIGN_ID,
         featuredZordId = DRAGONZORD_ID,
         eventBadge = "ZORD EVENT • DRAGONZORD",
-        bannerRes = R.drawable.img_pixel_arena_cityscape,
+        bannerRes = R.drawable.img_event_banner_dragonzord,
         accentColor = Color(0xFF10B981),
         chapter = dragonzordCampaign,
         finalUnlockMissionId = DRAGONZORD_FINAL_MISSION_ID,
@@ -1862,6 +1871,7 @@ object SpecialCampaignCatalog {
             ChapterStarChestDef("chest_sp_megawinger_6", MEGA_WINGER_CAMPAIGN_ID, 6, "Winger Cannon Alloy Vault", 780, 88, 2, 5, "", 0),
             ChapterStarChestDef("chest_sp_megawinger_9", MEGA_WINGER_CAMPAIGN_ID, 9, "Silver Digimorpher Reliquary", 1250, 150, 3, 8, MEGA_WINGER_ID, 10, isZordShard = true),
         ),
+        starsPerStage = PerformanceRatingConfig.MAX_STARS,
     )
 
     val megaWingerShardFarmMission: CampaignMissionDef = CampaignMissionDef(
@@ -1905,7 +1915,7 @@ object SpecialCampaignCatalog {
         id = MEGA_WINGER_CAMPAIGN_ID,
         featuredZordId = MEGA_WINGER_ID,
         eventBadge = "ZORD EVENT • MEGA WINGER",
-        bannerRes = R.drawable.img_pixel_arena_cityscape,
+        bannerRes = R.drawable.img_event_banner_mega_winger,
         accentColor = CyberCyan,
         chapter = megaWingerCampaign,
         finalUnlockMissionId = MEGA_WINGER_FINAL_MISSION_ID,
@@ -1966,6 +1976,37 @@ object SpecialCampaignCatalog {
     fun findZordEventByShardFarmMissionId(missionId: String): ZordEventCampaignDef? =
         zordEventCampaigns.find { it.shardFarmMission.id == missionId }
 
+    val allEventCampaignMissionIds: Set<String> by lazy {
+        (eventCampaigns.flatMap { it.chapter.missions } +
+            zordEventCampaigns.flatMap { it.chapter.missions })
+            .map { it.id }
+            .toSet()
+    }
+
+    val permanentPostActMissionIds: Set<String> by lazy {
+        zordEventCampaigns
+            .filter { it.isPermanentPostActEvent }
+            .flatMap { it.chapter.missions + it.shardFarmMission }
+            .map { it.id }
+            .toSet()
+    }
+
+    val limitedRotatingEventMissionIds: Set<String> by lazy {
+        (eventCampaigns.flatMap { it.chapter.missions } +
+            zordEventCampaigns.filter { !it.isPermanentPostActEvent }.flatMap { it.chapter.missions })
+            .map { it.id }
+            .toSet()
+    }
+
+    fun isEventCampaignMissionId(missionId: String): Boolean =
+        missionId in allEventCampaignMissionIds
+
+    fun isPermanentPostActMissionId(missionId: String): Boolean =
+        missionId in permanentPostActMissionIds
+
+    fun isLimitedRotatingEventMissionId(missionId: String): Boolean =
+        missionId in limitedRotatingEventMissionIds
+
     fun findMissionById(missionId: String): CampaignMissionDef? =
         eventCampaigns.asSequence().flatMap { it.chapter.missions.asSequence() }.find { it.id == missionId }
             ?: zordEventCampaigns.asSequence().flatMap {
@@ -1980,6 +2021,14 @@ object SpecialCampaignCatalog {
         eventCampaigns.find { it.chapter.id == chapterId }?.chapter
             ?: zordEventCampaigns.find { it.chapter.id == chapterId }?.chapter
 
+    fun earnedStarsForStage(missionId: String, profile: PlayerProfile): Int =
+        CampaignCatalog.earnedStarsForMission(missionId, profile.missionStars, profile.activityBestStars)
+
+    fun bestScoreForStage(missionId: String, profile: PlayerProfile): Int =
+        (profile.activityBestScores[PerformanceRatingConfig.storyRecordKey(missionId, StoryDifficulty.NORMAL)] ?: 0L)
+            .toInt()
+            .coerceIn(0, PerformanceRatingConfig.MAX_SCORE)
+
     fun isStageUnlocked(
         event: CharacterEventCampaignDef,
         mission: CampaignMissionDef,
@@ -1988,6 +2037,16 @@ object SpecialCampaignCatalog {
         if (mission.missionIndex <= 0) return true
         val prev = event.chapter.missions.getOrNull(mission.missionIndex - 1) ?: return true
         return CampaignCatalog.earnedStarsForMission(prev.id, missionStars) >= 1
+    }
+
+    fun isStageUnlocked(
+        event: CharacterEventCampaignDef,
+        mission: CampaignMissionDef,
+        profile: PlayerProfile,
+    ): Boolean {
+        if (mission.missionIndex <= 0) return true
+        val prev = event.chapter.missions.getOrNull(mission.missionIndex - 1) ?: return true
+        return earnedStarsForStage(prev.id, profile) >= 1
     }
 
     fun isZordEventStageUnlocked(
@@ -2003,11 +2062,30 @@ object SpecialCampaignCatalog {
         return CampaignCatalog.earnedStarsForMission(prev.id, missionStars) >= 1
     }
 
+    fun isZordEventStageUnlocked(
+        event: ZordEventCampaignDef,
+        mission: CampaignMissionDef,
+        profile: PlayerProfile,
+    ): Boolean {
+        if (mission.id == event.shardFarmMission.id) {
+            return isZordEventFinalBossCleared(event, profile)
+        }
+        if (mission.missionIndex <= 0) return true
+        val prev = event.chapter.missions.getOrNull(mission.missionIndex - 1) ?: return true
+        return earnedStarsForStage(prev.id, profile) >= 1
+    }
+
     fun isZordEventFinalBossCleared(event: ZordEventCampaignDef, missionStars: Map<String, Long>): Boolean =
         CampaignCatalog.earnedStarsForMission(event.finalUnlockMissionId, missionStars) >= 1
 
+    fun isZordEventFinalBossCleared(event: ZordEventCampaignDef, profile: PlayerProfile): Boolean =
+        earnedStarsForStage(event.finalUnlockMissionId, profile) >= 1
+
     fun earnedStars(event: ZordEventCampaignDef, missionStars: Map<String, Long>): Int =
         CampaignCatalog.chapterEarnedStars(event.chapter, missionStars)
+
+    fun earnedStars(event: ZordEventCampaignDef, profile: PlayerProfile): Int =
+        CampaignCatalog.chapterEarnedStars(event.chapter, profile.missionStars, profile.activityBestStars)
 
     fun earnedStarsForZordEvent(missionStars: Map<String, Long>, event: ZordEventCampaignDef): Int =
         earnedStars(event, missionStars)
@@ -2015,14 +2093,18 @@ object SpecialCampaignCatalog {
     fun completedStageCount(event: ZordEventCampaignDef, missionStars: Map<String, Long>): Int =
         event.chapter.missions.count { CampaignCatalog.earnedStarsForMission(it.id, missionStars) >= 1 }
 
+    fun completedStageCount(event: ZordEventCampaignDef, profile: PlayerProfile): Int =
+        event.chapter.missions.count { earnedStarsForStage(it.id, profile) >= 1 }
+
     fun isChestClaimable(
         event: ZordEventCampaignDef,
         chest: ChapterStarChestDef,
         missionStars: Map<String, Long>,
         claimedChests: List<String>,
+        activityBestStars: Map<String, Long> = emptyMap(),
     ): Boolean {
         if (chest.id in claimedChests) return false
-        return earnedStars(event, missionStars) >= chest.requiredStars
+        return CampaignCatalog.chapterEarnedStars(event.chapter, missionStars, activityBestStars) >= chest.requiredStars
     }
 
     fun isStageUnlocked(mission: CampaignMissionDef, missionStars: Map<String, Long>): Boolean =
@@ -2031,17 +2113,30 @@ object SpecialCampaignCatalog {
     fun earnedStars(event: CharacterEventCampaignDef, missionStars: Map<String, Long>): Int =
         CampaignCatalog.chapterEarnedStars(event.chapter, missionStars)
 
+    fun earnedStars(event: CharacterEventCampaignDef, profile: PlayerProfile): Int =
+        CampaignCatalog.chapterEarnedStars(event.chapter, profile.missionStars, profile.activityBestStars)
+
     fun earnedStars(missionStars: Map<String, Long>): Int =
         earnedStars(inSpaceSilverEvent, missionStars)
 
+    fun totalEarnedEventStars(profile: PlayerProfile): Int =
+        eventCampaigns.sumOf { earnedStars(it, profile) } +
+            zordEventCampaigns.sumOf { earnedStars(it, profile) }
+
     fun completedStageCount(event: CharacterEventCampaignDef, missionStars: Map<String, Long>): Int =
         event.chapter.missions.count { CampaignCatalog.earnedStarsForMission(it.id, missionStars) >= 1 }
+
+    fun completedStageCount(event: CharacterEventCampaignDef, profile: PlayerProfile): Int =
+        event.chapter.missions.count { earnedStarsForStage(it.id, profile) >= 1 }
 
     fun completedStageCount(missionStars: Map<String, Long>): Int =
         completedStageCount(inSpaceSilverEvent, missionStars)
 
     fun isFinalBossCleared(event: CharacterEventCampaignDef, missionStars: Map<String, Long>): Boolean =
         CampaignCatalog.earnedStarsForMission(event.finalUnlockMissionId, missionStars) >= 1
+
+    fun isFinalBossCleared(event: CharacterEventCampaignDef, profile: PlayerProfile): Boolean =
+        earnedStarsForStage(event.finalUnlockMissionId, profile) >= 1
 
     fun isFinalBossCleared(missionStars: Map<String, Long>): Boolean =
         isFinalBossCleared(inSpaceSilverEvent, missionStars)
@@ -2051,9 +2146,10 @@ object SpecialCampaignCatalog {
         chest: ChapterStarChestDef,
         missionStars: Map<String, Long>,
         claimedChests: List<String>,
+        activityBestStars: Map<String, Long> = emptyMap(),
     ): Boolean {
         if (chest.id in claimedChests) return false
-        return earnedStars(event, missionStars) >= chest.requiredStars
+        return CampaignCatalog.chapterEarnedStars(event.chapter, missionStars, activityBestStars) >= chest.requiredStars
     }
 
     fun isChestClaimable(

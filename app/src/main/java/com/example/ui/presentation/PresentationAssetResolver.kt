@@ -62,6 +62,28 @@ data class ResolvedPresentationAsset(
 }
 
 /**
+ * Audit report verifying whether a participating Ranger (and optional alternate suit / weapon)
+ * has verified individual victory and roll-call sprite-sheet assets or requires graceful fallback.
+ */
+data class RangerVictoryAssetAudit(
+    val rangerId: String,
+    val canonicalRangerId: String,
+    val displayName: String,
+    val suitFormId: String?,
+    val alternateWeaponId: String?,
+    val weaponDisplayName: String?,
+    @param:DrawableRes val weaponDrawableRes: Int = 0,
+    val hasRegisteredAnimPackage: Boolean,
+    val hasVerifiedVictoryAnimation: Boolean,
+    val hasVerifiedRollCallAnimation: Boolean,
+    val resolvedVictoryStateKey: String?,
+    val resolvedRollCallStateKey: String?,
+    val fallbackTier: PresentationAssetTier,
+    val isSuitedAndHelmetedVerified: Boolean,
+    val missingAssetReason: String? = null,
+)
+
+/**
  * Drop-in runtime registration point so future Zord, villain, weapon, item, or Ranger art/animation
  * updates can be registered without rewriting the Living Graphic Novel engine.
  */
@@ -341,6 +363,11 @@ object PresentationAssetResolver {
                 HdRangerAnimState.BATTLE_IDLE.stateKey,
                 HdRangerAnimState.STANDARD_IDLE.stateKey,
             )
+            HdRangerAnimState.VICTORY.stateKey -> listOf(
+                HdRangerAnimState.ROLL_CALL.stateKey,
+                HdRangerAnimState.BATTLE_IDLE.stateKey,
+                HdRangerAnimState.STANDARD_IDLE.stateKey,
+            )
             HdRangerAnimState.MODE_TRANSFORM.stateKey -> listOf(
                 HdRangerAnimState.UNIQUE_ABILITY.stateKey,
                 HdRangerAnimState.ROLL_CALL.stateKey,
@@ -356,6 +383,105 @@ object PresentationAssetResolver {
             if (hasState(candidate)) return candidate to false
         }
         return pkg.defaultIdleStateKey to false
+    }
+
+    /**
+     * Verifies whether [rangerId] (with optional [suitFormId] and [alternateWeaponId]) has
+     * dedicated drawn [HdRangerAnimState.VICTORY] and [HdRangerAnimState.ROLL_CALL] sprite sheets,
+     * character-specific weapon artwork, and full Suited & Helmeted compliance.
+     *
+     * Never fabricates a show-accurate pose if a Ranger lacks verified victory art; instead reports
+     * [RangerVictoryAssetAudit.hasVerifiedVictoryAnimation] = false with an explicit reason so
+     * presentation degrades cleanly to approved suited static/fallback artwork.
+     */
+    fun auditRangerVictoryAsset(
+        rangerId: String,
+        suitFormId: String? = null,
+        alternateWeaponId: String? = null,
+    ): RangerVictoryAssetAudit {
+        val canonicalId = when (rangerId.lowercase()) {
+            "kendrix_civilian" -> "lost_galaxy_phoenix"
+            else -> rangerId
+        }
+        val rangerDef = GameCatalog.getRangerOrStoryTemplate(canonicalId)
+        val displayName = rangerDef?.name ?: canonicalId
+        val isSuitedAllowed = isSuitedHelmetedStateAllowed(canonicalId, HdRangerAnimState.VICTORY.stateKey)
+
+        val pkg = PresentationAssetRegistry.resolvePackageOverride(PresentationSubjectKind.RANGER, canonicalId)
+            ?: HdSpriteAnimationRegistry.resolveRangerPackage(
+                rangerId = canonicalId,
+                suitFormId = suitFormId,
+                equippedAlternateWeaponId = alternateWeaponId,
+            )
+            ?: HdSpriteAnimationRegistry.allPackages().firstOrNull { candidate ->
+                candidate.entityClass == HdEntityClass.RANGER &&
+                    (candidate.entityId.equals(canonicalId, ignoreCase = true) ||
+                        (!suitFormId.isNullOrBlank() && candidate.variantId.equals(suitFormId, ignoreCase = true)))
+            }
+
+        val hasDrawnVictory = pkg != null &&
+            (pkg.sequences[HdRangerAnimState.VICTORY.stateKey]?.atlas?.drawableRes ?: 0) != 0
+        val hasDrawnRollCall = pkg != null &&
+            (pkg.sequences[HdRangerAnimState.ROLL_CALL.stateKey]?.atlas?.drawableRes ?: 0) != 0
+
+        val resolvedVictory = resolve(
+            subject = PresentationSubjectRef(
+                kind = PresentationSubjectKind.RANGER,
+                entityId = canonicalId,
+                displayName = displayName,
+                suitFormId = suitFormId,
+                alternateWeaponId = alternateWeaponId,
+                accentColor = rangerDef?.color ?: MorphinGold,
+                preferredAnimStateKey = HdRangerAnimState.VICTORY.stateKey,
+            ),
+            preferredStateOverride = HdRangerAnimState.VICTORY.stateKey,
+        )
+        val resolvedRollCallKey = pkg?.let {
+            pickRangerStateWithFallback(it, HdRangerAnimState.ROLL_CALL.stateKey).first
+        }
+
+        val sigWeapon = SignatureWeaponCatalog.allWeapons.firstOrNull {
+            it.rangerId.equals(canonicalId, ignoreCase = true)
+        }
+        val weaponName = when {
+            !alternateWeaponId.isNullOrBlank() -> when (alternateWeaponId.lowercase()) {
+                "time_force_pink_v5", "v5_blaster" -> "V-5 Blaster"
+                else -> alternateWeaponId
+                    .removePrefix("${canonicalId}_")
+                    .split('_')
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+                    .ifBlank { sigWeapon?.name }
+            }
+            sigWeapon != null -> sigWeapon.name
+            else -> null
+        }
+        val weaponDrawableRes = ApprovedRangerArtworkRegistry.resolveForWeapon(canonicalId)?.weaponDrawableRes ?: 0
+
+        val missingReason = when {
+            !isSuitedAllowed -> "Requested Ranger identity violates Suited & Helmeted rule."
+            pkg == null -> "No registered HD animation package found for '$canonicalId'; using approved static/emblem fallback."
+            !hasDrawnVictory -> "No verified individual victory sprite sheet registered for '$canonicalId'; using fallback stance."
+            else -> null
+        }
+
+        return RangerVictoryAssetAudit(
+            rangerId = rangerId,
+            canonicalRangerId = canonicalId,
+            displayName = displayName,
+            suitFormId = suitFormId,
+            alternateWeaponId = alternateWeaponId,
+            weaponDisplayName = weaponName,
+            weaponDrawableRes = weaponDrawableRes,
+            hasRegisteredAnimPackage = pkg != null,
+            hasVerifiedVictoryAnimation = hasDrawnVictory && isSuitedAllowed,
+            hasVerifiedRollCallAnimation = hasDrawnRollCall && isSuitedAllowed,
+            resolvedVictoryStateKey = resolvedVictory.resolvedStateKey,
+            resolvedRollCallStateKey = resolvedRollCallKey,
+            fallbackTier = resolvedVictory.tier,
+            isSuitedAndHelmetedVerified = isSuitedAllowed && resolvedVictory.isSuitedAndHelmetedVerified,
+            missingAssetReason = missingReason,
+        )
     }
 
     private fun resolveZord(
@@ -431,7 +557,13 @@ object PresentationAssetResolver {
             ?: when (subject.entityId.lowercase()) {
                 "dark_fortress_dreadnought" -> R.drawable.img_enemy_dark_fortress_dreadnought
                 "mutated_dreadnought_titan" -> R.drawable.img_enemy_mutated_dreadnought_titan
-                else -> subject.fallbackDrawableRes
+                "dread_general_vexor" -> R.drawable.img_enemy_prime_dread_general_vexor_option_b
+                "archon_malakor" -> R.drawable.img_enemy_prime_archon_malakor_option_b
+                "grid_anomaly_guardian", "enemy_enforcer" -> R.drawable.img_enemy_prime_grid_anomaly_guardian_option_b
+                else -> OverhaulPipelineCatalog.resolveForEnemy(
+                    enemyKey = subject.entityId,
+                    enemyName = subject.displayName,
+                )?.spriteDrawableRes ?: subject.fallbackDrawableRes
             }
 
         return ResolvedPresentationAsset(
@@ -467,6 +599,7 @@ object PresentationAssetResolver {
             ?: when (subject.entityId.lowercase()) {
                 "master_kaku_downed" -> R.drawable.img_mentor_master_kaku_downed
                 "master_kaku" -> R.drawable.img_mentor_master_kaku_option_b
+                "alpha_5" -> R.drawable.img_mentor_alpha5
                 else -> subject.fallbackDrawableRes
             }
         return ResolvedPresentationAsset(
@@ -495,7 +628,10 @@ object PresentationAssetResolver {
     private fun resolveStaticOrFallback(subject: PresentationSubjectRef): ResolvedPresentationAsset {
         val staticRes = PresentationAssetRegistry.resolveStaticOverride(subject.kind, subject.entityId)
             .takeIf { it != 0 }
-            ?: subject.fallbackDrawableRes
+            ?: when (subject.entityId.lowercase()) {
+                "terra_venture" -> R.drawable.img_terra_venture_exterior
+                else -> subject.fallbackDrawableRes
+            }
         return ResolvedPresentationAsset(
             subject = subject,
             tier = if (staticRes != 0) PresentationAssetTier.APPROVED_STATIC_ARTWORK else PresentationAssetTier.SAFE_PRESENTATION_FALLBACK,

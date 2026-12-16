@@ -71,6 +71,7 @@ import com.example.model.ZordMaterialId
 import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordTransformationCatalog
 import com.example.model.ZordUpgradeKind
+import com.example.model.ServerControlledEventClock
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -79,6 +80,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -105,6 +107,30 @@ class GameRepository(
     private fun requireUserId(): String {
         return auth.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+    }
+
+    override suspend fun syncServerEventClock(): Result<Long> {
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update("updatedAt", FieldValue.serverTimestamp()).await()
+            val serverSnap = userRef.get(Source.SERVER).await()
+            val serverMs = serverSnap.getTimestamp("updatedAt")?.toDate()?.time
+                ?: serverSnap.getTimestamp("createdAt")?.toDate()?.time
+            if (serverMs != null && serverMs > 0L) {
+                Result.success(ServerControlledEventClock.recordServerEpochMs(serverMs))
+            } else {
+                Result.success(ServerControlledEventClock.currentAuthoritativeEpochMs())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     private fun sanitizeCallsign(raw: String?): String {
@@ -193,8 +219,16 @@ class GameRepository(
             db.collection("users").document(uid)
                 .snapshots()
                 .map { snapshot ->
-                    if (!snapshot.exists()) null
-                    else snapshot.toObject(PlayerProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    if (!snapshot.exists()) {
+                        null
+                    } else {
+                        if (!snapshot.metadata.hasPendingWrites()) {
+                            snapshot.getTimestamp("updatedAt")?.toDate()?.time?.let { serverMs ->
+                                com.example.model.ServerControlledEventClock.recordServerEpochMs(serverMs)
+                            }
+                        }
+                        snapshot.toObject(PlayerProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
@@ -1069,7 +1103,7 @@ class GameRepository(
         if (chest.id in profile.claimedChapterChests) {
             return Result.failure(IllegalStateException("Chapter Star Chest already claimed!"))
         }
-        val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, profile.missionStars)
+        val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, profile.missionStars, profile.activityBestStars)
         if (earnedStars < chest.requiredStars) {
             val scopeLabel = if (chapter.chapterNumber == 0) chapter.title else "Chapter ${chapter.chapterNumber}"
             return Result.failure(IllegalStateException("Earn ${chest.requiredStars}★ in $scopeLabel to unlock this chest!"))
@@ -1159,7 +1193,7 @@ class GameRepository(
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val chapter = CampaignCatalog.findChapterById(chapterId)
             ?: return Result.failure(IllegalArgumentException("Unknown campaign chapter"))
-        val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, profile.missionStars)
+        val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, profile.missionStars, profile.activityBestStars)
         val claimable = chapter.starChests.filter { chest ->
             chest.id !in profile.claimedChapterChests && earnedStars >= chest.requiredStars
         }

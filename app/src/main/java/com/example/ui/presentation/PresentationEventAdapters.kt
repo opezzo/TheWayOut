@@ -45,18 +45,37 @@ object PresentationEventAdapters {
         confirmLabel: String = "CONTINUE",
         onComplete: () -> Unit = {},
     ): PresentationEvent {
-        val envId = PresentationEnvironmentComposer.environmentIdForCampaignContext(
+        val baseEnvId = PresentationEnvironmentComposer.environmentIdForCampaignContext(
             missionId = missionId,
             locationLabel = scene.locationLabel,
         )
+        val sceneDialoguePlacement = resolveSceneDialoguePlacement(
+            scene = scene,
+            baseEnvId = baseEnvId,
+        )
+        var previousEnvId: String? = null
+        var previousSubjectId: String? = null
+
         val beats = scene.panels.mapIndexed { idx, panel ->
-            val subject = resolveCampaignPanelSubject(panel)
+            val panelEnvId = resolveCampaignPanelEnvironmentId(
+                scene = scene,
+                missionId = missionId,
+                panel = panel,
+                panelIndex = idx,
+                baseEnvId = baseEnvId,
+            )
+            val (primarySubject, secondarySubject) = resolveCampaignPanelStaging(
+                scene = scene,
+                missionId = missionId,
+                panel = panel,
+                panelIndex = idx,
+            )
             val badges = buildList {
                 if (panel.isAlpha5Guide) add("GUIDE")
                 if (panel.isTerraVentureComms) add("TERRA VENTURE")
                 if (panel.highlightGridPortal) add("GRID PORTAL")
             }
-            val preferredState = when (subject?.kind) {
+            val preferredState = when (primarySubject?.kind) {
                 PresentationSubjectKind.RANGER -> when {
                     idx == 0 -> HdRangerAnimState.ENTRANCE.stateKey
                     idx == scene.panels.lastIndex -> HdRangerAnimState.ROLL_CALL.stateKey
@@ -66,14 +85,26 @@ object PresentationEventAdapters {
                 PresentationSubjectKind.VILLAIN_OR_BOSS -> HdEnemyAnimState.INTRO_TAUNT.stateKey
                 else -> null
             }
-            val panelEnvId = if (panel.portraitKey == "civilian_rescue_shuttle" && "shuttle" in scene.locationLabel.lowercase()) {
-                envId
-            } else {
-                PresentationEnvironmentComposer.environmentIdForCampaignContext(
-                    missionId = missionId,
-                    locationLabel = "${scene.locationLabel} ${panel.speakerRole}",
-                )
+            val transitionStyle = when {
+                panel.isCutToBlack -> PresentationTransitionStyle.CUT_TO_BLACK
+                idx > 0 && (panelEnvId != previousEnvId ||
+                    (primarySubject?.entityId != null && primarySubject.entityId != previousSubjectId &&
+                        (primarySubject.kind == PresentationSubjectKind.ZORD ||
+                            primarySubject.kind == PresentationSubjectKind.VILLAIN_OR_BOSS ||
+                            primarySubject.kind == PresentationSubjectKind.VEHICLE_OR_SHUTTLE))) ->
+                    PresentationTransitionStyle.CINEMATIC_PUSH
+                else -> PresentationTransitionStyle.CROSSFADE
             }
+            previousEnvId = panelEnvId
+            previousSubjectId = primarySubject?.entityId
+
+            val vfxBeats = resolveCampaignPanelVfxBeats(panel)
+            val lightingIntensity = when {
+                panel.highlightGridPortal -> 0.52f
+                panel.portraitKey == "explosion" || panel.portraitKey == "emp_surge" -> 0.56f
+                else -> 0.30f
+            }
+
             PresentationSceneBeat(
                 id = "${scene.id}_panel_$idx",
                 kicker = scene.title,
@@ -87,34 +118,28 @@ object PresentationEventAdapters {
                 autoAdvance = false,
                 isCutToBlack = panel.isCutToBlack,
                 accentColor = panel.accentColor,
-                primarySubject = subject,
+                primarySubject = primarySubject,
+                secondarySubject = secondarySubject,
                 preferredAnimStateKey = preferredState,
                 camera = PresentationCameraSpec(
                     startZoom = 1.0f,
-                    endZoom = if (panel.highlightGridPortal) 1.10f else 1.05f,
-                    startPanX = if (idx % 2 == 0) -0.02f else 0.02f,
+                    endZoom = if (panel.highlightGridPortal || panel.portraitKey == "explosion") 1.08f else 1.04f,
+                    startPanX = if (idx % 2 == 0) -0.015f else 0.015f,
                     endPanX = 0f,
+                    shakeIntensity = when (panel.portraitKey) {
+                        "explosion", "emp_surge" -> 0.42f
+                        else -> 0f
+                    },
                 ),
                 environment = PresentationEnvironmentDirective(
                     environmentId = panelEnvId,
                     lightingTint = panel.accentColor,
-                    lightingIntensity = if (panel.highlightGridPortal) 0.55f else 0.32f,
+                    lightingIntensity = lightingIntensity,
                 ),
-                vfxBeats = if (panel.highlightGridPortal) {
-                    listOf(
-                        PresentationVfxBeat(
-                            cueType = HdVfxCueType.RANGER_RESONANCE_SURGE,
-                            startFraction = 0.08f,
-                            endFraction = 0.92f,
-                            primaryColor = ShadowViolet,
-                            accentColor = CyberCyan,
-                            intensity = 0.85f,
-                        ),
-                    )
-                } else {
-                    emptyList()
-                },
+                vfxBeats = vfxBeats,
                 badges = badges,
+                dialoguePlacement = sceneDialoguePlacement,
+                transitionStyle = transitionStyle,
             )
         }
 
@@ -130,7 +155,7 @@ object PresentationEventAdapters {
             buttonLabel = confirmLabel,
             skippable = true,
             allowReplayIfSeen = true,
-            environment = PresentationEnvironmentDirective(environmentId = envId),
+            environment = PresentationEnvironmentDirective(environmentId = baseEnvId),
             scenes = beats,
             onComplete = onComplete,
             onDismiss = onComplete,
@@ -753,7 +778,7 @@ object PresentationEventAdapters {
                 preferredAnimStateKey = HdRangerAnimState.VICTORY.stateKey,
             )
         }
-        val starBadge = "★".repeat(starsEarned.coerceIn(1, 3))
+        val starBadge = "★".repeat(starsEarned.coerceIn(1, 5))
         return PresentationEvent(
             id = "l2_mission_${missionId}_${System.nanoTime()}",
             eventKey = "l2_mission_${missionId}_$starsEarned",
@@ -790,19 +815,159 @@ object PresentationEventAdapters {
         towerAdvanceError: String? = null,
         onAdvanceTowerFloor: (() -> Unit)? = null,
         onContinue: () -> Unit,
+        environmentId: String? = null,
+        participatingRangerIds: List<String>? = null,
+        survivedRangerIds: Set<String>? = null,
+        equippedSuits: Map<String, String> = emptyMap(),
+        equippedAlternateWeapons: Map<String, String> = emptyMap(),
+        turnsTaken: Int = 0,
     ): PresentationEvent {
         val accent = if (summary.victory) DragonEmerald else RangerCrimson
-        val subject = leadRangerId?.let { id ->
-            val def = GameCatalog.getRanger(id)
-            PresentationSubjectRef(
-                kind = PresentationSubjectKind.RANGER,
-                entityId = id,
-                displayName = def?.name ?: id,
-                accentColor = def?.color ?: accent,
-                preferredAnimStateKey = if (summary.victory) HdRangerAnimState.VICTORY.stateKey else HdRangerAnimState.STANDARD_IDLE.stateKey,
-            )
+        val victorySpec = if (summary.victory) summary.victoryPresentation else null
+
+        // Merge equipped suits & alternate weapons from both explicit battle snapshot and VictoryPresentationSpec
+        val mergedSuits: Map<String, String> = buildMap {
+            victorySpec?.equippedSuits?.let { putAll(it) }
+            putAll(equippedSuits)
+        }
+        val mergedAltWeapons: Map<String, String> = buildMap {
+            victorySpec?.equippedAlternateWeapons?.let { putAll(it) }
+            putAll(equippedAlternateWeapons)
         }
 
+        // Strict participating Ranger identification: include every participating Ranger strictly ONCE,
+        // never pull in non-participating roster Rangers, and never fabricate victory poses on defeat.
+        val rawParticipatingIds: List<String> = when {
+            !participatingRangerIds.isNullOrEmpty() -> participatingRangerIds
+            !victorySpec?.participatingRangerIds.isNullOrEmpty() -> victorySpec.participatingRangerIds
+            !leadRangerId.isNullOrBlank() -> listOf(leadRangerId)
+            else -> emptyList()
+        }
+        val cleanParticipatingIds: List<String> = rawParticipatingIds
+            .map { it.trim() }
+            .filter {
+                it.isNotBlank() &&
+                    !it.startsWith("zord_", ignoreCase = true) &&
+                    !it.startsWith("combo_", ignoreCase = true)
+            }
+            .distinct()
+
+        // Authentic mission environment retention: prefer the actual battlefield environment ID,
+        // then infer from tower / mode / operation / mission title.
+        val resolvedEnvId = environmentId?.takeIf { it.isNotBlank() }
+            ?: when (summary.towerId) {
+                com.example.model.BattleTowerId.STANDARD ->
+                    com.example.combat.battlefield.BattlefieldEnvironmentRegistry.TOWER_STANDARD_SPIRE.id
+                com.example.model.BattleTowerId.ADVANCED ->
+                    com.example.combat.battlefield.BattlefieldEnvironmentRegistry.TOWER_ADVANCED_ABYSS.id
+                com.example.model.BattleTowerId.EXPERT_LORD_ZEDD ->
+                    com.example.combat.battlefield.BattlefieldEnvironmentRegistry.TOWER_EXPERT_ZEDD_CITADEL.id
+                null -> PresentationEnvironmentComposer.environmentIdForCampaignContext(
+                    missionId = summary.specialOpsOperationId,
+                    locationLabel = summary.title,
+                )
+                else -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.TOWER_STANDARD_SPIRE.id
+            }
+        val envDirective = PresentationEnvironmentDirective(
+            environmentId = resolvedEnvId,
+            lightingTint = accent,
+            lightingIntensity = if (summary.victory) 0.42f else 0.24f,
+        )
+        val resolvedEnvDisplayName = PresentationEnvironmentComposer
+            .resolveEnvironment(envDirective)
+            .spec
+            .displayName
+
+        // Build per-Ranger victory & roll-call records ONLY for victories
+        val participatingRecords: List<ParticipatingRangerVictoryRecord> = if (summary.victory) {
+            val formationSlots = VictoryEnsembleLayoutSolver.computeLayout(
+                teamSize = cleanParticipatingIds.size,
+                patternName = victorySpec?.formationPattern?.name,
+            )
+            cleanParticipatingIds.mapIndexed { idx, rangerId ->
+                val suitFormId = mergedSuits[rangerId]?.takeIf { it.isNotBlank() }
+                val altWeaponId = mergedAltWeapons[rangerId]?.takeIf { it.isNotBlank() }
+                val audit = PresentationAssetResolver.auditRangerVictoryAsset(
+                    rangerId = rangerId,
+                    suitFormId = suitFormId,
+                    alternateWeaponId = altWeaponId,
+                )
+                val rangerDef = GameCatalog.getRangerOrStoryTemplate(audit.canonicalRangerId)
+                val suitDef = suitFormId?.let { BattlePassCatalog.getSuitForm(it) }
+                val slot = formationSlots.getOrNull(idx)
+                val rangerAccent = rangerDef?.color ?: accent
+                val poseTitle = buildIndividualVictoryPoseTitle(
+                    rangerName = audit.displayName,
+                    weaponName = audit.weaponDisplayName,
+                    suitLabel = suitDef?.name,
+                    hasVerifiedVictory = audit.hasVerifiedVictoryAnimation,
+                )
+                val subjectRef = PresentationSubjectRef(
+                    kind = PresentationSubjectKind.RANGER,
+                    entityId = audit.canonicalRangerId,
+                    displayName = audit.displayName,
+                    suitFormId = suitFormId,
+                    alternateWeaponId = altWeaponId,
+                    accentColor = rangerAccent,
+                    stageAnchorX = slot?.anchorX ?: 0.50f,
+                    stageGroundY = slot?.groundY ?: 0.87f,
+                    facingLeft = slot?.facingLeft ?: false,
+                    preferredAnimStateKey = HdRangerAnimState.VICTORY.stateKey,
+                )
+                ParticipatingRangerVictoryRecord(
+                    rangerId = audit.canonicalRangerId,
+                    displayName = audit.displayName,
+                    seasonLabel = rangerDef?.season?.label.orEmpty(),
+                    suitFormId = suitFormId,
+                    suitLabel = suitDef?.name,
+                    alternateWeaponId = altWeaponId,
+                    weaponName = audit.weaponDisplayName,
+                    weaponDrawableRes = audit.weaponDrawableRes,
+                    accentColor = rangerAccent,
+                    survived = survivedRangerIds?.let { it.isEmpty() || rangerId in it || audit.canonicalRangerId in it } ?: true,
+                    hasVerifiedVictoryAsset = audit.hasVerifiedVictoryAnimation,
+                    hasVerifiedRollCallAsset = audit.hasVerifiedRollCallAnimation,
+                    victoryPoseTitle = poseTitle,
+                    missingAssetNotice = audit.missingAssetReason,
+                    subjectRef = subjectRef,
+                )
+            }
+        } else {
+            emptyList()
+        }
+
+        val leadSubject = if (summary.victory && participatingRecords.isNotEmpty()) {
+            participatingRecords.first().subjectRef.copy(
+                stageAnchorX = 0.50f,
+                stageGroundY = 0.87f,
+                facingLeft = false,
+            )
+        } else {
+            val defeatLeadId = cleanParticipatingIds.firstOrNull() ?: leadRangerId
+            defeatLeadId?.let { id ->
+                val def = GameCatalog.getRangerOrStoryTemplate(id)
+                PresentationSubjectRef(
+                    kind = PresentationSubjectKind.RANGER,
+                    entityId = id,
+                    displayName = def?.name ?: id,
+                    suitFormId = mergedSuits[id],
+                    alternateWeaponId = mergedAltWeapons[id],
+                    accentColor = def?.color ?: accent,
+                    preferredAnimStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
+                )
+            }
+        }
+
+        val ensembleSlots = if (summary.victory && participatingRecords.isNotEmpty()) {
+            VictoryEnsembleLayoutSolver.computeLayout(
+                teamSize = participatingRecords.size,
+                patternName = victorySpec?.formationPattern?.name,
+            )
+        } else {
+            emptyList()
+        }
+
+        // Authoritative rewards strictly mirrored from BattleResultSummary — NEVER recalculated here
         val rewardItems = buildList {
             if (summary.coinsEarned > 0) {
                 add(
@@ -1014,7 +1179,71 @@ object PresentationEventAdapters {
             "SQUAD REGROUPING • DEFEAT"
         }
 
+        val isSolo = summary.victory && participatingRecords.size == 1
+        val formationLabel = when {
+            !summary.victory -> ""
+            !victorySpec?.formationLabel.isNullOrBlank() -> victorySpec.formationLabel
+            participatingRecords.size == 1 -> "SOLO HERO SPOTLIGHT"
+            participatingRecords.size == 2 -> "DUO STRIKE FORMATION"
+            participatingRecords.size == 3 -> "TRIAD V-FORMATION"
+            participatingRecords.size >= 4 -> "${participatingRecords.size}-RANGER COMBINED ROLL CALL"
+            else -> "MISSION VICTORY"
+        }
+        val difficultyBadge = when (victorySpec?.difficultyTier) {
+            com.example.combat.VictoryDifficultyTier.SPECIAL_TEAM -> "TEAM SYNERGY"
+            com.example.combat.VictoryDifficultyTier.BOSS -> "BOSS VICTORY"
+            com.example.combat.VictoryDifficultyTier.ELITE -> "ELITE CLEAR"
+            com.example.combat.VictoryDifficultyTier.NORMAL -> if (summary.victory) "MISSION CLEAR" else ""
+            null -> if (summary.victory && summary.bossesDefeatedCount > 0) "BOSS VICTORY" else ""
+        }
+        val newlyUnlockedRangerName = summary.newlyUnlockedRangerId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { id -> GameCatalog.getRangerOrStoryTemplate(id)?.name ?: id }
+
+        val perf = summary.performanceBreakdown
         val safeBattleId = battleInstanceId.ifBlank { "battle_${System.nanoTime()}" }
+        val resolvedTitle = summary.title.ifBlank { if (summary.victory) "Mission Complete" else "Mission Failed" }
+        val resolvedBody = summary.subtitle.ifBlank {
+            if (summary.victory) "Sector secured and authoritative mission rewards recorded."
+            else "Regroup at Command HQ, reinforce your squad, and deploy again."
+        }
+
+        val missionSceneBeat = PresentationSceneBeat(
+            id = "l2_battle_result_${safeBattleId}_scene_0",
+            kicker = kicker,
+            title = resolvedTitle,
+            dialogue = resolvedBody,
+            locationLabel = resolvedEnvDisplayName,
+            accentColor = accent,
+            primarySubject = leadSubject,
+            ensembleSubjects = if (summary.victory) participatingRecords.map { it.subjectRef } else emptyList(),
+            ensembleScaleMultipliers = ensembleSlots.map { it.scaleMultiplier },
+            ensemblePhaseOffsetsMs = ensembleSlots.map { it.phaseOffsetMs },
+            preferredAnimStateKey = if (summary.victory) HdRangerAnimState.VICTORY.stateKey else HdRangerAnimState.STANDARD_IDLE.stateKey,
+            environment = envDirective,
+            camera = if (summary.victory) {
+                PresentationCameraSpec(startZoom = 1.0f, endZoom = 1.04f, dramaticLetterbox = 0.04f)
+            } else {
+                PresentationCameraSpec(startZoom = 1.0f, endZoom = 1.0f, dramaticLetterbox = 0.05f)
+            },
+            vfxBeats = if (summary.victory) {
+                listOf(
+                    PresentationVfxBeat(
+                        cueType = HdVfxCueType.RANGER_VICTORY_SHINE,
+                        startFraction = 0.05f,
+                        endFraction = 0.85f,
+                        primaryColor = MorphinGold,
+                        accentColor = accent,
+                        intensity = 0.65f,
+                    ),
+                )
+            } else {
+                emptyList()
+            },
+            durationMs = 2800L,
+            autoAdvance = false,
+        )
+
         return PresentationEvent(
             id = "l2_battle_result_$safeBattleId",
             eventKey = "l2_battle_result_$safeBattleId",
@@ -1022,22 +1251,14 @@ object PresentationEventAdapters {
             category = PresentationCategory.MISSION_COMPLETION,
             priority = PresentationLevel.LEVEL_2_ANIMATED_REVEAL.defaultPriority + 50,
             kicker = kicker,
-            title = summary.title.ifBlank { if (summary.victory) "Mission Complete" else "Mission Failed" },
-            body = summary.subtitle.ifBlank {
-                if (summary.victory) "Sector secured and authoritative mission rewards recorded."
-                else "Regroup at Command HQ, reinforce your squad, and deploy again."
-            },
+            title = resolvedTitle,
+            body = resolvedBody,
             accentColor = accent,
             buttonLabel = if (summary.victory) "CONTINUE" else "RETURN TO BASE",
             skippable = true,
-            primarySubject = subject,
-            environment = PresentationEnvironmentDirective(
-                environmentId = PresentationEnvironmentComposer.environmentIdForCampaignContext(
-                    missionId = summary.specialOpsOperationId,
-                    locationLabel = summary.title,
-                ),
-                lightingTint = accent,
-            ),
+            primarySubject = leadSubject,
+            environment = envDirective,
+            scenes = listOf(missionSceneBeat),
             rewardItems = rewardItems,
             missionResult = MissionResultPresentationData(
                 battleInstanceId = safeBattleId,
@@ -1050,10 +1271,49 @@ object PresentationEventAdapters {
                 isAdvancingTowerFloor = isAdvancingTowerFloor,
                 towerAdvanceError = towerAdvanceError,
                 onAdvanceTowerFloor = onAdvanceTowerFloor,
+                isSoloMission = isSolo,
+                participatingRangers = participatingRecords,
+                formationLabel = formationLabel,
+                specialTeamTitle = victorySpec?.specialTeamTitle,
+                difficultyBadge = difficultyBadge,
+                environmentDisplayName = resolvedEnvDisplayName,
+                performanceScore = perf?.totalScore ?: 0,
+                maxPerformanceScore = perf?.maxScore ?: 1000,
+                previousBestStars = summary.previousBestStars,
+                pointsToNextStar = perf?.pointsToNextStar ?: 0,
+                isNewRecord = summary.isNewRecord,
+                turnsTaken = turnsTaken,
+                unitedAttacksUsed = summary.unitedAttacksUsed,
+                specialAttacksUsed = summary.specialAttacksUsed,
+                statusAppliedCount = summary.statusAppliedCount,
+                supportMovesUsed = summary.supportMovesUsed,
+                hadActiveSynergy = summary.hadActiveSynergy,
+                usedZordPhase = summary.usedZordPhase,
+                bossesDefeatedCount = summary.bossesDefeatedCount,
+                raidDamageDealt = summary.raidDamageDealt,
+                ratingDelta = summary.ratingDelta,
+                newlyUnlockedRangerName = newlyUnlockedRangerName,
+                actFinaleCompleted = summary.actFinaleCompleted,
+                missingVictoryAssetRangerIds = participatingRecords
+                    .filter { !it.hasVerifiedVictoryAsset }
+                    .map { it.rangerId },
             ),
             onComplete = onContinue,
             onDismiss = onContinue,
         )
+    }
+
+    private fun buildIndividualVictoryPoseTitle(
+        rangerName: String,
+        weaponName: String?,
+        suitLabel: String?,
+        hasVerifiedVictory: Boolean,
+    ): String = when {
+        !hasVerifiedVictory -> "$rangerName • Approved Suit Fallback"
+        !suitLabel.isNullOrBlank() && !weaponName.isNullOrBlank() -> "$suitLabel • $weaponName Salute"
+        !weaponName.isNullOrBlank() -> "$weaponName Victory Pose"
+        !suitLabel.isNullOrBlank() -> "$suitLabel Victory Stance"
+        else -> "$rangerName Victory Stance"
     }
 
     private fun resolveMmbBossEntityId(presentationId: String, floorIndex: Int): String? {
@@ -1080,8 +1340,354 @@ object PresentationEventAdapters {
         }
     }
 
-    private fun resolveCampaignPanelSubject(panel: ComicPanelDef): PresentationSubjectRef? {
+    /**
+     * Resolves a steady scene-level dialogue dock placement (`TOP` vs `BOTTOM`) tailored to each
+     * scene's visual focal zone so dialogue never covers key subjects and never jumps awkwardly
+     * between consecutive panels of the same scene.
+     */
+    internal fun resolveSceneDialoguePlacement(
+        scene: ComicSceneDef,
+        baseEnvId: String,
+    ): PresentationDialoguePlacement {
+        // Scenes with dramatic overhead sky/portal/starlight focal action dock dialogue at BOTTOM
+        // while framing subjects cleanly in the unobstructed upper-middle stage band.
+        if (scene.id == "scene_act2_m7_intro" || scene.panels.any { it.highlightGridPortal }) {
+            return PresentationDialoguePlacement.BOTTOM
+        }
+        // Grounded interior refuge, command bridge, shuttle cabin, and fallen-mentor protection
+        // scenes dock dialogue at TOP so the grounded characters & deck stay unobstructed below.
+        if (scene.id == "scene_act1_m6_intro" ||
+            baseEnvId == PresentationEnvironmentComposer.CUTSCENE_RESISTANCE_WAREHOUSE.id ||
+            baseEnvId == com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id ||
+            baseEnvId == com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+        ) {
+            return PresentationDialoguePlacement.TOP
+        }
+        return PresentationDialoguePlacement.BOTTOM
+    }
+
+    private fun resolveCampaignPanelEnvironmentId(
+        scene: ComicSceneDef,
+        missionId: String?,
+        panel: ComicPanelDef,
+        panelIndex: Int,
+        baseEnvId: String,
+    ): String {
+        return when (scene.id) {
+            // Act II Finale: Boarding on Launch Apron -> Cabin liftoff toward Terra Venture
+            "scene_act2_m11_outro" -> when (panelIndex) {
+                0 -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ANGEL_GROVE_HIGHWAY.id
+                1 -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+                else -> baseEnvId
+            }
+            // Act III Mission 3-1: Exterior ascent through clouds -> Cockpit radar alert -> Megaship cloud escort
+            "scene_act3_m1_intro" -> when (panelIndex) {
+                0 -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_UPPER_ATMOSPHERE.id
+                1 -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+                else -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_UPPER_ATMOSPHERE.id
+            }
+            // Act III Mission 3-2: Exterior cloud deck -> Aboard rescue shuttle cabin
+            "scene_act3_m2_intro" -> when (panelIndex) {
+                1 -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+                else -> com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_UPPER_ATMOSPHERE.id
+            }
+            // Act III Mission 3-6 outro explicitly takes place looking out the Civilian Rescue Shuttle viewport
+            "scene_act3_m6_outro" ->
+                com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+            else -> {
+                // Only switch to shuttle interior from speakerRole when NOT depicting an exterior vehicle shot
+                val roleLower = panel.speakerRole.lowercase()
+                val isExteriorVehicleShot = panel.portraitKey in setOf(
+                    "civilian_rescue_shuttle",
+                    "zord_astro_megaship",
+                    EarthPrimeCampaignCatalog.ASTRO_MEGAZORD_ID,
+                    "zord_mega_winger",
+                )
+                if (!isExteriorVehicleShot && "aboard" in roleLower && "shuttle" in roleLower) {
+                    com.example.combat.battlefield.BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+                } else {
+                    baseEnvId
+                }
+            }
+        }
+    }
+
+    private fun resolveCampaignPanelVfxBeats(panel: ComicPanelDef): List<PresentationVfxBeat> = buildList {
+        if (panel.highlightGridPortal || panel.portraitKey == "grid_portal") {
+            add(
+                PresentationVfxBeat(
+                    cueType = HdVfxCueType.RANGER_RESONANCE_SURGE,
+                    startFraction = 0.06f,
+                    endFraction = 0.94f,
+                    primaryColor = if (panel.accentColor == MorphinGold) MorphinGold else ShadowViolet,
+                    accentColor = CyberCyan,
+                    intensity = 0.88f,
+                ),
+            )
+        }
+        if (panel.portraitKey == "explosion") {
+            add(
+                PresentationVfxBeat(
+                    cueType = HdVfxCueType.ZORD_ATTACK_FLASH,
+                    startFraction = 0.08f,
+                    endFraction = 0.92f,
+                    primaryColor = MorphinGold,
+                    accentColor = RangerCrimson,
+                    intensity = 0.92f,
+                ),
+            )
+        }
+        if (panel.portraitKey == "emp_surge") {
+            add(
+                PresentationVfxBeat(
+                    cueType = HdVfxCueType.BOSS_PHASE_SURGE,
+                    startFraction = 0.06f,
+                    endFraction = 0.94f,
+                    primaryColor = ShadowViolet,
+                    accentColor = CyberCyan,
+                    intensity = 0.95f,
+                ),
+            )
+        }
+    }
+
+    private fun resolveCampaignPanelStaging(
+        scene: ComicSceneDef,
+        missionId: String?,
+        panel: ComicPanelDef,
+        panelIndex: Int,
+    ): Pair<PresentationSubjectRef?, PresentationSubjectRef?> {
+        val primaryBase = resolveCampaignPanelSubject(panel = panel, scene = scene, missionId = missionId)
+        val secondaryBase = resolveCampaignPanelSecondarySubject(
+            scene = scene,
+            panel = panel,
+            panelIndex = panelIndex,
+        )
+        return if (primaryBase != null && secondaryBase != null) {
+            primaryBase.copy(stageAnchorX = 0.33f, facingLeft = false) to
+                secondaryBase.copy(stageAnchorX = 0.69f, facingLeft = true)
+        } else {
+            primaryBase to secondaryBase
+        }
+    }
+
+    private fun resolveCampaignPanelSecondarySubject(
+        scene: ComicSceneDef,
+        panel: ComicPanelDef,
+        panelIndex: Int,
+    ): PresentationSubjectRef? {
+        fun rangerRef(id: String, name: String, accent: Color) = PresentationSubjectRef(
+            kind = PresentationSubjectKind.RANGER,
+            entityId = id,
+            displayName = name,
+            accentColor = accent,
+            preferredAnimStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        )
+
+        fun zordRef(id: String, name: String, accent: Color, formId: String = "") = PresentationSubjectRef(
+            kind = PresentationSubjectKind.ZORD,
+            entityId = id,
+            displayName = name,
+            zordFormId = formId,
+            accentColor = accent,
+            preferredAnimStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+        )
+
+        return when (scene.id) {
+            "scene_act1_m5_intro" -> when (panelIndex) {
+                0 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                1 -> PresentationSubjectRef(PresentationSubjectKind.MENTOR_OR_NPC, "master_kaku", "Master Kaku", accentColor = MorphinGold)
+                else -> null
+            }
+            "scene_act1_m5_outro" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.MENTOR_OR_NPC,
+                entityId = "master_kaku_downed",
+                displayName = "Master Kaku",
+                accentColor = RangerCrimson,
+            )
+            "scene_act1_m6_intro" -> when (panelIndex) {
+                0 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                1 -> PresentationSubjectRef(PresentationSubjectKind.MENTOR_OR_NPC, "master_kaku_downed", "Master Kaku", accentColor = RangerCrimson)
+                else -> null
+            }
+            "scene_act1_m7_outro" -> zordRef(
+                id = EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID,
+                name = "Red Dragon Thunder Zord",
+                accent = RangerCrimson,
+                formId = "dragon",
+            )
+            "scene_act1_m8_intro" -> when (panelIndex) {
+                1 -> zordRef(
+                    id = EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID,
+                    name = "Red Dragon Thunder Zord",
+                    accent = RangerCrimson,
+                    formId = "dragon",
+                )
+                else -> null
+            }
+            "scene_act1_m9_outro" -> when (panelIndex) {
+                0 -> PresentationSubjectRef(PresentationSubjectKind.MENTOR_OR_NPC, "master_kaku", "Master Kaku", accentColor = MorphinGold)
+                1 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                2, 3 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                else -> null
+            }
+            "scene_act2_m1_intro" -> when (panelIndex) {
+                0, 1 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                2 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+                else -> null
+            }
+            "scene_act2_m3_intro" -> when (panelIndex) {
+                0 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                1 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+                else -> null
+            }
+            "scene_act2_m5_intro" -> when (panelIndex) {
+                1, 3 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "Lost Galaxy Phoenix Ranger", RangerCrimson)
+                2, 4 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+                else -> null
+            }
+            "scene_act2_m6_intro" -> when (panelIndex) {
+                0 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+                1 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                else -> null
+            }
+            "scene_act2_m8_intro" -> when (panelIndex) {
+                0 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "Lost Galaxy Phoenix Ranger", RangerCrimson)
+                1 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+                2 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "Lost Galaxy Phoenix Ranger", RangerCrimson)
+                else -> null
+            }
+            "scene_act2_m9_outro" -> zordRef(
+                id = EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID,
+                name = "Stratoforce Megazord",
+                accent = CyberCyan,
+                formId = "megazord",
+            )
+            "scene_act2_m10_intro" -> when (panelIndex) {
+                1 -> zordRef(
+                    id = EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID,
+                    name = "Stratoforce Megazord",
+                    accent = CyberCyan,
+                    formId = "megazord",
+                )
+                else -> null
+            }
+            "scene_act2_m10_outro" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.VEHICLE_OR_SHUTTLE,
+                entityId = "civilian_rescue_shuttle",
+                displayName = "Terra Venture Rescue Shuttle",
+                accentColor = MorphinGold,
+                fallbackDrawableRes = R.drawable.img_zord_civilian_rescue_shuttle,
+            )
+            "scene_act2_m11_intro" -> when (panelIndex) {
+                0 -> PresentationSubjectRef(
+                    kind = PresentationSubjectKind.VEHICLE_OR_SHUTTLE,
+                    entityId = "civilian_rescue_shuttle",
+                    displayName = "Terra Venture Rescue Shuttle",
+                    accentColor = MorphinGold,
+                    fallbackDrawableRes = R.drawable.img_zord_civilian_rescue_shuttle,
+                )
+                1 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                else -> null
+            }
+            "scene_act2_m11_outro" -> when (panelIndex) {
+                0 -> PresentationSubjectRef(
+                    kind = PresentationSubjectKind.MENTOR_OR_NPC,
+                    entityId = "master_kaku",
+                    displayName = "Master Kaku",
+                    accentColor = MorphinGold,
+                )
+                1 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                else -> null
+            }
+            "scene_act3_m1_intro" -> when (panelIndex) {
+                1 -> rangerRef(EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "Dairanger Red", RangerCrimson)
+                2, 3 -> zordRef("zord_astro_megaship", "Astro Megaship", CyberCyan)
+                else -> null
+            }
+            "scene_act3_m1_outro" -> zordRef("zord_astro_megaship", "Astro Megaship", CyberCyan)
+            "scene_act3_m2_intro" -> when (panelIndex) {
+                0 -> zordRef("zord_astro_megaship", "Astro Megaship", CyberCyan)
+                1 -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+                else -> null
+            }
+            "scene_act3_m3_intro" -> when (panelIndex) {
+                0 -> PresentationSubjectRef(
+                    kind = PresentationSubjectKind.VEHICLE_OR_SHUTTLE,
+                    entityId = "civilian_rescue_shuttle",
+                    displayName = "Terra Venture Rescue Shuttle",
+                    accentColor = MorphinGold,
+                    fallbackDrawableRes = R.drawable.img_zord_civilian_rescue_shuttle,
+                )
+                1 -> zordRef("zord_astro_megaship", "Astro Megaship", CyberCyan)
+                else -> null
+            }
+            "scene_act3_m4_intro" -> when (panelIndex) {
+                0 -> zordRef(EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID, "Stratoforce Megazord", CyberCyan, "megazord")
+                1 -> zordRef(EarthPrimeCampaignCatalog.CONDOR_ZORD_ID, "Condor Galactazord", DragonEmerald, "beast")
+                else -> null
+            }
+            "scene_act3_m4_outro" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.VILLAIN_OR_BOSS,
+                entityId = "dark_fortress_dreadnought",
+                displayName = "Dark Fortress Dreadnought",
+                isGiant = true,
+                accentColor = ShadowViolet,
+                fallbackDrawableRes = R.drawable.img_enemy_dark_fortress_dreadnought,
+            )
+            "scene_act3_m5_intro" -> zordRef("zord_astro_megaship", "Astro Megaship", CyberCyan)
+            "scene_act3_m5_outro" -> when (panelIndex) {
+                0 -> zordRef("zord_astro_megaship", "Astro Megaship", CyberCyan)
+                1 -> rangerRef(EarthPrimeCampaignCatalog.IN_SPACE_YELLOW_ID, "Ashley Hammond", MorphinGold)
+                else -> null
+            }
+            "scene_act3_m6_intro" -> when (panelIndex) {
+                0 -> rangerRef(EarthPrimeCampaignCatalog.IN_SPACE_PINK_ID, "Cassie Chan", Color(0xFFF472B6))
+                1 -> rangerRef(EarthPrimeCampaignCatalog.IN_SPACE_YELLOW_ID, "Ashley Hammond", MorphinGold)
+                else -> null
+            }
+            "scene_act3_m6_outro" -> rangerRef(EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID, "Damon Henderson", DragonEmerald)
+            "scene_act3_m7_intro" -> when (panelIndex) {
+                0 -> zordRef("zord_mega_winger", "Mega Winger", Color(0xFFE2E8F0))
+                1 -> rangerRef("in_space_silver", "Zhane", Color(0xFFE2E8F0))
+                else -> null
+            }
+            "scene_act3_m7_outro" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.VILLAIN_OR_BOSS,
+                entityId = "dark_fortress_dreadnought",
+                displayName = "Dark Fortress Dreadnought",
+                isGiant = true,
+                accentColor = ShadowViolet,
+                fallbackDrawableRes = R.drawable.img_enemy_dark_fortress_dreadnought,
+            )
+            "scene_act3_m8_intro" -> when (panelIndex) {
+                1 -> zordRef("zord_mega_winger", "Mega Winger", Color(0xFFE2E8F0))
+                else -> null
+            }
+            "scene_act3_m8_outro", "scene_act3_m9_intro", "scene_act3_m9_outro" -> when {
+                panel.portraitKey == "zord_astro_megaship" ||
+                    panel.portraitKey == EarthPrimeCampaignCatalog.ASTRO_MEGAZORD_ID ->
+                    zordRef("zord_mega_winger", "Mega Winger", Color(0xFFE2E8F0))
+                panel.portraitKey == "civilian_rescue_shuttle" -> PresentationSubjectRef(
+                    kind = PresentationSubjectKind.MENTOR_OR_NPC,
+                    entityId = "master_kaku",
+                    displayName = "Master Kaku",
+                    accentColor = MorphinGold,
+                )
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    private fun resolveCampaignPanelSubject(
+        panel: ComicPanelDef,
+        scene: ComicSceneDef? = null,
+        missionId: String? = null,
+    ): PresentationSubjectRef? {
         val key = panel.portraitKey
+        val lowerSpeaker = panel.speakerName.lowercase()
+        val lowerMission = missionId.orEmpty().lowercase()
         return when (key) {
             EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "dairanger_red" -> PresentationSubjectRef(
                 kind = PresentationSubjectKind.RANGER,
@@ -1124,18 +1730,21 @@ object PresentationEventAdapters {
                 kind = PresentationSubjectKind.ZORD,
                 entityId = EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID,
                 displayName = panel.speakerName,
+                zordFormId = if (lowerMission.contains("act1_m8") || scene?.id?.contains("act1_m8") == true) "dragon" else "",
                 accentColor = panel.accentColor,
             )
             EarthPrimeCampaignCatalog.CONDOR_ZORD_ID, "zord_condor_galactabeast", "zord_condor_galactazord" -> PresentationSubjectRef(
                 kind = PresentationSubjectKind.ZORD,
                 entityId = EarthPrimeCampaignCatalog.CONDOR_ZORD_ID,
                 displayName = panel.speakerName,
+                zordFormId = "beast",
                 accentColor = panel.accentColor,
             )
             EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID, "zord_stratoforce_megazord" -> PresentationSubjectRef(
                 kind = PresentationSubjectKind.ZORD,
                 entityId = EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID,
                 displayName = panel.speakerName,
+                zordFormId = "megazord",
                 accentColor = panel.accentColor,
             )
             EarthPrimeCampaignCatalog.ASTRO_MEGAZORD_ID, "zord_astro_megazord" -> PresentationSubjectRef(
@@ -1179,12 +1788,60 @@ object PresentationEventAdapters {
                 accentColor = panel.accentColor,
                 fallbackDrawableRes = R.drawable.img_enemy_mutated_dreadnought_titan,
             )
+            "enemy_boss" -> when {
+                "malakor" in lowerSpeaker || lowerMission.startsWith("act2") -> PresentationSubjectRef(
+                    kind = PresentationSubjectKind.VILLAIN_OR_BOSS,
+                    entityId = "archon_malakor",
+                    displayName = panel.speakerName,
+                    accentColor = panel.accentColor,
+                    fallbackDrawableRes = R.drawable.img_enemy_prime_archon_malakor_option_b,
+                )
+                else -> PresentationSubjectRef(
+                    kind = PresentationSubjectKind.VILLAIN_OR_BOSS,
+                    entityId = "dread_general_vexor",
+                    displayName = panel.speakerName,
+                    accentColor = panel.accentColor,
+                    fallbackDrawableRes = R.drawable.img_enemy_prime_dread_general_vexor_option_b,
+                )
+            }
+            "enemy_enforcer" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.VILLAIN_OR_BOSS,
+                entityId = "grid_anomaly_guardian",
+                displayName = panel.speakerName,
+                accentColor = panel.accentColor,
+                fallbackDrawableRes = R.drawable.img_enemy_prime_grid_anomaly_guardian_option_b,
+            )
+            "alpha_5" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.MENTOR_OR_NPC,
+                entityId = "alpha_5",
+                displayName = panel.speakerName,
+                accentColor = MorphinGold,
+                fallbackDrawableRes = R.drawable.img_mentor_alpha5,
+            )
+            "terra_venture" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.ENVIRONMENTAL_OBJECT,
+                entityId = "terra_venture",
+                displayName = panel.speakerName,
+                accentColor = CyberCyan,
+                fallbackDrawableRes = R.drawable.img_terra_venture_exterior,
+            )
             "master_kaku", "master_kaku_downed" -> PresentationSubjectRef(
                 kind = PresentationSubjectKind.MENTOR_OR_NPC,
                 entityId = key,
                 displayName = panel.speakerName,
                 accentColor = panel.accentColor,
             )
+            "emp_surge" -> PresentationSubjectRef(
+                kind = PresentationSubjectKind.VILLAIN_OR_BOSS,
+                entityId = "dark_fortress_dreadnought",
+                displayName = "Dark Fortress Dreadnought",
+                isGiant = true,
+                accentColor = ShadowViolet,
+                fallbackDrawableRes = R.drawable.img_enemy_dark_fortress_dreadnought,
+            )
+            // Intentional environmental/VFX establishing shots (portal rift / dropship detonation):
+            // rely on the dedicated backdrop + high-intensity VFX beats rather than an unrelated sprite.
+            "grid_portal", "explosion" -> null
             else -> null
         }
     }

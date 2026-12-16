@@ -5,10 +5,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.example.R
 import com.example.combat.battlefield.AtmosphereParticleKind
 import com.example.combat.battlefield.BattlefieldCameraState
 import com.example.combat.battlefield.BattlefieldEnvironmentRegistry
 import com.example.combat.battlefield.BattlefieldEnvironmentSpec
+import com.example.combat.battlefield.BattlefieldReworkClassification
+import com.example.combat.battlefield.GroundSurfaceMaterial
+import com.example.combat.battlefield.MidgroundLandmarkKind
 import com.example.combat.battlefield.living.LivingEnvironmentController
 import com.example.combat.battlefield.living.LivingEnvironmentProfileRegistry
 import com.example.combat.battlefield.living.LivingEnvironmentRenderer.drawLivingMidgroundLayer
@@ -52,6 +56,61 @@ data class ResolvedPresentationEnvironment(
 object PresentationEnvironmentComposer {
 
     /**
+     * Dedicated cutscene-only stage environments extending Ranger Saga's story venues without
+     * altering the 22 combat battlefield environments inventoried in [BattlefieldEnvironmentRegistry].
+     */
+    val CUTSCENE_EARTH_PRIME_RUINS = BattlefieldEnvironmentSpec(
+        id = "env_cutscene_earth_prime_ruins",
+        displayName = "Earth Prime Devastated Avenue",
+        backdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Twilight ruined Earth Prime city avenue with smoking rubble, glowing embers, and cyan-violet Morphin Grid rift energy overhead.",
+        horizonFractionStandard = 0.56f,
+        horizonFractionColossal = 0.49f,
+        skyZenithColor = Color(0xFF0A0821),
+        horizonGlowColor = Color(0xFFF59E0B),
+        ambientFogColor = Color(0xFF1F1638),
+        rimLightColor = Color(0xFF38BDF8),
+        groundNearColor = Color(0xFF14121E),
+        groundFarColor = Color(0xFF231C30),
+        groundGridAccent = Color(0xFF38BDF8),
+        lightShaftColor = Color(0xFF818CF8),
+        lightShaftAlpha = 0.16f,
+        surfaceMaterial = GroundSurfaceMaterial.ASPHALT_GRID,
+        landmarkKind = MidgroundLandmarkKind.CITY_SKYLINE_BEACONS,
+        atmosphereKind = AtmosphereParticleKind.SPARK_EMBER,
+        parallaxIntensity = 0.94f,
+    )
+
+    val CUTSCENE_RESISTANCE_WAREHOUSE = BattlefieldEnvironmentSpec(
+        id = "env_cutscene_resistance_warehouse",
+        displayName = "Earth Prime Resistance Warehouse Refuge",
+        backdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Fortified Earth Prime resistance warehouse interior with barricaded hangar doors, twilight clerestory shafts, supply crates, and glowing cyan comms consoles.",
+        horizonFractionStandard = 0.60f,
+        horizonFractionColossal = 0.53f,
+        skyZenithColor = Color(0xFF121016),
+        horizonGlowColor = Color(0xFFD97706),
+        ambientFogColor = Color(0xFF231D18),
+        rimLightColor = Color(0xFF22D3EE),
+        groundNearColor = Color(0xFF14151A),
+        groundFarColor = Color(0xFF242329),
+        groundGridAccent = Color(0xFF22D3EE),
+        lightShaftColor = Color(0xFFF59E0B),
+        lightShaftAlpha = 0.15f,
+        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        landmarkKind = MidgroundLandmarkKind.TOWER_PYLONS,
+        atmosphereKind = AtmosphereParticleKind.ENERGY_STATIC,
+        parallaxIntensity = 0.84f,
+    )
+
+    private val cutsceneEnvironmentById: Map<String, BattlefieldEnvironmentSpec> = mapOf(
+        CUTSCENE_EARTH_PRIME_RUINS.id to CUTSCENE_EARTH_PRIME_RUINS,
+        CUTSCENE_RESISTANCE_WAREHOUSE.id to CUTSCENE_RESISTANCE_WAREHOUSE,
+    )
+
+    /**
      * Resolves the authoritative [BattlefieldEnvironmentSpec] and optional presentation-only
      * Machine Moon Base physical machinery layout for a presentation directive.
      */
@@ -63,9 +122,11 @@ object PresentationEnvironmentComposer {
         val spec = when {
             mmbFloor != null -> specForMachineMoonBaseFloor(mmbFloor)
             !directive.environmentId.isNullOrBlank() ->
-                BattlefieldEnvironmentRegistry.allEnvironments.firstOrNull {
-                    it.id == directive.environmentId
-                } ?: BattlefieldEnvironmentRegistry.ANGEL_GROVE_CITYSCAPE
+                cutsceneEnvironmentById[directive.environmentId]
+                    ?: BattlefieldEnvironmentRegistry.allEnvironments.firstOrNull {
+                        it.id == directive.environmentId
+                    }
+                    ?: BattlefieldEnvironmentRegistry.ANGEL_GROVE_CITYSCAPE
             else -> BattlefieldEnvironmentRegistry.ANGEL_GROVE_CITYSCAPE
         }
 
@@ -88,22 +149,57 @@ object PresentationEnvironmentComposer {
     }
 
     /**
-     * Maps a campaign mission or scene location label to its authentic gameplay environment ID.
+     * Maps a campaign mission or scene location label to its authentic gameplay or cutscene environment ID.
      */
     fun environmentIdForCampaignContext(
         missionId: String? = null,
         locationLabel: String = "",
     ): String {
-        val combined = "${missionId.orEmpty()} $locationLabel".lowercase()
+        val missionLower = missionId.orEmpty().lowercase()
+        val labelLower = locationLabel.lowercase()
+        val combined = "$missionLower $labelLower"
         return when {
-            "shuttle" in combined && ("interior" in combined || "aboard" in combined || "cabin" in combined) ->
+            // Explicit interior scenes take top priority
+            "shuttle" in labelLower && ("interior" in labelLower || "aboard" in labelLower || "cabin" in labelLower || "viewport" in labelLower) ->
                 BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id
+            "megaship" in labelLower && ("bridge" in labelLower || "interior" in labelLower || "deck" in labelLower) ->
+                BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id
             "megaship" in combined ->
                 BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id
-            "deep space" in combined || "nebula" in combined || "dreadnought" in combined || "act3_m4" in combined || "act3_m5" in combined || "act3_m6" in combined || "act3_m7" in combined || "act3_m8" in combined || "act3_m9" in combined ->
+
+            // Act III open-space & upper-atmosphere progression
+            "deep space" in labelLower || "nebula" in combined || "dreadnought" in combined ||
+                "act3_m3" in missionLower || "act3_m4" in missionLower || "act3_m5" in missionLower ||
+                "act3_m7" in missionLower || "act3_m8" in missionLower || "act3_m9" in missionLower ->
                 BattlefieldEnvironmentRegistry.ACT3_DEEP_SPACE_TRANSIT.id
-            "upper atmosphere" in combined || "stratosphere" in combined || "act3_m1" in combined || "act3_m2" in combined || "act3_m3" in combined ->
+            "act3_m6" in missionLower ->
+                BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id
+            "upper atmosphere" in labelLower || "stratosphere" in labelLower || "cloud canopy" in labelLower ||
+                "act3_m1" in missionLower || "act3_m2" in missionLower ->
                 BattlefieldEnvironmentRegistry.ACT3_UPPER_ATMOSPHERE.id
+
+            // Act II Resistance Warehouse Refuge & Evacuation venues
+            "warehouse" in labelLower || "refuge" in labelLower ||
+                "act2_m1" in missionLower || "act2_m2" in missionLower ||
+                "act2_m4" in missionLower || "act2_m5" in missionLower ||
+                "act2_m6" in missionLower || "act2_m7" in missionLower ||
+                "act2_m8" in missionLower ->
+                CUTSCENE_RESISTANCE_WAREHOUSE.id
+
+            // Act I & II Dropship / Shuttle tarmac & burning runway venues
+            "burning runway" in labelLower || "act1_m4" in missionLower ->
+                BattlefieldEnvironmentRegistry.DESERT_FOUNDRY.id
+            "landing plaza" in labelLower || "landing zone" in labelLower ||
+                "landing pad" in labelLower || "launch apron" in labelLower ||
+                "act1_m3" in missionLower || "act2_m11" in missionLower ->
+                BattlefieldEnvironmentRegistry.ANGEL_GROVE_HIGHWAY.id
+
+            // Act I & II Devastated Earth Prime city avenues, ruins, squares, and skyline
+            "earth prime" in labelLower || "act1_" in missionLower ||
+                "act2_m3" in missionLower || "act2_m9" in missionLower || "act2_m10" in missionLower ->
+                CUTSCENE_EARTH_PRIME_RUINS.id
+
+            // Other campaign / dungeon / tower contexts
             "zedd" in combined || "citadel" in combined ->
                 BattlefieldEnvironmentRegistry.TOWER_EXPERT_ZEDD_CITADEL.id
             "foundry" in combined ->
@@ -367,12 +463,13 @@ object PresentationEnvironmentComposer {
         lightingTint: Color,
         lightingIntensity: Float,
         panOffsetPx: Float = 0f,
+        cachedLivingController: LivingEnvironmentController? = null,
     ) {
         val spec = resolvedEnv.spec
         val horizonY = size.height * spec.horizonFractionStandard
 
-        // 1. Living Environment real-time ambient midground layer (shared with gameplay!)
-        val livingController = LivingEnvironmentController(spec.id).apply {
+        // 1. Living Environment real-time ambient midground layer (reusing cached controller when supplied)
+        val livingController = cachedLivingController ?: LivingEnvironmentController(spec.id).apply {
             var remaining = (clockSec % 16f).coerceAtLeast(0f)
             while (remaining > 0.001f) {
                 val step = remaining.coerceAtMost(0.1f)

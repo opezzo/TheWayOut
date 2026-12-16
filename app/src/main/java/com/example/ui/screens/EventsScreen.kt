@@ -71,13 +71,18 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import com.example.R
 import com.example.combat.ZordArtPreview
+import com.example.model.CampaignChapterDef
+import com.example.model.ChapterStarChestDef
+import com.example.model.EventRotationCatalog
 import com.example.model.GameCatalog
 import com.example.model.MaterialFarmType
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.MaterialFarmingEventDef
 import com.example.model.MissionDef
+import com.example.model.PerformanceRatingConfig
 import com.example.model.PlayerProfile
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.WeeklyEventRotationState
 import com.example.model.ZordEventCampaignDef
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
@@ -117,12 +122,56 @@ fun EventsScreen(
     onClaimAllChapterChests: (String) -> Unit = {},
     colorCrystalsSession: ColorCrystalTrialsUiTempState? = null,
     onUpdateColorCrystalsSession: ((ColorCrystalTrialsUiTempState) -> ColorCrystalTrialsUiTempState) -> Unit = {},
+    rotationState: WeeklyEventRotationState = EventRotationCatalog.activeRotationFor(),
 ) {
     val events = SpecialCampaignCatalog.eventCampaigns
     val zordEvents = SpecialCampaignCatalog.zordEventCampaigns
     val unlockedEventCount = remember(data.rangers, events) {
         events.count { event ->
             data.rangers.any { it.rangerId == event.featuredRangerId && it.unlocked }
+        }
+    }
+
+    val rotatedUnclaimedChapters = remember(
+        rotationState.weekIndex,
+        data.profile.missionStars,
+        data.profile.activityBestStars,
+        data.profile.claimedChapterChests,
+    ) {
+        val chapters = rotationState.rotatedOutCharacterEvents.map { it.chapter } +
+            rotationState.rotatedOutZordEvents.map { it.chapter }
+        chapters.mapNotNull { chapter ->
+            val claimable = chapter.starChests.filter { chest ->
+                CampaignCatalog.isChestClaimable(
+                    chest = chest,
+                    chapter = chapter,
+                    missionStars = data.profile.missionStars,
+                    claimedChests = data.profile.claimedChapterChests,
+                    activityBestStars = data.profile.activityBestStars,
+                )
+            }
+            if (claimable.isNotEmpty()) chapter to claimable else null
+        }
+    }
+
+    val rotatedUnlockedCharFarms = remember(rotationState.weekIndex, data.profile.missionStars) {
+        rotationState.rotatedOutCharacterEvents.mapNotNull { event ->
+            val farm = MaterialFarmingCatalog.postEventFarmForCampaign(event.id)
+            if (farm != null && MaterialFarmingCatalog.isPostEventFarmUnlocked(farm, data.profile.missionStars)) {
+                event to farm
+            } else {
+                null
+            }
+        }
+    }
+
+    val rotatedUnlockedZordFarms = remember(
+        rotationState.weekIndex,
+        data.profile.missionStars,
+        data.profile.activityBestStars,
+    ) {
+        rotationState.rotatedOutZordEvents.filter { zEvent ->
+            SpecialCampaignCatalog.isZordEventFinalBossCleared(zEvent, data.profile)
         }
     }
 
@@ -137,8 +186,9 @@ fun EventsScreen(
         // 1. Galactic Event Console Hub Banner
         item(key = "events_hub_hero_banner") {
             EventsHubHeroBanner(
-                activeEventsCount = events.size + zordEvents.size,
+                activeEventsCount = rotationState.activeRotatingSlotCount,
                 unlockedEventRangers = unlockedEventCount,
+                totalEventRangers = events.size,
             )
         }
 
@@ -146,29 +196,77 @@ fun EventsScreen(
         item(key = "events_activity_brief") {
             com.example.ui.components.ActivityBriefStrip(
                 tag = "events_activity_brief",
-                title = "Live Events, Daily Trials & Farming Intel",
-                summaryLine = "$unlockedEventCount/${events.size} Event Rangers Unlocked • ${zordEvents.size} Zord Events Active",
+                title = "Live Events, Weekly Rotation & Permanent Trials",
+                summaryLine = "$unlockedEventCount/${events.size} Event Rangers Unlocked • ${rotationState.activeRotatingSlotCount} Weekly Rotating Slots • ${rotationState.permanentZordEvents.size} Permanent Post-Act Zord Events",
                 accentColor = CyberCyan,
                 details = listOf(
-                    "Hero & Zord Events" to "Clear every stage in a featured campaign to permanently unlock the featured Ranger or Zord.",
-                    "Color Crystal Trials" to "Daily run allowance resets at 00:00 UTC. Match crystal colors to your squad's moves.",
-                    "Material Farming" to "Earn Upgrade Cores, Zord Alloys, and Zord Materials X / Y / Z for squad & Megazord upgrades.",
+                    "Weekly Event Rotation" to "2 active rotating slots (1 Character Event + 1 Zord Event) reset Monday 00:00 UTC. Progress, unlocks, chests & unlocked farms carry forward.",
+                    "Hero & Zord Events" to "Earn up to 5★ per stage. Clear the final stage to unlock the featured Ranger or Zord & its permanent repeatable farm.",
+                    "Color Crystal & Material Farms" to "Permanent daily run allowances (reset 00:00 UTC) stay accessible every week.",
                 ),
             )
         }
 
-        // 3. All Character Unlock Event Campaigns (In Space Silver, Ninjor, MMPR Pink & Future Campaigns)
-        items(events, key = { it.id }) { event ->
-            CharacterEventCampaignCard(
-                event = event,
-                data = data,
-                onLaunchMission = onLaunchMission,
-                onClaimChapterChest = onClaimChapterChest,
-                onClaimAllChapterChests = onClaimAllChapterChests,
-            )
+        // 3. Weekly Rotation Status Banner (2 Active Rotating Slots, Server-Controlled Clock)
+        item(key = "weekly_event_rotation_banner") {
+            WeeklyEventRotationBanner(rotationState = rotationState)
         }
 
-        items(zordEvents, key = { it.id }) { zordEvent ->
+        // 4. Weekly Rotating Slot 1: Featured Character Unlock Event
+        item(key = "weekly_slot_character_${rotationState.characterEvent.id}") {
+            Box(modifier = Modifier.testTag("weekly_rotation_slot_character")) {
+                CharacterEventCampaignCard(
+                    event = rotationState.characterEvent,
+                    data = data,
+                    onLaunchMission = onLaunchMission,
+                    onClaimChapterChest = onClaimChapterChest,
+                    onClaimAllChapterChests = onClaimAllChapterChests,
+                )
+            }
+        }
+
+        // 5. Weekly Rotating Slot 2: Featured Zord Unlock Event
+        item(key = "weekly_slot_zord_${rotationState.zordEvent.id}") {
+            Box(modifier = Modifier.testTag("weekly_rotation_slot_zord")) {
+                ZordEventCampaignCard(
+                    event = rotationState.zordEvent,
+                    data = data,
+                    onLaunchMission = onLaunchMission,
+                    onClaimChapterChest = onClaimChapterChest,
+                    onClaimAllChapterChests = onClaimAllChapterChests,
+                )
+            }
+        }
+
+        // 6. Continuity: Claimable Star Chests Earned on Currently Rotated-Out Events
+        if (rotatedUnclaimedChapters.isNotEmpty()) {
+            item(key = "rotated_event_unclaimed_rewards_section") {
+                RotatedEventUnclaimedChestsCard(
+                    unclaimedChapters = rotatedUnclaimedChapters,
+                    onClaimChapterChest = onClaimChapterChest,
+                    onClaimAllChapterChests = onClaimAllChapterChests,
+                )
+            }
+        }
+
+        // 7. Continuity: Already-Unlocked Post-Event Crystal & Zord Shard Farms (always playable even when parent rotates)
+        if (rotatedUnlockedCharFarms.isNotEmpty() || rotatedUnlockedZordFarms.isNotEmpty()) {
+            item(key = "rotated_event_unlocked_farms_section") {
+                RotatedEventUnlockedFarmsCard(
+                    profile = data.profile,
+                    unlockedCharFarms = rotatedUnlockedCharFarms,
+                    unlockedZordFarms = rotatedUnlockedZordFarms,
+                    onLaunchMission = onLaunchMission,
+                )
+            }
+        }
+
+        // 8. Permanent Post-Act Zord Events (Always Available After Required Act Completion)
+        item(key = "permanent_post_act_events_header") {
+            PermanentPostActEventsHeader(count = rotationState.permanentZordEvents.size)
+        }
+
+        items(rotationState.permanentZordEvents, key = { it.id }) { zordEvent ->
             ZordEventCampaignCard(
                 event = zordEvent,
                 data = data,
@@ -252,6 +350,7 @@ fun EventsScreen(
 private fun EventsHubHeroBanner(
     activeEventsCount: Int,
     unlockedEventRangers: Int,
+    totalEventRangers: Int,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
@@ -330,7 +429,7 @@ private fun EventsHubHeroBanner(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
-                            text = "$unlockedEventRangers/$activeEventsCount UNLOCKED",
+                            text = "$unlockedEventRangers/$totalEventRangers UNLOCKED • $activeEventsCount SLOTS",
                             style = MaterialTheme.typography.labelSmall,
                             color = CyberCyan,
                             fontWeight = FontWeight.ExtraBold,
@@ -874,22 +973,22 @@ fun ZordEventCampaignCard(
             ?: "FINAL"
     }
 
-    val earnedStars = remember(event, missionStars) {
-        SpecialCampaignCatalog.earnedStars(event, missionStars)
+    val earnedStars = remember(event, missionStars, profile.activityBestStars) {
+        SpecialCampaignCatalog.earnedStars(event, profile)
     }
-    val clearedStages = remember(event, missionStars) {
-        SpecialCampaignCatalog.completedStageCount(event, missionStars)
+    val clearedStages = remember(event, missionStars, profile.activityBestStars) {
+        SpecialCampaignCatalog.completedStageCount(event, profile)
     }
-    val hasClaimableChest = remember(event, missionStars, claimedChests) {
+    val hasClaimableChest = remember(event, missionStars, profile.activityBestStars, claimedChests) {
         campaign.starChests.any {
-            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests)
+            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests, profile.activityBestStars)
         }
     }
 
-    val initialStageIndex = remember(event, missionStars) {
+    val initialStageIndex = remember(event, missionStars, profile.activityBestStars) {
         campaign.missions.indexOfFirst { mission ->
-            SpecialCampaignCatalog.isZordEventStageUnlocked(event, mission, missionStars) &&
-                CampaignCatalog.earnedStarsForMission(mission.id, missionStars) == 0
+            SpecialCampaignCatalog.isZordEventStageUnlocked(event, mission, profile) &&
+                SpecialCampaignCatalog.earnedStarsForStage(mission.id, profile) == 0
         }.let { idx -> if (idx >= 0) idx else campaign.missions.lastIndex }
     }
     var selectedStageIndex by remember(initialStageIndex) { mutableIntStateOf(initialStageIndex) }
@@ -899,9 +998,10 @@ fun ZordEventCampaignCard(
         SpecialCampaignCatalog.isZordEventUnlockedForProfile(event, profile)
     }
     val selectedMission = campaign.missions.getOrElse(selectedStageIndex) { campaign.missions.first() }
-    val selectedMissionStars = CampaignCatalog.earnedStarsForMission(selectedMission.id, missionStars)
+    val selectedMissionStars = SpecialCampaignCatalog.earnedStarsForStage(selectedMission.id, profile)
+    val selectedMissionScore = SpecialCampaignCatalog.bestScoreForStage(selectedMission.id, profile)
     val selectedMissionUnlocked = isEventUnlocked &&
-        SpecialCampaignCatalog.isZordEventStageUnlocked(event, selectedMission, missionStars)
+        SpecialCampaignCatalog.isZordEventStageUnlocked(event, selectedMission, profile)
     val featuredZordName = zordDef?.name ?: event.featuredZordName
 
     Card(
@@ -924,7 +1024,7 @@ fun ZordEventCampaignCard(
             ) {
                 Image(
                     painter = painterResource(id = event.bannerRes),
-                    contentDescription = "${campaign.title} custom event banner",
+                    contentDescription = "$featuredZordName — ${campaign.title} event banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -934,10 +1034,10 @@ fun ZordEventCampaignCard(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to ObsidianVoid.copy(alpha = 0.65f),
-                                    0.30f to Color.Transparent,
-                                    0.55f to ObsidianVoid.copy(alpha = 0.35f),
-                                    1.0f to ObsidianVoid.copy(alpha = 0.96f),
+                                    0.0f to ObsidianVoid.copy(alpha = 0.62f),
+                                    0.24f to Color.Transparent,
+                                    0.66f to ObsidianVoid.copy(alpha = 0.25f),
+                                    1.0f to ObsidianVoid.copy(alpha = 0.95f),
                                 ),
                             ),
                         ),
@@ -1256,14 +1356,15 @@ fun ZordEventCampaignCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             campaign.missions.forEachIndexed { index, mission ->
-                                val stageStars = CampaignCatalog.earnedStarsForMission(mission.id, missionStars)
+                                val stageStars = SpecialCampaignCatalog.earnedStarsForStage(mission.id, profile)
                                 val stageUnlocked = isEventUnlocked &&
-                                    SpecialCampaignCatalog.isZordEventStageUnlocked(event, mission, missionStars)
+                                    SpecialCampaignCatalog.isZordEventStageUnlocked(event, mission, profile)
                                 val isSelected = index == selectedStageIndex
                                 val isFinalStage = mission.id == event.finalUnlockMissionId
                                 val borderColor = when {
                                     isSelected -> CyberCyan
-                                    stageStars >= 3 -> MorphinGold
+                                    stageStars >= PerformanceRatingConfig.MAX_STARS -> MorphinGold
+                                    stageStars >= 3 -> PerformanceRatingConfig.starAccentColor(stageStars)
                                     stageUnlocked -> event.accentColor
                                     else -> BorderSteel
                                 }
@@ -1312,13 +1413,18 @@ fun ZordEventCampaignCard(
                                             overflow = TextOverflow.Ellipsis,
                                         )
 
+                                        val starColor = if (stageStars > 0) {
+                                            PerformanceRatingConfig.starAccentColor(stageStars)
+                                        } else {
+                                            MorphinGold
+                                        }
                                         Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                            for (s in 1..3) {
+                                            for (s in 1..PerformanceRatingConfig.MAX_STARS) {
                                                 Icon(
                                                     imageVector = if (s <= stageStars) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                                     contentDescription = null,
-                                                    tint = if (s <= stageStars) MorphinGold else BorderSteel,
-                                                    modifier = Modifier.size(13.dp),
+                                                    tint = if (s <= stageStars) starColor else BorderSteel,
+                                                    modifier = Modifier.size(11.dp),
                                                 )
                                             }
                                         }
@@ -1332,6 +1438,7 @@ fun ZordEventCampaignCard(
                     ZordCampaignStageBriefing(
                         mission = selectedMission,
                         earnedStars = selectedMissionStars,
+                        bestScore = selectedMissionScore,
                         isUnlocked = selectedMissionUnlocked,
                         isFinalUnlockStage = selectedMission.id == event.finalUnlockMissionId,
                         alreadyUnlockedZord = isZordUnlocked,
@@ -1365,7 +1472,13 @@ fun ZordEventCampaignCard(
                         }
 
                         val claimableZordChestCount = campaign.starChests.count {
-                            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests)
+                            SpecialCampaignCatalog.isChestClaimable(
+                                event,
+                                it,
+                                missionStars,
+                                claimedChests,
+                                profile.activityBestStars,
+                            )
                         }
                         if (claimableZordChestCount > 0) {
                             Button(
@@ -1427,6 +1540,7 @@ fun ZordEventCampaignCard(
 private fun ZordCampaignStageBriefing(
     mission: CampaignMissionDef,
     earnedStars: Int,
+    bestScore: Int = 0,
     isUnlocked: Boolean,
     isFinalUnlockStage: Boolean,
     alreadyUnlockedZord: Boolean,
@@ -1540,6 +1654,13 @@ private fun ZordCampaignStageBriefing(
                 }
             }
 
+            EventStageFiveStarCriteriaBox(
+                earnedStars = earnedStars,
+                bestScore = bestScore,
+                targetTurns = mission.toMissionDef().targetTurns,
+                testTag = "zord_stage_5star_criteria_${mission.id}",
+            )
+
             // Reward Summary
             val finalUnlockPrefix = if (isFinalUnlockStage && !alreadyUnlockedZord) {
                 "FINAL REWARD: DIRECT UNLOCK ${featuredZordName.uppercase()} (RANK ${unlockSpec.level} • ${unlockSpec.stars}★) • "
@@ -1555,9 +1676,9 @@ private fun ZordCampaignStageBriefing(
                 fontWeight = FontWeight.Bold,
             )
 
-            if (earnedStars < 3) {
+            if (earnedStars < 3 && (mission.firstThreeStarCoins > 0 || mission.firstThreeStarCrystals > 0)) {
                 Text(
-                    text = "First 3★ Bonus: +${mission.firstThreeStarCoins} Coins, +${mission.firstThreeStarCrystals} Crystals",
+                    text = "First 3★+ Mastery Bonus: +${mission.firstThreeStarCoins} Coins, +${mission.firstThreeStarCrystals} Crystals",
                     style = MaterialTheme.typography.labelSmall,
                     color = CyberCyan,
                 )
@@ -1801,6 +1922,345 @@ private fun PostEventZordShardFarmingSubCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyEventRotationBanner(
+    rotationState: WeeklyEventRotationState,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(1.4.dp, CyberCyan.copy(alpha = 0.85f)),
+        shape = ArcadePixelShapeSmall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("weekly_event_rotation_banner"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "WEEKLY EVENT ROTATION • ${rotationState.activeRotatingSlotCount} ACTIVE ROTATING SLOTS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MorphinGold,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(
+                        1.dp,
+                        if (rotationState.isServerControlled) DragonEmerald else CyberCyan,
+                    ),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        text = if (rotationState.isServerControlled) "SERVER SYNCED" else "SESSION LOCKED",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (rotationState.isServerControlled) DragonEmerald else CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Text(
+                text = "Cycle ${rotationState.weekKey} • Resets Mon 00:00 UTC in ${rotationState.formattedCountdown()}",
+                style = MaterialTheme.typography.labelSmall,
+                color = CyberCyan,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Slot 1: ${rotationState.characterEvent.chapter.title} • Slot 2: ${rotationState.zordEvent.title}. All stars, unlocked Rangers/Zords, unclaimed chests & unlocked farms are preserved across rotations.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermanentPostActEventsHeader(count: Int) {
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(1.2.dp, DragonEmerald.copy(alpha = 0.8f)),
+        shape = ArcadePixelShapeSmall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("permanent_post_act_events_section"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "PERMANENT POST-ACT ZORD EVENTS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DragonEmerald,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Unlocked forever after Earth Prime Acts I & II — never rotate out.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+            Surface(
+                color = ObsidianVoid,
+                border = BorderStroke(1.dp, DragonEmerald),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text(
+                    text = "$count PERMANENT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DragonEmerald,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotatedEventUnclaimedChestsCard(
+    unclaimedChapters: List<Pair<CampaignChapterDef, List<ChapterStarChestDef>>>,
+    onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(1.5.dp, MorphinGold),
+        shape = ArcadePixelShapeSmall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("rotated_event_unclaimed_rewards_section"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "ROTATED EVENT REWARDS • UNCLAIMED CHESTS",
+                style = MaterialTheme.typography.labelMedium,
+                color = MorphinGold,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = "Your earned stars and unlocked Milestone Chests from rotated-out events stay claimable anytime.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+            unclaimedChapters.forEach { (chapter, claimableChests) ->
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = chapter.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (claimableChests.size > 1) {
+                                Button(
+                                    onClick = { onClaimAllChapterChests(chapter.id) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MorphinGold,
+                                        contentColor = ObsidianVoid,
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 40.dp)
+                                        .testTag("claim_all_rotated_chests_${chapter.id}"),
+                                ) {
+                                    Text(
+                                        text = "CLAIM ALL (${claimableChests.size})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                        claimableChests.forEach { chest ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${chest.requiredStars}★ • ${chest.title}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MorphinGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = "${chest.powerCoins} Coins • ${chest.morphinCrystals} Crystals • ${chest.supplyKeys} Key",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CyberCyan,
+                                    )
+                                }
+                                Button(
+                                    onClick = { onClaimChapterChest(chest.id) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MorphinGold,
+                                        contentColor = ObsidianVoid,
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .testTag("claim_rotated_event_chest_${chest.id}"),
+                                ) {
+                                    Text(
+                                        text = "CLAIM",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotatedEventUnlockedFarmsCard(
+    profile: PlayerProfile,
+    unlockedCharFarms: List<Pair<com.example.model.CharacterEventCampaignDef, com.example.model.PostEventFarmingMissionDef>>,
+    unlockedZordFarms: List<ZordEventCampaignDef>,
+    onLaunchMission: (MissionDef) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(1.4.dp, CyberCyan),
+        shape = ArcadePixelShapeSmall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("rotated_event_unlocked_farms_section"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "UNLOCKED POST-EVENT FARMS (PRESERVED)",
+                style = MaterialTheme.typography.labelMedium,
+                color = CyberCyan,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = "Completed events keep their daily Crystal & Zord Shard farms playable even while rotated out.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+            unlockedCharFarms.forEach { (event, farm) ->
+                val runsLeft = MaterialFarmingCatalog.runsRemainingToday(profile, farm.missionDef.id)
+                val maxRuns = MaterialFarmingCatalog.maxDailyRunsFor(farm.missionDef.id)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = farm.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${event.chapter.title} • $runsLeft/$maxRuns today",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                    }
+                    Button(
+                        onClick = { onLaunchMission(farm.missionDef) },
+                        enabled = runsLeft > 0,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyberCyan,
+                            contentColor = ObsidianVoid,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .testTag("rotated_post_farm_deploy_${farm.id}"),
+                    ) {
+                        Text(
+                            text = if (runsLeft > 0) "DEPLOY" else "DONE",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+            unlockedZordFarms.forEach { zEvent ->
+                val farmMission = zEvent.shardFarmMission
+                val runsLeft = MaterialFarmingCatalog.runsRemainingToday(profile, farmMission.id)
+                val maxRuns = MaterialFarmingCatalog.maxDailyRunsFor(farmMission.id)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = farmMission.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${zEvent.featuredZordName} • +${zEvent.shardFarmRewardAmount} Shards • $runsLeft/$maxRuns today",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                    }
+                    Button(
+                        onClick = { onLaunchMission(farmMission.toMissionDef()) },
+                        enabled = runsLeft > 0,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyberCyan,
+                            contentColor = ObsidianVoid,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .testTag("rotated_zord_farm_deploy_${farmMission.id}"),
+                    ) {
+                        Text(
+                            text = if (runsLeft > 0) "DEPLOY" else "DONE",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
             }
         }
     }

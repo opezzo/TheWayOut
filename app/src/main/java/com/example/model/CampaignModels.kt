@@ -135,8 +135,9 @@ data class CampaignChapterDef(
     val accentColor: Color,
     val missions: List<CampaignMissionDef>,
     val starChests: List<ChapterStarChestDef>,
+    val starsPerStage: Int = 3,
 ) {
-    val maxStars: Int get() = missions.size * 3
+    val maxStars: Int get() = missions.size * starsPerStage
 }
 
 object CampaignCatalog {
@@ -753,11 +754,38 @@ object CampaignCatalog {
         else -> 1.0f
     }
 
+    fun maxStarsForMission(missionId: String): Int =
+        if (SpecialCampaignCatalog.isEventCampaignMissionId(missionId)) {
+            PerformanceRatingConfig.MAX_STARS
+        } else {
+            3
+        }
+
     fun earnedStarsForMission(missionId: String, missionStars: Map<String, Long>): Int =
-        (missionStars[missionId] ?: 0L).toInt().coerceIn(0, 3)
+        (missionStars[missionId] ?: 0L).toInt().coerceIn(0, maxStarsForMission(missionId))
+
+    fun earnedStarsForMission(
+        missionId: String,
+        missionStars: Map<String, Long>,
+        activityBestStars: Map<String, Long>,
+        difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+    ): Int {
+        val cap = maxStarsForMission(missionId)
+        val direct = missionStars[missionId] ?: 0L
+        val rated = activityBestStars[PerformanceRatingConfig.storyRecordKey(missionId, difficulty)] ?: 0L
+        return maxOf(direct, rated).toInt().coerceIn(0, cap)
+    }
 
     fun chapterEarnedStars(chapter: CampaignChapterDef, missionStars: Map<String, Long>): Int =
         chapter.missions.sumOf { earnedStarsForMission(it.id, missionStars) }
+
+    fun chapterEarnedStars(
+        chapter: CampaignChapterDef,
+        missionStars: Map<String, Long>,
+        activityBestStars: Map<String, Long>,
+        difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+    ): Int =
+        chapter.missions.sumOf { earnedStarsForMission(it.id, missionStars, activityBestStars, difficulty) }
 
     fun totalEarnedStars(missionStars: Map<String, Long>): Int =
         chapters.sumOf { chapterEarnedStars(it, missionStars) }
@@ -786,8 +814,9 @@ object CampaignCatalog {
         chapter: CampaignChapterDef,
         missionStars: Map<String, Long>,
         claimedChests: List<String>,
+        activityBestStars: Map<String, Long> = emptyMap(),
     ): Boolean {
         if (chest.id in claimedChests) return false
-        return chapterEarnedStars(chapter, missionStars) >= chest.requiredStars
+        return chapterEarnedStars(chapter, missionStars, activityBestStars) >= chest.requiredStars
     }
 }

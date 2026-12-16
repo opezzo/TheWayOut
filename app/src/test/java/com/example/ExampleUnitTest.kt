@@ -834,7 +834,7 @@ class ExampleUnitTest {
 
         val eventDef = SpecialCampaignCatalog.inSpaceSilverEvent
         assertTrue(eventDef in SpecialCampaignCatalog.eventCampaigns)
-        assertEquals(R.drawable.img_pixel_events_banner, eventDef.bannerRes)
+        assertEquals(R.drawable.img_event_banner_in_space_silver, eventDef.bannerRes)
         assertEquals(BaseCharacterUnlockSpec(level = 1L, stars = 1L, startingShards = 0L), eventDef.baseUnlockSpec)
         assertEquals(eventDef, SpecialCampaignCatalog.findEventByFinalMissionId(SpecialCampaignCatalog.FINAL_UNLOCK_MISSION_ID))
         assertTrue(SpecialCampaignCatalog.FEATURED_RANGER_ID in SpecialCampaignCatalog.eventRangerIds)
@@ -843,7 +843,8 @@ class ExampleUnitTest {
         val campaign = eventDef.chapter
         assertEquals(3, campaign.missions.size)
         assertEquals(3, campaign.starChests.size)
-        assertEquals(9, campaign.maxStars)
+        assertEquals(5, campaign.starsPerStage)
+        assertEquals(15, campaign.maxStars)
         assertEquals(SpecialCampaignCatalog.FINAL_UNLOCK_MISSION_ID, campaign.missions.last().id)
         assertTrue(campaign.missions.last().hasBoss)
         assertNotNull(campaign.missions.last().giantBoss)
@@ -1151,7 +1152,7 @@ class ExampleUnitTest {
 
         val ninjorEvent = SpecialCampaignCatalog.ninjorEvent
         assertTrue(ninjorEvent in SpecialCampaignCatalog.eventCampaigns)
-        assertEquals(R.drawable.img_pixel_command_backdrop, ninjorEvent.bannerRes)
+        assertEquals(R.drawable.img_event_banner_ninjor, ninjorEvent.bannerRes)
         assertEquals(3, ninjorEvent.chapter.missions.size)
 
         // Clearing Ninjor's final event stage unlocks strict Base Character (Lv.1 • 1★ • P0 • 0 shards)

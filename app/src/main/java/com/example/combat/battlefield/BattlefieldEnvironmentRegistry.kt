@@ -563,7 +563,7 @@ object BattlefieldEnvironmentRegistry {
     val ACT3_ASTRO_MEGASHIP_INTERIOR = BattlefieldEnvironmentSpec(
         id = "env_act3_astro_megaship_interior",
         displayName = "Astro Megaship Command Bridge",
-        backdropResId = R.drawable.img_pixel_command_backdrop,
+        backdropResId = R.drawable.img_bg_cutscene_megaship_bridge,
         classification = BattlefieldReworkClassification.ADAPT,
         classificationSummary = "Distinct Astro Megaship interior defense deck with cyan holo-consoles, tactical bulkheads, and In Space defensive emergency lighting.",
         horizonFractionStandard = 0.58f,
@@ -586,9 +586,9 @@ object BattlefieldEnvironmentRegistry {
     val ACT3_CIVILIAN_SHUTTLE_INTERIOR = BattlefieldEnvironmentSpec(
         id = "env_act3_civilian_shuttle_interior",
         displayName = "Terra Venture Rescue Shuttle Cabin",
-        backdropResId = R.drawable.img_expedition_bg_subcraft_vault,
+        backdropResId = R.drawable.img_bg_cutscene_shuttle_cabin,
         classification = BattlefieldReworkClassification.ADAPT,
-        classificationSummary = "Distinct Civilian Rescue Shuttle interior defense bay with warm amber emergency bulkheads, passenger shelter ribs, and pressurized cabin vents.",
+        classificationSummary = "Distinct Civilian Rescue Shuttle interior defense bay with warm amber emergency bulkheads, passenger shelter ribs, and pressurized cabin viewport looking out at Earth and space.",
         horizonFractionStandard = 0.58f,
         horizonFractionColossal = 0.52f,
         skyZenithColor = Color(0xFF140D07),

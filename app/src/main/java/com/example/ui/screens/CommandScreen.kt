@@ -1623,11 +1623,7 @@ fun computeHomeActivitySummary(
     val unlockedEventRangersCount = SpecialCampaignCatalog.eventCampaigns.count { campaign ->
         campaign.featuredRangerId in ownedIds
     }
-    val eventStars = SpecialCampaignCatalog.eventCampaigns.sumOf { chapter ->
-        chapter.chapter.missions.count { m ->
-            m.rewardShardTargetId != null && m.rewardShardTargetId in ownedIds
-        } * 3
-    }
+    val eventStars = SpecialCampaignCatalog.totalEarnedEventStars(profile)
 
     val todayKey = DailyMissionCatalog.currentUtcDateKey(nowMillis)
     val crystalRunsDailyCap = ColorCrystalTrialCatalog.allTrials.size * ColorCrystalTrialCatalog.MAX_DAILY_RUNS_PER_TRIAL

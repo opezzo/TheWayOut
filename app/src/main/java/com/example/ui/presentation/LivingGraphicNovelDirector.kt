@@ -404,6 +404,10 @@ class LivingGraphicNovelDirector(
             val resolved = PresentationAssetResolver.resolve(subject)
             lease.acquireForAsset(resolved)
         }
+        scene.ensembleSubjects.forEach { subject ->
+            val resolved = PresentationAssetResolver.resolve(subject, subject.preferredAnimStateKey ?: scene.preferredAnimStateKey)
+            lease.acquireForAsset(resolved)
+        }
     }
 
     private fun finishActiveLocked(wasSkipped: Boolean): Pair<(() -> Unit)?, PresentationAudioCue?> {

@@ -69,8 +69,11 @@ import com.example.model.GemTier
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.MissionDef
 import com.example.model.OwnedRanger
+import com.example.model.PerformanceRatingConfig
+import com.example.model.PerformanceRatingEngine
 import com.example.model.PostEventFarmingMissionDef
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.StoryDifficulty
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.CanonicalResourceIcon
@@ -178,30 +181,31 @@ fun CharacterEventCampaignCard(
             ?: "FINAL"
     }
 
-    val earnedStars = remember(event, missionStars) {
-        SpecialCampaignCatalog.earnedStars(event, missionStars)
+    val earnedStars = remember(event, missionStars, data.profile.activityBestStars) {
+        SpecialCampaignCatalog.earnedStars(event, data.profile)
     }
-    val clearedStages = remember(event, missionStars) {
-        SpecialCampaignCatalog.completedStageCount(event, missionStars)
+    val clearedStages = remember(event, missionStars, data.profile.activityBestStars) {
+        SpecialCampaignCatalog.completedStageCount(event, data.profile)
     }
-    val hasClaimableChest = remember(event, missionStars, claimedChests) {
+    val hasClaimableChest = remember(event, missionStars, data.profile.activityBestStars, claimedChests) {
         campaign.starChests.any {
-            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests)
+            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests, data.profile.activityBestStars)
         }
     }
 
-    val initialStageIndex = remember(event, missionStars) {
+    val initialStageIndex = remember(event, missionStars, data.profile.activityBestStars) {
         campaign.missions.indexOfFirst { mission ->
-            SpecialCampaignCatalog.isStageUnlocked(event, mission, missionStars) &&
-                CampaignCatalog.earnedStarsForMission(mission.id, missionStars) == 0
+            SpecialCampaignCatalog.isStageUnlocked(event, mission, data.profile) &&
+                SpecialCampaignCatalog.earnedStarsForStage(mission.id, data.profile) == 0
         }.let { idx -> if (idx >= 0) idx else campaign.missions.lastIndex }
     }
     var selectedStageIndex by remember(initialStageIndex) { mutableIntStateOf(initialStageIndex) }
     var expanded by remember { mutableStateOf(defaultExpanded) }
 
     val selectedMission = campaign.missions.getOrElse(selectedStageIndex) { campaign.missions.first() }
-    val selectedMissionStars = CampaignCatalog.earnedStarsForMission(selectedMission.id, missionStars)
-    val selectedMissionUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, selectedMission, missionStars)
+    val selectedMissionStars = SpecialCampaignCatalog.earnedStarsForStage(selectedMission.id, data.profile)
+    val selectedMissionScore = SpecialCampaignCatalog.bestScoreForStage(selectedMission.id, data.profile)
+    val selectedMissionUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, selectedMission, data.profile)
     val featuredShortName = featuredRanger?.name ?: "Event Ranger"
     val featuredTitle = featuredRanger?.title ?: featuredShortName
 
@@ -225,7 +229,7 @@ fun CharacterEventCampaignCard(
             ) {
                 Image(
                     painter = painterResource(id = event.bannerRes),
-                    contentDescription = "${campaign.title} custom event banner",
+                    contentDescription = "$featuredShortName — ${campaign.title} event banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -235,10 +239,10 @@ fun CharacterEventCampaignCard(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to ObsidianVoid.copy(alpha = 0.65f),
-                                    0.30f to Color.Transparent,
-                                    0.55f to ObsidianVoid.copy(alpha = 0.35f),
-                                    1.0f to ObsidianVoid.copy(alpha = 0.96f),
+                                    0.0f to ObsidianVoid.copy(alpha = 0.62f),
+                                    0.24f to Color.Transparent,
+                                    0.66f to ObsidianVoid.copy(alpha = 0.25f),
+                                    1.0f to ObsidianVoid.copy(alpha = 0.95f),
                                 ),
                             ),
                         ),
@@ -510,13 +514,14 @@ fun CharacterEventCampaignCard(
                                 ) {
                                     rowMissions.forEach { mission ->
                                         val index = campaign.missions.indexOf(mission)
-                                        val stageStars = CampaignCatalog.earnedStarsForMission(mission.id, missionStars)
-                                        val stageUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, mission, missionStars)
+                                        val stageStars = SpecialCampaignCatalog.earnedStarsForStage(mission.id, data.profile)
+                                        val stageUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, mission, data.profile)
                                         val isSelected = index == selectedStageIndex
                                         val isFinalStage = mission.id == event.finalUnlockMissionId
                                         val borderColor = when {
                                             isSelected -> CyberCyan
-                                            stageStars >= 3 -> MorphinGold
+                                            stageStars >= PerformanceRatingConfig.MAX_STARS -> MorphinGold
+                                            stageStars >= 3 -> PerformanceRatingConfig.starAccentColor(stageStars)
                                             stageUnlocked -> event.accentColor
                                             else -> BorderSteel
                                         }
@@ -565,13 +570,18 @@ fun CharacterEventCampaignCard(
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
 
+                                                val starColor = if (stageStars > 0) {
+                                                    PerformanceRatingConfig.starAccentColor(stageStars)
+                                                } else {
+                                                    MorphinGold
+                                                }
                                                 Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                    for (s in 1..3) {
+                                                    for (s in 1..PerformanceRatingConfig.MAX_STARS) {
                                                         Icon(
                                                             imageVector = if (s <= stageStars) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                                             contentDescription = null,
-                                                            tint = if (s <= stageStars) MorphinGold else BorderSteel,
-                                                            modifier = Modifier.size(13.dp),
+                                                            tint = if (s <= stageStars) starColor else BorderSteel,
+                                                            modifier = Modifier.size(11.dp),
                                                         )
                                                     }
                                                 }
@@ -590,6 +600,7 @@ fun CharacterEventCampaignCard(
                     SpecialCampaignStageBriefing(
                         mission = selectedMission,
                         earnedStars = selectedMissionStars,
+                        bestScore = selectedMissionScore,
                         isUnlocked = selectedMissionUnlocked,
                         isFinalUnlockStage = selectedMission.id == event.finalUnlockMissionId,
                         alreadyUnlockedRanger = isUnlocked,
@@ -624,7 +635,13 @@ fun CharacterEventCampaignCard(
                         }
 
                         val claimableEventChestCount = campaign.starChests.count {
-                            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests)
+                            SpecialCampaignCatalog.isChestClaimable(
+                                event,
+                                it,
+                                missionStars,
+                                claimedChests,
+                                data.profile.activityBestStars,
+                            )
                         }
                         if (claimableEventChestCount > 0) {
                             Button(
@@ -940,6 +957,7 @@ private fun PostEventRewardPill(
 private fun SpecialCampaignStageBriefing(
     mission: CampaignMissionDef,
     earnedStars: Int,
+    bestScore: Int = 0,
     isUnlocked: Boolean,
     isFinalUnlockStage: Boolean,
     alreadyUnlockedRanger: Boolean,
@@ -1054,6 +1072,13 @@ private fun SpecialCampaignStageBriefing(
                 }
             }
 
+            EventStageFiveStarCriteriaBox(
+                earnedStars = earnedStars,
+                bestScore = bestScore,
+                targetTurns = mission.toMissionDef().targetTurns,
+                testTag = "event_stage_5star_criteria_${mission.id}",
+            )
+
             // Reward Summary — strictly Base Character Unlock (no pre-applied upgrades) on final clear
             val finalUnlockPrefix = if (isFinalUnlockStage && !alreadyUnlockedRanger) {
                 "FINAL REWARD: BASE ${featuredRangerTitle.uppercase()} (LV.${unlockSpec.level} • ${unlockSpec.stars}★ • NO UPGRADES) • "
@@ -1069,9 +1094,9 @@ private fun SpecialCampaignStageBriefing(
                 fontWeight = FontWeight.Bold,
             )
 
-            if (earnedStars < 3) {
+            if (earnedStars < 3 && (mission.firstThreeStarCoins > 0 || mission.firstThreeStarCrystals > 0)) {
                 Text(
-                    text = "First 3★ Bonus: +${mission.firstThreeStarCoins} Coins, +${mission.firstThreeStarCrystals} Crystals",
+                    text = "First 3★+ Mastery Bonus: +${mission.firstThreeStarCoins} Coins, +${mission.firstThreeStarCrystals} Crystals",
                     style = MaterialTheme.typography.labelSmall,
                     color = CyberCyan,
                 )
@@ -1185,6 +1210,81 @@ fun SpecialCampaignChestTile(
                     else -> TextSecondary
                 },
                 fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
+fun EventStageFiveStarCriteriaBox(
+    earnedStars: Int,
+    bestScore: Int,
+    targetTurns: Int,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val thresholds = remember { PerformanceRatingEngine.thresholdsFor(StoryDifficulty.NORMAL) }
+    val safeTargetTurns = targetTurns.coerceAtLeast(4)
+    val starAccent = if (earnedStars > 0) PerformanceRatingConfig.starAccentColor(earnedStars) else MorphinGold
+
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.55f)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "5-STAR PERFORMANCE CRITERIA",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberCyan,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = buildString {
+                        append("$earnedStars/${PerformanceRatingConfig.MAX_STARS} ★")
+                        if (bestScore > 0) {
+                            append(" • Best $bestScore/${PerformanceRatingConfig.MAX_SCORE}")
+                        }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = starAccent,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (s in 1..PerformanceRatingConfig.MAX_STARS) {
+                    Icon(
+                        imageVector = if (s <= earnedStars) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = null,
+                        tint = if (s <= earnedStars) starAccent else BorderSteel,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "Thresholds: 1★ ≥${thresholds.oneStar} • 2★ ≥${thresholds.twoStar} • 3★ ≥${thresholds.threeStar} • 4★ ≥${thresholds.fourStar} • 5★ ≥${thresholds.fiveStar}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MorphinGold,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Text(
+                text = "Scoring (1000 pts): Victory (${PerformanceRatingConfig.STORY_COMPLETION_MAX}) • Combat & Skills (${PerformanceRatingConfig.STORY_COMBAT_MAX}) • Survival (${PerformanceRatingConfig.STORY_SURVIVAL_MAX}) • Objective (${PerformanceRatingConfig.STORY_OBJECTIVE_MAX}) • Par ≤$safeTargetTurns Turns (${PerformanceRatingConfig.STORY_EFFICIENCY_MAX}) • Clean Bonus (${PerformanceRatingConfig.STORY_BONUS_MAX})",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
             )
         }
     }

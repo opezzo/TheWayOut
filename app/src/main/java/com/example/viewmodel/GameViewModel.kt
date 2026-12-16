@@ -572,6 +572,23 @@ class GameViewModel(
             initialValue = UiState.Loading,
         )
 
+    private val _eventRotationState = MutableStateFlow(
+        com.example.model.EventRotationCatalog.activeRotationFor(),
+    )
+    val eventRotationState: StateFlow<com.example.model.WeeklyEventRotationState> =
+        _eventRotationState.asStateFlow()
+
+    fun refreshEventRotation() {
+        _eventRotationState.value = com.example.model.EventRotationCatalog.activeRotationFor()
+    }
+
+    fun syncEventRotationClock() {
+        viewModelScope.launch {
+            repository.syncServerEventClock()
+            refreshEventRotation()
+        }
+    }
+
     private var lastDashboardWasSuccess = false
 
     init {
@@ -582,6 +599,7 @@ class GameViewModel(
                     lastDashboardWasSuccess = true
                     if (justBecameReady) {
                         drainPendingBattleRewardsInternal(state.data.profile)
+                        syncEventRotationClock()
                     }
                 } else {
                     lastDashboardWasSuccess = false
@@ -990,6 +1008,16 @@ class GameViewModel(
     }
 
     fun canLaunchMission(missionId: String): String? {
+        val rotation = com.example.model.EventRotationCatalog.activeRotationFor()
+        if (_eventRotationState.value.weekIndex != rotation.weekIndex ||
+            _eventRotationState.value.isServerControlled != rotation.isServerControlled
+        ) {
+            _eventRotationState.value = rotation
+        }
+        if (com.example.model.EventRotationCatalog.isMissionBlockedByRotation(missionId, rotation)) {
+            val title = com.example.model.EventRotationCatalog.blockedEventTitleForMission(missionId) ?: "This Event"
+            return "$title is currently rotated out! Returns in a future Monday 00:00 UTC rotation (progress preserved)."
+        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return null
         val actMission = EarthPrimeCampaignCatalog.missionById(missionId)
         if (actMission != null && !EarthPrimeCampaignCatalog.isMissionUnlocked(data.profile, actMission)) {

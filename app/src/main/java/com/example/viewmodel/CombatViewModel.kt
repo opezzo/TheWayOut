@@ -6801,7 +6801,14 @@ class CombatViewModel : ViewModel() {
         equippedSuits: Map<String, String> = activeEquippedSuits,
         equippedAlternateWeapons: Map<String, String> = emptyMap(),
     ): VictoryPresentationSpec {
-        val cleanIds = participatingIds.distinct().ifEmpty { listOf("mmpr_red") }
+        val cleanIds = participatingIds
+            .map { it.trim() }
+            .filter {
+                it.isNotBlank() &&
+                    !it.startsWith("zord_", ignoreCase = true) &&
+                    !it.startsWith("combo_", ignoreCase = true)
+            }
+            .distinct()
         val defs = cleanIds.mapNotNull { GameCatalog.getRangerOrStoryTemplate(it) }
         val names = defs.map { it.name }
         val bySeason = defs.groupBy { it.season }
@@ -6836,6 +6843,7 @@ class CombatViewModel : ViewModel() {
         }
         val formationLabel = when {
             specialTeamTitle != null -> specialTeamTitle
+            cleanIds.isEmpty() -> "MISSION VICTORY"
             cleanIds.size == 1 -> "SOLO HERO SPOTLIGHT"
             cleanIds.size == 2 -> "DUO STRIKE FORMATION"
             cleanIds.size == 3 -> "TRIAD V-FORMATION"
@@ -6876,14 +6884,23 @@ class CombatViewModel : ViewModel() {
         val state = _battleState.value ?: return
         val cfg = activeBattleConfig ?: return
         val victoryPresentation = if (victory) {
-            val survivingRangerIds = if (!state.inZordPhase) {
+            val participatingRangerIds = buildList {
+                state.participatingSquadIds.forEach { id ->
+                    if (id.isNotBlank() && !id.startsWith("zord_", ignoreCase = true) && !id.startsWith("combo_", ignoreCase = true)) {
+                        add(id)
+                    }
+                }
                 state.allies
-                    .filter { !it.isZord && !it.isMegazord && it.isAlive }
-                    .map { it.id }
-                    .ifEmpty { state.participatingSquadIds.ifEmpty { activeSquadIds } }
-            } else {
-                state.participatingSquadIds.ifEmpty { activeSquadIds }
-            }
+                    .filter { !it.isZord && !it.isMegazord }
+                    .forEach { ally -> if (ally.id.isNotBlank()) add(ally.id) }
+                if (isEmpty()) {
+                    activeSquadIds.forEach { id ->
+                        if (id.isNotBlank() && !id.startsWith("zord_", ignoreCase = true) && !id.startsWith("combo_", ignoreCase = true)) {
+                            add(id)
+                        }
+                    }
+                }
+            }.distinct()
             val liveEquippedSuits = buildMap {
                 putAll(activeEquippedSuits)
                 state.allies.forEach { ally ->
@@ -6902,7 +6919,7 @@ class CombatViewModel : ViewModel() {
                 }
             }
             buildVictoryPresentationSpec(
-                participatingIds = survivingRangerIds,
+                participatingIds = participatingRangerIds,
                 cfg = cfg,
                 equippedSuits = liveEquippedSuits,
                 equippedAlternateWeapons = liveEquippedAltWeapons,
@@ -6943,6 +6960,11 @@ class CombatViewModel : ViewModel() {
                 val breakdown = PerformanceRatingEngine.evaluateStoryMission(
                     StoryScoringInput(
                         activityType = when {
+                            com.example.model.SpecialCampaignCatalog.isPermanentPostActMissionId(m.id) ->
+                                ActivityRatingType.PERMANENT_EVENT
+                            com.example.model.SpecialCampaignCatalog.isLimitedRotatingEventMissionId(m.id) ||
+                                com.example.model.MaterialFarmingCatalog.isDailyLimitedFarmingMission(m.id) ->
+                                ActivityRatingType.LIMITED_EVENT
                             m.isZordMission -> ActivityRatingType.ZORD_BATTLE
                             m.enemies.any { it.tier == OpponentTier.BOSS } -> ActivityRatingType.STORY_BOSS
                             else -> ActivityRatingType.STORY_MISSION

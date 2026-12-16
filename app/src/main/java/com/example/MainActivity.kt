@@ -879,8 +879,10 @@ private fun RangerSagaShell(
                                         )
                                     }
                                     composable<EventsRoute> {
+                                        val eventRotationState by viewModel.eventRotationState.collectAsStateWithLifecycle()
                                         DisposableEffect(Unit) {
                                             viewModel.onEnterMenuScope(UiMenuScope.COLOR_CRYSTALS)
+                                            viewModel.syncEventRotationClock()
                                             onDispose {
                                                 viewModel.onExitMenuScope(UiMenuScope.COLOR_CRYSTALS)
                                             }
@@ -901,6 +903,7 @@ private fun RangerSagaShell(
                                             onClaimAllChapterChests = viewModel::claimAllChapterStarChests,
                                             colorCrystalsSession = tabSessionState.colorCrystals,
                                             onUpdateColorCrystalsSession = viewModel::updateColorCrystalsTabSession,
+                                            rotationState = eventRotationState,
                                         )
                                     }
                                     composable<TerraVentureRoute> {
@@ -1415,7 +1418,37 @@ private fun RangerSagaShell(
             LaunchedEffect(resultSummary, resolvedBattleInstanceId) {
                 val summary = resultSummary ?: return@LaunchedEffect
                 if (!viewModel.presentationDirector.hasActiveOrCompletedBattleResult(resolvedBattleInstanceId)) {
-                    val leadRangerId = activeBattle.allies.firstOrNull { !it.isZord }?.id
+                    val resolvedEnvId = com.example.combat.battlefield.BattlefieldEnvironmentRegistry
+                        .resolveForBattleState(activeBattle)
+                        .id
+                    val battleParticipatingIds = summary.victoryPresentation?.participatingRangerIds
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: activeBattle.participatingSquadIds
+                            .filter { it.isNotBlank() && !it.startsWith("zord_", ignoreCase = true) && !it.startsWith("combo_", ignoreCase = true) }
+                            .ifEmpty {
+                                activeBattle.allies
+                                    .filter { !it.isZord && !it.isMegazord }
+                                    .map { it.id }
+                            }
+                            .distinct()
+                    val survivedIds = activeBattle.allies
+                        .filter { !it.isZord && !it.isMegazord && it.isAlive }
+                        .map { it.id }
+                        .toSet()
+                    val liveEquippedSuits = buildMap {
+                        summary.victoryPresentation?.equippedSuits?.let { putAll(it) }
+                        activeBattle.allies.forEach { ally ->
+                            ally.suitFormId?.takeIf { it.isNotBlank() }?.let { put(ally.id, it) }
+                        }
+                    }
+                    val liveAltWeapons = buildMap {
+                        summary.victoryPresentation?.equippedAlternateWeapons?.let { putAll(it) }
+                        activeBattle.allies.forEach { ally ->
+                            ally.equippedAlternateWeaponId.takeIf { it.isNotBlank() }?.let { put(ally.id, it) }
+                        }
+                    }
+                    val leadRangerId = battleParticipatingIds.firstOrNull()
+                        ?: activeBattle.allies.firstOrNull { !it.isZord && !it.isMegazord }?.id
                     val enqueued = viewModel.presentationDirector.enqueue(
                         com.example.ui.presentation.PresentationEventAdapters.forAuthoritativeBattleResult(
                             summary = summary,
@@ -1426,6 +1459,12 @@ private fun RangerSagaShell(
                             towerAdvanceError = towerOutcomeError,
                             onAdvanceTowerFloor = handleNextTowerFloor,
                             onContinue = handleExitBattle,
+                            environmentId = resolvedEnvId,
+                            participatingRangerIds = battleParticipatingIds,
+                            survivedRangerIds = survivedIds,
+                            equippedSuits = liveEquippedSuits,
+                            equippedAlternateWeapons = liveAltWeapons,
+                            turnsTaken = activeBattle.turnNumber,
                         ),
                     )
                     useLegacyResultFallback = !enqueued &&
