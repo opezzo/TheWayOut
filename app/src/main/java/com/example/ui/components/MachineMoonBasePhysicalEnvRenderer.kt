@@ -121,7 +121,7 @@ object MachineMoonBasePhysicalEnvRenderer {
         val p0 = Offset(size.width * link.fromX, size.height * link.fromY)
         val pEnd = Offset(size.width * link.toX, size.height * link.toY)
         val hasElbow = link.elbowX != null && link.elbowY != null
-        val pMid = if (hasElbow) Offset(size.width * link.elbowX!!, size.height * link.elbowY!!) else null
+        val pMid = if (hasElbow) Offset(size.width * link.elbowX, size.height * link.elbowY) else null
 
         val pipeWidth = when (link.flowKind) {
             ConduitFlowKind.STEAM_PIPE -> 7.5f

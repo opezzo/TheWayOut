@@ -329,13 +329,13 @@ fun ExpeditionPixelSceneCanvas(
                             } else {
                                 null
                             }
-                            val zordPhase = if (deployedZordHasHd && deployedZordHdPkg != null && hdZordState != null) {
+                            val zordPhase = if (deployedZordHasHd && hdZordState != null) {
                                 if (motion.zordIsTurboRush) {
                                     motion.zordBurstPhase
                                 } else {
                                     ExpeditionBannerMotionClock.harmonicSequenceLoopPhase(
                                         elapsedMs = elapsedMs,
-                                        sequenceDurationMs = deployedZordHdPkg.sequenceFor(hdZordState)?.totalDurationMs,
+                                        sequenceDurationMs = deployedZordHdPkg.sequenceFor(hdZordState).totalDurationMs,
                                         staggerFraction = 0.19f,
                                         fallbackLoopPhase = scrollPhase,
                                     )
@@ -378,13 +378,13 @@ fun ExpeditionPixelSceneCanvas(
                         } else {
                             null
                         }
-                        val featuredPhase = if (featuredHasHd && featuredHdPkg != null && featuredHdState != null) {
+                        val featuredPhase = if (featuredHasHd && featuredHdState != null) {
                             if (motion.featuredIsSkirmishBurst) {
                                 motion.featuredBurstPhase
                             } else {
                                 ExpeditionBannerMotionClock.harmonicSequenceLoopPhase(
                                     elapsedMs = elapsedMs,
-                                    sequenceDurationMs = featuredHdPkg.sequenceFor(featuredHdState)?.totalDurationMs,
+                                    sequenceDurationMs = featuredHdPkg.sequenceFor(featuredHdState).totalDurationMs,
                                     staggerFraction = 0.08f,
                                     fallbackLoopPhase = scrollPhase,
                                 )
@@ -418,7 +418,7 @@ fun ExpeditionPixelSceneCanvas(
                         )
 
                         // 5. Player-Deployed Assisting Ranger (Center stage with smooth signature weapon skirmish)
-                        val deployedAnchor = if (isDeployed && deployedRangerId != null && layout.deployedCenter != null) {
+                        val deployedAnchor = if (isDeployed && layout.deployedCenter != null) {
                             val lungeShift = motion.deployedBurstEnvelope * px * 2.0f
                             val center = Offset(
                                 x = layout.deployedCenter.x + lungeShift,
@@ -438,13 +438,13 @@ fun ExpeditionPixelSceneCanvas(
                             } else {
                                 null
                             }
-                            val deployedPhase = if (deployedHasHd && deployedHdPkg != null && deployedHdState != null) {
+                            val deployedPhase = if (deployedHasHd && deployedHdState != null) {
                                 if (motion.deployedIsSkirmishBurst) {
                                     motion.deployedBurstPhase
                                 } else {
                                     ExpeditionBannerMotionClock.harmonicSequenceLoopPhase(
                                         elapsedMs = elapsedMs,
-                                        sequenceDurationMs = deployedHdPkg.sequenceFor(deployedHdState)?.totalDurationMs,
+                                        sequenceDurationMs = deployedHdPkg.sequenceFor(deployedHdState).totalDurationMs,
                                         staggerFraction = 0.37f,
                                         fallbackLoopPhase = scrollPhase,
                                     )

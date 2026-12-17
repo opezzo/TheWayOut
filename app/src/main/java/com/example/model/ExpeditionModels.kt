@@ -485,7 +485,7 @@ object ZordPartnershipCatalog {
         }
         val def = byZordId[zordId]
         val matched = def != null && def.designatedRangerId == rangerId
-        return if (matched && def != null) {
+        return if (matched) {
             ZordExpeditionPartnershipResult(
                 isActive = true,
                 definition = def,

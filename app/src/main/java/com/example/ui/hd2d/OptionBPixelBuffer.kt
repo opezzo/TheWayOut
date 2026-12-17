@@ -39,7 +39,7 @@ class OptionBPixelCanvas(
         pixels.fill(0)
     }
 
-    inline fun inBounds(x: Int, y: Int): Boolean = x in 0 until width && y in 0 until height
+    fun inBounds(x: Int, y: Int): Boolean = x in 0 until width && y in 0 until height
 
     fun getPx(x: Int, y: Int): Int = if (inBounds(x, y)) pixels[y * width + x] else 0
 

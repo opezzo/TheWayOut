@@ -2664,7 +2664,7 @@ object PixelCombatLiveIntegration {
         // 4. Upward Rising Accent Embers / Scan Lines
         for (i in 0 until 3) {
             val emberProgress = (phase * 1.8f + i * 0.33f) % 1.0f
-            val emberX = cx + ((i - 1f) * 10f * scale) + sin(emberProgress * 6.28f).toFloat() * 3f
+            val emberX = cx + ((i - 1f) * 10f * scale) + sin(emberProgress * 6.28f) * 3f
             val emberY = (cy + 20f * scale) - emberProgress * (42f * scale)
             val emberAlpha = (1f - emberProgress).coerceIn(0f, 1f) * 0.85f
             PixelVfxRasterizer.dot(buffer, emberX, emberY, primaryColor, emberAlpha)

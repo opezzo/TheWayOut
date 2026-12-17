@@ -1530,8 +1530,6 @@ object HdPixelVfxCanvasRenderer {
         VfxRenderPattern.MEGAZORD_COLOSSAL_SLASH,
         VfxRenderPattern.MEGAZORD_FINISHER_BEAM,
         -> true
-
-        else -> false
     }
 
     /**
@@ -1898,7 +1896,7 @@ object HdPixelVfxCanvasRenderer {
                 created
             }
             orch.addEffect(fx)
-            if (updatedKeys.add(compositeKey) && fx is com.example.combat.vfx.pixel.PixelVfxCompositeEffectInstance) {
+            if (updatedKeys.add(compositeKey)) {
                 fx.primaryArgb = primArg
                 fx.secondaryArgb = secArg
                 fx.elementPrimaryArgb = elemPrimArg

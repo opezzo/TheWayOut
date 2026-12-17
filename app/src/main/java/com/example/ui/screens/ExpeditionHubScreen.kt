@@ -1294,7 +1294,7 @@ private fun ExpeditionCompletionReportDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                report.performanceBreakdown?.categories?.take(4)?.let { cats ->
+                report.performanceBreakdown.categories.take(4).let { cats ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),

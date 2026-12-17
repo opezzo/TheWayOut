@@ -39,7 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.window.Dialog
 import com.example.model.ProfileCatalog
@@ -1525,7 +1525,7 @@ fun ZordAuraSelectorDialog(
                     }
                 }
 
-                Divider(color = BorderSteel.copy(alpha = 0.5f), thickness = 1.dp)
+                HorizontalDivider(color = BorderSteel.copy(alpha = 0.5f), thickness = 1.dp)
 
                 // Scrollable list of auras
                 LazyColumn(

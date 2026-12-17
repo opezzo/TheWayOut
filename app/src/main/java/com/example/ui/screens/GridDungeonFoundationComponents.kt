@@ -856,7 +856,7 @@ fun CrossFloorConnectionsCard(
                                     fontWeight = FontWeight.Bold,
                                     color = RangerCrimson,
                                 )
-                            } else if (!keyOk && link.requiredKeyItemId != null) {
+                            } else if (!keyOk) {
                                 val keyName = DungeonBoundItemCatalog.byId(link.requiredKeyItemId)?.name ?: link.requiredKeyItemId
                                 Text(
                                     text = "LOCKED: Requires $keyName.",

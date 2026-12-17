@@ -166,7 +166,7 @@ fun TowerBladeAmbientBackdrop(
             seeds.forEachIndexed { idx, fx ->
                 val t = (particlePhase + idx * 0.17f) % 1f
                 val y = h * (1.0f - t)
-                val x = w * fx + sin((t * 2f * PI + idx).toDouble()).toFloat() * 8f
+                val x = w * fx + sin(t * 2f * PI + idx).toFloat() * 8f
                 val alpha = sin(t * PI).toFloat().coerceIn(0f, 1f) * 0.34f
                 val col = if (idx % 2 == 0) style.accentColor else style.secondaryAccent
                 drawCircle(
@@ -746,7 +746,7 @@ private fun DrawScope.drawWolfPagodaVfx(phase: Float, pulse: Float) {
     // Rising spirit wisps & violet embers
     for (i in 0 until 8) {
         val t = (phase + i * 0.125f) % 1f
-        val x = w * (0.08f + (i * 0.12f)) + sin((t * 2f * PI + i).toDouble()).toFloat() * 10f
+        val x = w * (0.08f + (i * 0.12f)) + sin(t * 2f * PI + i).toFloat() * 10f
         val y = h * (0.82f - t * 0.68f)
         val a = sin(t * PI).toFloat().coerceIn(0f, 1f) * 0.72f
         val col = if (i % 2 == 0) ShadowViolet else CyberCyan
@@ -761,7 +761,7 @@ private fun DrawScope.drawGoldZeoPyramidVfx(phase: Float, pulse: Float) {
     // Radiant Triforian golden pyramid sunbeams sweeping from the upper-center spire
     val apex = Offset(w * 0.54f, h * 0.14f)
     for (i in 0 until 3) {
-        val sweep = sin((phase * 2f * PI + i * 2.1).toDouble()).toFloat()
+        val sweep = sin(phase * 2f * PI + i * 2.1).toFloat()
         val targetX = w * (0.18f + i * 0.32f) + sweep * w * 0.08f
         val beamPath = Path().apply {
             moveTo(apex.x, apex.y)
@@ -857,7 +857,7 @@ private fun DrawScope.drawLordZeddCitadelVfx(
     // 3 Orbiting Modifier Resonance Orbs visualizing Lord Zedd's armed challenge seals
     val orbCenter = Offset(w * 0.68f, h * 0.36f)
     for (i in 0 until 3) {
-        val angle = (phase * 2f * PI + i * (2f * PI / 3f)).toDouble()
+        val angle = phase * 2f * PI + i * (2f * PI / 3f)
         val ox = orbCenter.x + cos(angle).toFloat() * 24f
         val oy = orbCenter.y + sin(angle).toFloat() * 11f
         val armed = i < armedModifierCount
@@ -883,7 +883,7 @@ private fun DrawScope.drawLordZeddCitadelVfx(
     // Rising crimson cinders
     for (i in 0 until 8) {
         val t = (phase + i * 0.13f) % 1f
-        val x = w * (0.10f + i * 0.11f) + sin((t * 3f * PI + i).toDouble()).toFloat() * 8f
+        val x = w * (0.10f + i * 0.11f) + sin(t * 3f * PI + i).toFloat() * 8f
         val y = h * (0.84f - t * 0.68f)
         val a = sin(t * PI).toFloat().coerceIn(0f, 1f) * 0.76f
         val col = if (allThreeArmed && i % 2 == 0) MorphinGold else RangerCrimson
@@ -912,7 +912,7 @@ private fun DrawScope.drawGalaxyStratoforceVfx(phase: Float, pulse: Float) {
 
     for (i in 0 until 8) {
         val t = (phase + i * 0.125f) % 1f
-        val x = w * (0.08f + i * 0.115f) + sin((t * 2f * PI + i).toDouble()).toFloat() * 9f
+        val x = w * (0.08f + i * 0.115f) + sin(t * 2f * PI + i).toFloat() * 9f
         val y = h * (0.84f - t * 0.68f)
         val a = sin(t * PI).toFloat().coerceIn(0f, 1f) * 0.75f
         val col = when (i % 3) {
@@ -960,7 +960,7 @@ private fun DrawScope.drawAstroStarlightDuoVfx(phase: Float, pulse: Float) {
 
     for (i in 0 until 9) {
         val t = (phase + i * 0.11f) % 1f
-        val x = w * (0.07f + i * 0.105f) + sin((t * 2f * PI + i).toDouble()).toFloat() * 8f
+        val x = w * (0.07f + i * 0.105f) + sin(t * 2f * PI + i).toFloat() * 8f
         val y = h * (0.84f - t * 0.68f)
         val a = sin(t * PI).toFloat().coerceIn(0f, 1f) * 0.78f
         val col = when (i % 3) {

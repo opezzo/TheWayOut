@@ -183,7 +183,7 @@ fun Hd2dRangerHelmetArtwork(
                 y = h * (if (compact) 0.50f else 0.44f) - bobOffsetPx,
             )
 
-            if (approvedBustBitmap != null && approvedBustRes != null) {
+            if (approvedBustBitmap != null) {
                 val bounds = ApprovedRangerArtworkRegistry.helmetBoundsFor(approvedBustRes)
                 val targetHeightFraction = if (compact) 0.79f else 0.71f
                 val maxWidthFraction = if (compact) 0.88f else 0.80f

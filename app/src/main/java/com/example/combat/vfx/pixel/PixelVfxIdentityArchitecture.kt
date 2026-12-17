@@ -682,7 +682,7 @@ object VfxVisualIdentityResolver {
 
         val useFormColors = formProfile != null && formProfile.profileId != "form_legend_super"
         val primary = abilityOverride?.primaryColor
-            ?: (if (useFormColors) formProfile?.primaryColor else null)
+            ?: (if (useFormColors) formProfile.primaryColor else null)
             ?: altWeaponProfile?.primaryColor
             ?: charProfile?.primaryColor
             ?: mechaProfile?.primaryColor
@@ -690,7 +690,7 @@ object VfxVisualIdentityResolver {
             ?: elemPrimary
             ?: base.primaryColor
         val secondary = abilityOverride?.secondaryColor
-            ?: (if (useFormColors) formProfile?.secondaryColor else null)
+            ?: (if (useFormColors) formProfile.secondaryColor else null)
             ?: altWeaponProfile?.secondaryColor
             ?: charProfile?.secondaryColor
             ?: mechaProfile?.secondaryColor
@@ -711,7 +711,7 @@ object VfxVisualIdentityResolver {
             else -> base.particleShape
         }
         val shape = abilityOverride?.particleShape
-            ?: (if (useFormColors) formProfile?.particleShape else null)
+            ?: (if (useFormColors) formProfile.particleShape else null)
             ?: altWeaponProfile?.particleShape
             ?: charProfile?.particleShape
             ?: mechaProfile?.particleShape

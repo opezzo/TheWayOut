@@ -1314,12 +1314,12 @@ fun CombatStageCanvas(
                     val rangerPose = when {
                         isHit -> Hd2dRangerAnimPose.HIT
                         isAttacking -> when {
-                            vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
-                                vfx?.abilityEffectType == AbilityEffectType.HEAL -> Hd2dRangerAnimPose.ATTACK_SUPPORT
-                            vfx?.kind == VfxKind.SPECIAL || vfx?.kind == VfxKind.GRID_POWER ||
-                                vfx?.kind == VfxKind.WEAPON_ABILITY || vfx?.kind == VfxKind.ULTIMATE ||
-                                vfx?.kind == VfxKind.COMBO -> Hd2dRangerAnimPose.ATTACK_SPECIAL
-                            vfx?.kind == VfxKind.PHYSICAL -> Hd2dRangerAnimPose.ATTACK_RANGED
+                            vfx.abilityEffectType == AbilityEffectType.SHIELD ||
+                                vfx.abilityEffectType == AbilityEffectType.HEAL -> Hd2dRangerAnimPose.ATTACK_SUPPORT
+                            vfx.kind == VfxKind.SPECIAL || vfx.kind == VfxKind.GRID_POWER ||
+                                vfx.kind == VfxKind.WEAPON_ABILITY || vfx.kind == VfxKind.ULTIMATE ||
+                                vfx.kind == VfxKind.COMBO -> Hd2dRangerAnimPose.ATTACK_SPECIAL
+                            vfx.kind == VfxKind.PHYSICAL -> Hd2dRangerAnimPose.ATTACK_RANGED
                             else -> Hd2dRangerAnimPose.ATTACK_MELEE
                         }
                         isActing -> Hd2dRangerAnimPose.SELECTED
@@ -1329,11 +1329,11 @@ fun CombatStageCanvas(
                         isHit -> com.example.ui.hd2d.RangerAnimCategory.DAMAGE_REACTION
                         isMoving -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
                         isAttacking -> when {
-                            vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
-                                vfx?.abilityEffectType == AbilityEffectType.HEAL -> com.example.ui.hd2d.RangerAnimCategory.DEFENSIVE_REACTION
-                            vfx?.kind == VfxKind.WEAPON_ABILITY -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
-                            vfx?.kind == VfxKind.SPECIAL || vfx?.kind == VfxKind.ULTIMATE ||
-                                vfx?.kind == VfxKind.COMBO -> com.example.ui.hd2d.RangerAnimCategory.SIGNATURE_ATTACK
+                            vfx.abilityEffectType == AbilityEffectType.SHIELD ||
+                                vfx.abilityEffectType == AbilityEffectType.HEAL -> com.example.ui.hd2d.RangerAnimCategory.DEFENSIVE_REACTION
+                            vfx.kind == VfxKind.WEAPON_ABILITY -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
+                            vfx.kind == VfxKind.SPECIAL || vfx.kind == VfxKind.ULTIMATE ||
+                                vfx.kind == VfxKind.COMBO -> com.example.ui.hd2d.RangerAnimCategory.SIGNATURE_ATTACK
                             else -> com.example.ui.hd2d.RangerAnimCategory.BASIC_ATTACK
                         }
                         isActing -> com.example.ui.hd2d.RangerAnimCategory.SELECTION
@@ -1353,8 +1353,8 @@ fun CombatStageCanvas(
                             isAttacking = isAttacking,
                             isHit = isHit,
                             inCombat = true,
-                            vfxKind = if (isAttacking) vfx?.kind else null,
-                            abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            vfxKind = if (isAttacking) vfx.kind else null,
+                            abilityName = if (isAttacking) (vfx.abilityName ?: vfx.bannerTitle) else null,
                             rangerId = unit.id,
                         )
                     } else {
@@ -1371,7 +1371,7 @@ fun CombatStageCanvas(
                             isDefeat = !unit.isAlive,
                             inCombat = true,
                             zordAttackType = if (isAttacking) state.lastZordAttackType else null,
-                            abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            abilityName = if (isAttacking) (vfx.abilityName ?: vfx.bannerTitle) else null,
                             zordId = unit.id,
                         )
                     } else {
@@ -1398,7 +1398,7 @@ fun CombatStageCanvas(
                         hasHdPackage = hasHdPkg,
                     )
                     val isRangerBlockingOrParrying = !unit.isZord && isAttacking &&
-                        (vfx?.abilityEffectType == AbilityEffectType.SHIELD || vfx?.abilityEffectType == AbilityEffectType.HEAL)
+                        (vfx.abilityEffectType == AbilityEffectType.SHIELD || vfx.abilityEffectType == AbilityEffectType.HEAL)
                     if (isAttacking && kotlin.math.abs(pos.x - entry.basePos.x) > 18f && p in 0.12f..0.70f) {
                         val lungeDelta = pos - entry.basePos
                         val ghost1Pos = Offset(pos.x - lungeDelta.x * 0.32f, pos.y)
@@ -1517,7 +1517,7 @@ fun CombatStageCanvas(
                             isBracing = unit.isBracing || isSelfUtility,
                             isDefeat = !unit.isAlive,
                             inCombat = true,
-                            abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            abilityName = if (isAttacking) (vfx.abilityName ?: vfx.bannerTitle) else null,
                             zordId = unit.id,
                         )
                     } else {
@@ -1534,18 +1534,18 @@ fun CombatStageCanvas(
                             isAttacking = isAttacking,
                             isGiant = unit.isGiant,
                             isBoss = unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS ||
-                                enemyHdPkg?.entityClass == com.example.ui.hd2d.anim.HdEntityClass.BOSS,
+                                enemyHdPkg.entityClass == com.example.ui.hd2d.anim.HdEntityClass.BOSS,
                             isExposed = unit.isExposed,
                             isStaggered = unit.isStaggered,
                             isGuarding = unit.isGuarding || unit.isBracing || unit.barrierShieldHp > 0 || isSelfUtility,
                             isAngryEarSparks = isMondoAngryNow,
-                            isPhaseTransition = isAttacking && vfx?.kind == VfxKind.BOSS_PHASE_SHIFT,
+                            isPhaseTransition = isAttacking && vfx.kind == VfxKind.BOSS_PHASE_SHIFT,
                             hasActiveBombFuse = hasBombForUnit,
                             hasShieldTether = !unit.shieldTetherTargetId.isNullOrBlank(),
                             activeIntentType = unit.activeIntent?.type,
                             enemyAnimCue = unit.enemyAnimCue,
-                            vfxKind = if (isAttacking) vfx?.kind else null,
-                            abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            vfxKind = if (isAttacking) vfx.kind else null,
+                            abilityName = if (isAttacking) (vfx.abilityName ?: vfx.bannerTitle) else null,
                             inCombat = true,
                         )
                     } else {

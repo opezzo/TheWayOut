@@ -130,7 +130,7 @@ class MachineMoonBaseAuditRegressionTest {
             assertEquals("Floor $floor room ${room.id} must have 2 assisting mobs", 2, assistingMobs.size)
             assistingMobs.forEach { mob ->
                 assertEquals("Assisting mob ${mob.id} must be MINOR tier", OpponentTier.MINOR, mob.tier)
-                assertFalse("Assisting mob ${mob.name} must not contain boss name", mob.name.contains(room.bossDef!!.name, ignoreCase = true))
+                assertFalse("Assisting mob ${mob.name} must not contain boss name", mob.name.contains(room.bossDef.name, ignoreCase = true))
                 val codexKey = CombatCodexCatalog.normalizeCodexKey(mob.id, mob.name)
                 assertFalse("Assisting mob ${mob.id} resolved to boss codexKey=$codexKey", codexKey in bossCodexKeys)
                 val spritePkg = HdSpriteAnimationRegistry.resolveEnemyPackage(mob.id, mob.name)
@@ -217,7 +217,7 @@ class MachineMoonBaseAuditRegressionTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val startState = vm.battleState.value!!
-        val bossIdx = startState.enemies.indexOfFirst { it.id == floor1Room.bossDef!!.id }
+        val bossIdx = startState.enemies.indexOfFirst { it.id == floor1Room.bossDef.id }
         val escortIdx = startState.enemies.indexOfFirst { it.enemyTier != OpponentTier.BOSS }
         assertTrue(bossIdx >= 0 && escortIdx >= 0)
         val bossInitialHp = startState.enemies[bossIdx].hp
@@ -281,7 +281,7 @@ class MachineMoonBaseAuditRegressionTest {
         testDispatcher.scheduler.advanceUntilIdle()
         val vulnerableState = vm.battleState.value!!
         assertFalse("Klank & Orbus must now be vulnerable", vulnerableState.machineBossState!!.isBossInvulnerable)
-        assertEquals(BossDamagePhaseState.VULNERABLE_DAMAGE_PHASE, vulnerableState.machineBossState!!.damagePhaseState)
+        assertEquals(BossDamagePhaseState.VULNERABLE_DAMAGE_PHASE, vulnerableState.machineBossState.damagePhaseState)
         assertFalse(vulnerableState.enemies[bossIdx].isBossInvulnerable)
 
         // Attack vulnerable boss cleanly with guaranteed-available attack moves (handle occasional evasion roll)

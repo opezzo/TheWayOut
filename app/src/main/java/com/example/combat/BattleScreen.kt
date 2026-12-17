@@ -1021,7 +1021,7 @@ fun RangerCommandDeck(
             androidx.compose.animation.AnimatedVisibility(visible = !isMoveTrayCollapsed) {
             if (activeMoves.size >= 3) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.5.dp)) {
-                    if (modeChangeSpec != null && activeUnit != null) {
+                    if (modeChangeSpec != null) {
                         ModeChangeCommandBar(
                             spec = modeChangeSpec,
                             availableSpecs = modeChangeOptions.ifEmpty { listOf(modeChangeSpec) },
@@ -1778,7 +1778,7 @@ fun ZordCommandDeck(
                     activeZord.deployedFromCarrierId != null ||
                     carrierUltCtx != null
                 )
-            if (showCarrierBar && activeZord != null && carrierSpec != null) {
+            if (showCarrierBar) {
                 val canDeploy = canAct && CarrierBattleEngine.canDeployFromCarrier(activeZord)
                 val canRetreat = canAct && CarrierBattleEngine.canRetreatDeployedZord(state.allies, activeZord)
                 val canCarrierUlt = canAct && CarrierBattleEngine.canExecuteCarrierAssistedUltimate(state.allies, activeZord)
@@ -4888,7 +4888,7 @@ fun BattleResultOverlay(
                 if (canAdvanceNextTowerFloor) {
                     val nextFloorNum = summary.completedTowerFloor + 1
                     Button(
-                        onClick = { onNextTowerFloor?.invoke() },
+                        onClick = { onNextTowerFloor.invoke() },
                         enabled = !isAdvancingTowerFloor,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = DragonEmerald,

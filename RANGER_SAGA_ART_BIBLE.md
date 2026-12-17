@@ -187,3 +187,55 @@ All Battle Towers use the unified **Xbox 360 Slim Blades** horizontal dashboard 
    - **Floors & Checkpoints**: `100 Floors • Saved Checkpoints Every 10 Floors`
    - **Featured Ranger**: `"overdrive_blue"` (Dax Lo — Blue Operation Overdrive Ranger)
    - **Blade Palette**: Cobalt Overdrive Blue (`#2563EB`) primary accent, Sonic Rotor Cyan (`#38BDF8`) secondary accent, Deep Gyro-Hangar Navy (`#0B1D3A` → `#081326` → `#050B16`) body gradient.
+
+---
+
+## 8. Ranger Animation & Character Identity Standards (Mandatory Quality Standard)
+
+### 1. Core Principle: Every Ranger Must Feel Like Themselves
+- Ranger animations must faithfully represent the individual character, their fighting style, personality, weapons, abilities, and established combat identity.
+- Animations must never be treated as interchangeable movements that can simply be assigned to different Rangers.
+- A Ranger's animation set must be recognizable through movement and choreography alone, even with VFX turned completely off.
+
+### 2. Character-Specific Choreography
+- Every Ranger requires choreography designed around their established moveset and fighting style:
+  - Established fighting style, normal combat stance, signature attacks/techniques, characteristic movement & body language, primary and secondary weapons, per-move weapon requirements, physical handling/transitions between weapons, and distinctive ultimates.
+- Basic attacks, weapon attacks, unique abilities, Grid Power attacks, and ultimate abilities must each reflect the actual Ranger's fighting identity—never generic choreography copied from another Ranger just because two weapons share a category.
+
+### 3. Weapon Accuracy, Grip & Attack Requirements
+- Every attack and animation must show the exact weapon(s) required for that move—matching weapon identity, weapon count, correct hand assignment, natural grip/finger placement, wrist/forearm/elbow/shoulder alignment, and continuous weapon-to-hand attachment.
+- Zero floating, sliding, duplicated, disconnected, or clipping weapons.
+- Transitions between unarmed/melee/blaster/mode/ultimate must feel physically believable; sheathed weapons, holsters, scabbards, and stored equipment must match current equipped/drawn state (e.g., an empty scabbard must never display a duplicated weapon hilt while that weapon is drawn in hand).
+
+### 4. Idle, Movement & Character Personality
+- Every Ranger's `STANDARD_IDLE`, `BATTLE_IDLE`, `HIT_REACTION`, `DEFEAT`, and `VICTORY` must express their personality through stance, weight distribution, guard position, breathing cadence, cape/equipment response, and demeanor—distinct per Ranger.
+
+### 5. Full-Body Articulation & Physical Continuity
+- Animations must exhibit full-body articulation (head, shoulders, arms, elbows, wrists, torso, hips, knees, legs, feet weight transfer, weapon follow-through, cape/armor).
+- Static cutouts shifted between frames, frozen limbs, disconnected weapons, floating feet, or rotate/scale-only motion are strictly prohibited.
+
+### 6. Six-Stage Attack Choreography Structure
+- Attack sequences must progress clearly through six stages:
+  1. **Preparation**
+  2. **Anticipation**
+  3. **Execution**
+  4. **Impact / Discharge**
+  5. **Follow-Through**
+  6. **Recovery**
+- Each distinct attack must feature distinct physical movement rather than changing only VFX, color, or direction.
+
+### 7. Animation and VFX Separation
+- `PixelVfxEngine` VFX enhances performance and must never substitute for swings, punches, kicks, aiming, firing recoil, weapon transitions, or body choreography.
+- Every attack, stance, hit, victory, and defeat must read clearly with VFX disabled; impact/muzzle VFX must align cleanly with physical contact or barrel discharge frames.
+
+### 8. Reference Accuracy Before Production
+- Always inspect show references before creating or revising Ranger animations, distinguishing canonical inventory vs equipped weapons vs temporary/per-move weapons.
+- Rangers must remain **fully suited and helmeted** at all times; civilian or morphing animations are strictly excluded.
+
+### 9. Individual Ranger Animation Approval
+- *"A technically passing animation is not automatically an approved animation."*
+- Every Ranger is evaluated individually for: recognizable identity without VFX, per-move weapon accuracy, natural hand attachment & weapon transitions, full-body grounded articulation, distinct 6-stage attack choreography, personality-driven idle/victory/defeat, zero clipping/duplication, and visual clarity across `1×`, `2×`, and `3×` combat speeds.
+
+### 10. Final Standard
+- Animations must never simply fulfill frame counts or act as vehicles for VFX; every completed Ranger moves, handles weapons, fights, recovers, and celebrates authentically as that exact character.
+

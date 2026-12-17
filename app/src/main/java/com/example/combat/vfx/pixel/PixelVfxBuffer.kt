@@ -40,13 +40,13 @@ class PixelVfxBuffer(var width: Int, var height: Int) {
         pixels.fill(color)
     }
 
-    inline fun setPixel(x: Int, y: Int, color: Int) {
+    fun setPixel(x: Int, y: Int, color: Int) {
         if (x in 0 until width && y in 0 until height) {
             pixels[y * width + x] = color
         }
     }
 
-    inline fun getPixel(x: Int, y: Int): Int {
+    fun getPixel(x: Int, y: Int): Int {
         return if (x in 0 until width && y in 0 until height) {
             pixels[y * width + x]
         } else {

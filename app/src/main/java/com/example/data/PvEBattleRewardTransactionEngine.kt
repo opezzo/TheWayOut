@@ -200,7 +200,7 @@ object PvEBattleRewardTransactionEngine {
             )
         }
         val isDailyFarm = !missionId.isNullOrBlank() && MaterialFarmingCatalog.isDailyLimitedFarmingMission(missionId)
-        val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(liveProfile, missionId!!, todayKey)) &&
+        val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(liveProfile, missionId, todayKey)) &&
             postEventUnlocked && zordShardFarmUnlocked
 
         val effCoins = if (dailyFarmAllowed) req.coinsDelta else 0
@@ -281,8 +281,8 @@ object PvEBattleRewardTransactionEngine {
                 }
                 if (actForChallenges != null) {
                     val simulatedProfile = liveProfile.copy(
-                        missionStars = updatedMissionStars ?: liveProfile.missionStars,
-                        activityBestStars = updatedActivityBestStars ?: liveProfile.activityBestStars,
+                        missionStars = updatedMissionStars,
+                        activityBestStars = updatedActivityBestStars,
                         completedActChallenges = updatedCompletedActChallenges ?: liveProfile.completedActChallenges,
                     )
                     val newlyDone = actForChallenges.challenges

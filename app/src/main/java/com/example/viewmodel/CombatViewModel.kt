@@ -2130,7 +2130,7 @@ class CombatViewModel : ViewModel() {
             inZordPhase = false,
             allies = resolvedAllies,
             enemies = resolvedEnemies,
-            activeCombo = synergy.primaryCombo ?: GameCatalog.fallbackCombo,
+            activeCombo = synergy.primaryCombo,
             availableCombos = resolveUsableRangerCombos(resolvedAllies.map { it.id }),
             zordPassive = null,
             activeZordId = safeZordId,
@@ -6046,7 +6046,7 @@ class CombatViewModel : ViewModel() {
             val rawEnemy = enemies[eIdx]
             if (!rawEnemy.isAlive) continue
             val enemy = if (current.machineBossState != null && isMachineBossUnit(rawEnemy)) {
-                rawEnemy.copy(isBossInvulnerable = current.machineBossState!!.isBossInvulnerable)
+                rawEnemy.copy(isBossInvulnerable = current.machineBossState.isBossInvulnerable)
             } else {
                 rawEnemy
             }
@@ -6393,7 +6393,7 @@ class CombatViewModel : ViewModel() {
             }.orEmpty()
             val enemyLog = if (!lastEnemyHit && !isEnemyZordAoe) {
                 "${target.name} EVADED ${enemy.name}'s attack!$matchupTag"
-            } else if (isEnemyZordAoe && enemyZordMove != null) {
+            } else if (isEnemyZordAoe) {
                 val totalAoe = aoeDamageMap.values.sum()
                 "${enemy.name} unleashed AoE ${enemyZordMove.name} [${enemyZordMove.classification.shortLabel}] hitting ${aoeTargetIndices.size} Zords for $totalAoe TOTAL DMG!$lastInflictedNote"
             } else if (current.inZordPhase && enemyZordMove != null) {
@@ -7067,7 +7067,7 @@ class CombatViewModel : ViewModel() {
                         },
                     )
                 } else {
-                    val defeatSubtitle = if (!protectedAlive && state.protectedAlly != null) {
+                    val defeatSubtitle = if (!protectedAlive) {
                         "${state.protectedAlly.name} fell in combat — keep them safe at all costs!"
                     } else {
                         "Upgrade your Rangers or Zord in the Hangar and try again!"
@@ -7283,10 +7283,10 @@ class CombatViewModel : ViewModel() {
                     mode = BattleMode.SPECIAL_OPS,
                     title = if (wavesCleared > 0) "${cfg.arenaKind.shortLabel} RUN COMPLETE!" else "${cfg.arenaKind.shortLabel} RUN ENDED",
                     subtitle = "Cleared $wavesCleared Endless Wave(s) • ${state.endlessActivePerkIds.size} Perk(s)$dropSummary",
-                    coinsEarned = finalRewards.powerCoins.toInt(),
-                    alloysEarned = finalRewards.zordAlloys.toInt(),
-                    coresEarned = finalRewards.upgradeCores.toInt(),
-                    passXpEarned = finalRewards.passXp.toInt(),
+                    coinsEarned = finalRewards.powerCoins,
+                    alloysEarned = finalRewards.zordAlloys,
+                    coresEarned = finalRewards.upgradeCores,
+                    passXpEarned = finalRewards.passXp,
                     playerXpEarned = (40 + wavesCleared * 18),
                     specOpsCrystalsEarned = finalRewards.specOpsCrystals,
                     victoryPresentation = if (wavesCleared > 0) victoryPresentation else null,

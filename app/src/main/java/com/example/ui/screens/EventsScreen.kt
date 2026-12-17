@@ -1141,7 +1141,7 @@ fun ZordEventCampaignCard(
                                     )
                                     Text(
                                         text = if (isZordUnlocked) {
-                                            "DIRECT ZORD UNLOCKED • ${ownedZord?.stars ?: 1}★"
+                                            "DIRECT ZORD UNLOCKED • ${ownedZord.stars}★"
                                         } else {
                                             "CLEAR $finalMissionCode • DIRECT UNLOCK (LV.${unlockSpec.level} • ${unlockSpec.stars}★)"
                                         },

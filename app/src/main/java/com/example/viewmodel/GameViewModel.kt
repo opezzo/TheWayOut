@@ -2163,7 +2163,6 @@ class GameViewModel(
                         ).onSuccess { defeated -> bossDefeated = defeated }
                         onClanBossDefeated(bossDefeated)
                     }
-                    else -> Unit
                 }
                 if (summary.codexObservations.isNotEmpty() || summary.bossAdaptationUpdates.isNotEmpty()) {
                     repository.recordCodexBattleObservations(

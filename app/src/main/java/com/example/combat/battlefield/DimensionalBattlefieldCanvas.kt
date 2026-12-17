@@ -1678,7 +1678,7 @@ object DimensionalBattlefieldCanvas {
             val leftDip = Offset(w * 0.075f + fgShift * 0.2f + sway, h * 0.075f)
             scratchBeamPath.reset()
             scratchBeamPath.moveTo(leftStart.x, leftStart.y)
-            scratchBeamPath.quadraticBezierTo(leftDip.x, leftDip.y, leftEnd.x, leftEnd.y)
+            scratchBeamPath.quadraticTo(leftDip.x, leftDip.y, leftEnd.x, leftEnd.y)
             drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.75f), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
             drawPath(path = scratchBeamPath, color = accent.copy(alpha = 0.24f), style = Stroke(width = 1.1f, cap = StrokeCap.Round))
 
@@ -1687,7 +1687,7 @@ object DimensionalBattlefieldCanvas {
             val rightDip = Offset(w * 0.925f + fgShift * 0.2f - sway, h * 0.070f)
             scratchBeamPath.reset()
             scratchBeamPath.moveTo(rightStart.x, rightStart.y)
-            scratchBeamPath.quadraticBezierTo(rightDip.x, rightDip.y, rightEnd.x, rightEnd.y)
+            scratchBeamPath.quadraticTo(rightDip.x, rightDip.y, rightEnd.x, rightEnd.y)
             drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.75f), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
             drawPath(path = scratchBeamPath, color = accent.copy(alpha = 0.24f), style = Stroke(width = 1.1f, cap = StrokeCap.Round))
 
@@ -1734,7 +1734,7 @@ object DimensionalBattlefieldCanvas {
                 val sway = sin(stageClockSec * 1.05f) * 2.8f
                 scratchBeamPath.reset()
                 scratchBeamPath.moveTo(w * 0.01f + fgShift * 0.18f, 0f)
-                scratchBeamPath.quadraticBezierTo(w * 0.065f + fgShift * 0.18f + sway, h * 0.062f, w * 0.12f + fgShift * 0.18f, 0f)
+                scratchBeamPath.quadraticTo(w * 0.065f + fgShift * 0.18f + sway, h * 0.062f, w * 0.12f + fgShift * 0.18f, 0f)
                 drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.68f), style = Stroke(width = 2.6f, cap = StrokeCap.Round))
             }
         }

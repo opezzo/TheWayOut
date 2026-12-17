@@ -705,7 +705,7 @@ fun CredOfferingCard(
                 }
             }
 
-            if (suitOwned && suitDef != null) {
+            if (suitOwned) {
                 Surface(
                     color = SteelElevated,
                     shape = RoundedCornerShape(10.dp),

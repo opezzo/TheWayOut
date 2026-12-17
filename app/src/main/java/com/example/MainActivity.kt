@@ -1378,10 +1378,9 @@ private fun RangerSagaShell(
             val handleNextTowerFloor: (() -> Unit)? = if (canGoNextTowerFloor) {
                 {
                     val data = (dashboardState as? UiState.Success)?.data
-                    val towerId = resultSummary?.towerId ?: activeBattle.towerId
-                    val completedFloor = (resultSummary?.completedTowerFloor ?: activeBattle.towerFloor).coerceAtLeast(1)
-                    val activeMods = resultSummary?.activeModifierIds?.ifEmpty { activeBattle.activeModifierIds }
-                        ?: activeBattle.activeModifierIds
+                    val towerId = resultSummary.towerId ?: activeBattle.towerId
+                    val completedFloor = resultSummary.completedTowerFloor.coerceAtLeast(1)
+                    val activeMods = resultSummary.activeModifierIds.ifEmpty { activeBattle.activeModifierIds }
                     val retryEvt = lastBattleCompletionEvent
                     if (data == null || towerId == null) {
                         viewModel.showBanner("Syncing Battle Tower data — please try again.")

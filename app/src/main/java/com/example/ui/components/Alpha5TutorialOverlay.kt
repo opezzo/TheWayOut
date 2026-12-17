@@ -114,7 +114,7 @@ fun Alpha5TutorialOverlay(
                     }
                 }
 
-                Divider(color = BorderSteel.copy(alpha = 0.5f), thickness = 1.dp)
+                HorizontalDivider(color = BorderSteel.copy(alpha = 0.5f), thickness = 1.dp)
 
                 // Alpha 5 Sprite / Chibi representation and dialogue box
                 Row(

@@ -212,7 +212,7 @@ object ExpeditionBannerComposition {
         var zordCenter: Offset? = null
         var zordVisibleTopY: Float? = null
 
-        if (hasZord && zordId != null) {
+        if (hasZord) {
             val approvedSpec = OverhaulPipelineCatalog.resolveForZord(zordId, zordFormId)
             val hdPkg = HdSpriteAnimationRegistry.resolveZordPackage(zordId, zordFormId)
             val visualForm = zordVisualFormFor(zordId, zordFormId)

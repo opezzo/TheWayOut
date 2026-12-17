@@ -167,6 +167,12 @@ object ArtBibleStandardRegistry {
         ),
     )
 
+    val animationIdentityStandards: List<com.example.ui.hd2d.anim.RangerAnimationIdentityPillar>
+        get() = com.example.ui.hd2d.anim.RangerAnimationIdentityRegistry.allPillars
+
+    fun animationIdentityForRanger(rangerId: String): com.example.ui.hd2d.anim.RangerAnimationIdentitySpec? =
+        com.example.ui.hd2d.anim.RangerAnimationIdentityRegistry.specForRanger(rangerId)
+
     private val referencePackagesByRangerId: Map<String, CharacterReferencePackageSpec> = mapOf(
         blueOperationOverdriveReferencePackage.rangerId to blueOperationOverdriveReferencePackage,
     )

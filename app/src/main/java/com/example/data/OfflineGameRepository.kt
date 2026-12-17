@@ -1121,7 +1121,7 @@ class OfflineGameRepository(
             throw OfflineBattleRewardDomainRejectedException("Clear ${zordShardFarmEvent.title} Final Stage to unlock repeatable ${zordShardFarmEvent.featuredZordName} shard farming!")
         }
         val isDailyFarm = !missionId.isNullOrBlank() && MaterialFarmingCatalog.isDailyLimitedFarmingMission(missionId)
-        val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(domainBefore, missionId!!, todayKey)) && postEventUnlocked && zordShardFarmUnlocked
+        val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(domainBefore, missionId, todayKey)) && postEventUnlocked && zordShardFarmUnlocked
 
         val effCoins = if (dailyFarmAllowed) coinsDelta else 0
         val effCrystals = if (dailyFarmAllowed) crystalsDelta else 0
@@ -2148,7 +2148,7 @@ class OfflineGameRepository(
         val primaryIsZord = rangerShards == 0 && zordShards > 0 && zord != null
         val outcome = GameRepository.LootBoxOutcome(
             podName = pod.name,
-            targetName = if (primaryIsZord) zord!!.name else ranger.name,
+            targetName = if (primaryIsZord) zord.name else ranger.name,
             isZord = primaryIsZord,
             shardsGranted = if (primaryIsZord) zordShards else rangerShards,
             bonusCores = cores,
@@ -5508,7 +5508,7 @@ class OfflineGameRepository(
         bossId = bossId,
         rewards = rewards,
         battleInstanceId = battleInstanceId,
-    ).map { Unit }
+    ).map { }
 
     private suspend fun recordGridDungeonBossClearInternal(
         bossId: String,

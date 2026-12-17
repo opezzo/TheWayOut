@@ -487,14 +487,12 @@ fun MentorExpressiveSpritePreview(
                     MasterId.PRINCESS_SHAYLA -> Color(0xFFF6F7FA) // Canon pure ivory-white ethereal gown
                     MasterId.CAPTAIN_MITCHELL -> Color(0xFF0F1724) // Canon midnight-navy double-breasted coat
                     MasterId.DIMITRIA -> Color(0xFFF4EEF2) // Canon sheer pearlescent-white draped robes
-                    else -> master.accentColor
                 }
                 val trimColor = when (master) {
                     MasterId.MASTER_KAKU -> Color(0xFF141418) // Black knotted frog clasps
                     MasterId.PRINCESS_SHAYLA -> Color(0xFF8B9BFF) // White & periwinkle floral trim
                     MasterId.CAPTAIN_MITCHELL -> Color(0xFFE8BE42) // Officer brass buttons & gold nameplate
                     MasterId.DIMITRIA -> Color(0xFFDCE8F4) // Silver-pearl chest brooch
-                    else -> master.secondaryAccent
                 }
                 val skinColor = when (master) {
                     MasterId.DIMITRIA -> Color(0xFFD89F86)
@@ -618,7 +616,6 @@ fun MentorExpressiveSpritePreview(
                             size = Size(w * 0.13f, h * 0.085f),
                         )
                     }
-                    else -> Unit
                 }
                 drawRoundRect(
                     color = ink,
@@ -744,7 +741,6 @@ fun MentorExpressiveSpritePreview(
                             cornerRadius = CornerRadius(w * 0.04f, w * 0.04f),
                         )
                     }
-                    else -> Unit
                 }
                 drawOval(
                     color = ink,

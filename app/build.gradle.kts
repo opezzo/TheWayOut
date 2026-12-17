@@ -4,7 +4,6 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.kotlin.serialization)
-  alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
 }
@@ -77,7 +76,7 @@ android {
       isIncludeAndroidResources = true
       all { test ->
         test.maxHeapSize = "1024m"
-        test.forkEvery = 8L
+        test.forkEvery = 24L
         test.maxParallelForks = 1
       }
     }

@@ -212,7 +212,7 @@ object MachineMoonBaseStageVisualOverlay {
         if (!unit.isAlive || (unit.barrierShieldHp <= 0 && !isMachineBossInvuln)) return
         val radius = 58f * baseSpriteScale * (1f + 0.05f * sin(idlePulse * 2f * PI.toFloat()))
         val shieldColor = if (isMachineBossInvuln) {
-            state.machineBossState?.nextRequiredCondition?.zeoMechanic?.accentColor ?: Color(0xFFFACC15)
+            state.machineBossState.nextRequiredCondition?.zeoMechanic?.accentColor ?: Color(0xFFFACC15)
         } else {
             Color(0xFF38BDF8)
         }

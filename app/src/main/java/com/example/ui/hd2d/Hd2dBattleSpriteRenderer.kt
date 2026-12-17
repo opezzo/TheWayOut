@@ -129,6 +129,8 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     isDodgingOrEvading: Boolean = false,
     attackProgress: Float = idleWave,
     equippedAlternateWeaponId: String? = null,
+    vfxKind: com.example.combat.VfxKind? = null,
+    abilityName: String? = null,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
@@ -248,6 +250,8 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         isAttacking = effectiveAttacking,
         isHit = effectiveHit,
         inCombat = inCombatScene,
+        vfxKind = vfxKind,
+        abilityName = abilityName,
         isBlockingOrParrying = effectiveGuard,
         rangerId = rangerId,
     )

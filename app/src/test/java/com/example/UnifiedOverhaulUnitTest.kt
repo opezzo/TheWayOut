@@ -426,8 +426,8 @@ class UnifiedOverhaulUnitTest {
         )
         assertTrue(evt.rewardItems.size >= 10)
         assertTrue(evt.missionResult!!.extraLines.any { it.contains("12 Waves") })
-        assertTrue(evt.missionResult!!.extraLines.any { it.contains("Codex Updated") })
-        assertTrue(evt.missionResult!!.extraLines.any { it.contains("NEW PERSONAL BEST") })
+        assertTrue(evt.missionResult.extraLines.any { it.contains("Codex Updated") })
+        assertTrue(evt.missionResult.extraLines.any { it.contains("NEW PERSONAL BEST") })
     }
 
     @Test

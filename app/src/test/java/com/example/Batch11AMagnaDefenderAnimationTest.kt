@@ -585,6 +585,132 @@ class Batch11AMagnaDefenderAnimationTest {
     }
 
     @Test
+    fun rangerAnimationAndCharacterIdentityStandardsEnforcedForMagnaDefender() {
+        // 1. All 10 pillars codified in ArtBibleStandardRegistry & RangerAnimationIdentityRegistry
+        val pillars = com.example.ui.hd2d.ArtBibleStandardRegistry.animationIdentityStandards
+        assertEquals(10, pillars.size)
+        assertEquals((1..10).toList(), pillars.map { it.sectionNumber })
+        assertEquals(6, com.example.ui.hd2d.anim.AttackChoreographyStage.entries.size)
+
+        // 2. Magna Defender individual spec & approval checklist pass strictly
+        val spec = com.example.ui.hd2d.ArtBibleStandardRegistry.animationIdentityForRanger("lost_galaxy_magna_defender")
+        assertNotNull("Expected Magna Defender animation identity spec", spec)
+        spec!!
+        assertTrue(spec.fullySuitedAndHelmeted)
+        assertTrue(spec.excludesCivilianOrMorphingAnimations)
+        assertTrue("Expected strict individual Ranger approval checklist to pass", spec.approvalChecklist.passesStrictApproval)
+        assertTrue("Expected at least 5 signature move contracts", spec.moveChoreographyContracts.size >= 5)
+        for (contract in spec.moveChoreographyContracts) {
+            assertTrue("Move ${contract.moveName} must define all 6 choreography stages", contract.hasAllSixStages())
+            assertTrue("Move ${contract.moveName} must read cleanly without VFX", contract.readsCleanlyWithoutVfx)
+        }
+
+        // 3. Complete move-name routing for Magna Defender (Sword Mode vs Blaster Mode vs Bastion Guard)
+        assertEquals(
+            HdRangerAnimState.BASIC_GRID_ATTACK,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.BASIC_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_MELEE,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.MELEE,
+                abilityName = "Magna Blaster: Saber Slash",
+                rangerId = "lost_galaxy_magna_defender",
+            ),
+        )
+        assertEquals(
+            HdRangerAnimState.WEAPON_ATTACK,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.SIGNATURE_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_MELEE,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.SPECIAL,
+                abilityName = "Defender Crescent Cleave",
+                rangerId = "lost_galaxy_magna_defender",
+            ),
+        )
+        assertEquals(
+            HdRangerAnimState.UNIQUE_ABILITY,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.SIGNATURE_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_SPECIAL,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.GRID_POWER,
+                abilityName = "Magna Blaster: Final Cannon",
+                rangerId = "lost_galaxy_magna_defender",
+            ),
+        )
+        assertEquals(
+            HdRangerAnimState.BLOCK_REACTION,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.IDLE,
+                pose = Hd2dRangerAnimPose.IDLE,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.SPECIAL,
+                abilityName = "Torozord's Honor Bastion",
+                rangerId = "lost_galaxy_magna_defender",
+            ),
+        )
+
+        // 4. Verify physical uniqueness between 1-hand Blaster (Unique) vs 2-hand Cannon Brace (Ultimate),
+        //    and Basic Cleave vs Weapon Combo without copying choreography across attack slots
+        val pkg = HdSpriteAnimationRegistry.resolveRangerPackage("lost_galaxy_magna_defender", null)!!
+        val uniqBmp = decodeAtlas(pkg.sequenceFor(HdRangerAnimState.UNIQUE_ABILITY).atlas.drawableRes)
+        val ultBmp = decodeAtlas(pkg.sequenceFor(HdRangerAnimState.ULTIMATE_ABILITY).atlas.drawableRes)
+        val basicBmp = decodeAtlas(pkg.sequenceFor(HdRangerAnimState.BASIC_GRID_ATTACK).atlas.drawableRes)
+        val wpnBmp = decodeAtlas(pkg.sequenceFor(HdRangerAnimState.WEAPON_ATTACK).atlas.drawableRes)
+        try {
+            fun compareCells(a: Bitmap, aFrame: Int, b: Bitmap, bFrame: Int): Float {
+                val ax = (aFrame % 4) * 256
+                val ay = (aFrame / 4) * 256
+                val bx = (bFrame % 4) * 256
+                val by = (bFrame / 4) * 256
+                var changed = 0
+                var unionOp = 0
+                for (y in 0 until 256) {
+                    for (x in 0 until 256) {
+                        val pa = a.getPixel(ax + x, ay + y)
+                        val pb = b.getPixel(bx + x, by + y)
+                        val oa = AndroidColor.alpha(pa) > 20
+                        val ob = AndroidColor.alpha(pb) > 20
+                        if (oa || ob) {
+                            unionOp++
+                            if (pa != pb) changed++
+                        }
+                    }
+                }
+                return if (unionOp == 0) 0f else changed.toFloat() / unionOp.toFloat()
+            }
+            val blasterVsUltDiff = compareCells(uniqBmp, 6, ultBmp, 10)
+            assertTrue(
+                "1-hand Blaster vs 2-hand Nova Judgment brace must have genuinely distinct physical choreography (diff=$blasterVsUltDiff)",
+                blasterVsUltDiff >= 0.35f,
+            )
+            val basicVsWeaponDiff = compareCells(basicBmp, 5, wpnBmp, 4)
+            assertTrue(
+                "Saber Slash vs Saber Rend must have distinct physical sword choreography (diff=$basicVsWeaponDiff)",
+                basicVsWeaponDiff >= 0.35f,
+            )
+        } finally {
+            uniqBmp.recycle()
+            ultBmp.recycle()
+            basicBmp.recycle()
+            wpnBmp.recycle()
+        }
+    }
+
+    @Test
     fun liveBattleRendererAndVfxLayerOrderingRegressionPreservesStatsAndMoves() {
         // Verify PixelVfxLayer ordering keeps background/behind-unit layers distinct from attack/impact/overlay layers
         assertTrue(PixelVfxLayer.BACKGROUND_FLOOR.ordinal < PixelVfxLayer.BEHIND_UNIT.ordinal)

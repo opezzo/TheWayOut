@@ -592,7 +592,7 @@ private fun MasterEnvironmentChamberHero(
                         drawRect(Color(0xFF3E3018).copy(alpha = 0.55f), Offset(w - pillarW, 0f), Size(pillarW, h))
                         for (row in 0 until 5) {
                             val ny = h * 0.14f + row * (h * 0.16f)
-                            val glow = 0.25f + 0.32f * ((sin((drift * 2f * PI + row * 0.8f).toDouble()).toFloat() + 1f) * 0.5f)
+                            val glow = 0.25f + 0.32f * ((sin(drift * 2f * PI + row * 0.8f).toFloat() + 1f) * 0.5f)
                             drawRect(MorphinGold.copy(alpha = glow), Offset(pillarW * 0.28f, ny), Size(pillarW * 0.44f, 6f))
                             drawRect(DragonEmerald.copy(alpha = glow), Offset(w - pillarW * 0.72f, ny), Size(pillarW * 0.44f, 6f))
                         }

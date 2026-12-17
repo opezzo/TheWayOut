@@ -687,6 +687,7 @@ object HdSpriteAnimationRegistry {
             lowerName.contains("hermes shield") ||
             lowerName.contains("carapace") ||
             lowerName.contains("aegis") ||
+            lowerName.contains("bastion") ||
             lowerName.contains("barrier") ||
             lowerName.contains("guard") ||
             lowerName.contains("invisibility") ||
@@ -706,20 +707,20 @@ object HdSpriteAnimationRegistry {
                 return when {
                     vfxKind == VfxKind.COMBO -> HdRangerAnimState.COMBO_SEQUENCE
                     vfxKind == VfxKind.ULTIMATE || lowerName.contains("nova judgment") || lowerName.contains("judgment") ->
-                        HdRangerAnimState.ULTIMATE_ABILITY // Blaster Mode finale
+                        HdRangerAnimState.ULTIMATE_ABILITY // Blaster Mode Overdrive Two-Hand Brace
+                    vfxKind == VfxKind.WEAPON_ABILITY ||
+                        category == RangerAnimCategory.WEAPON_ATTACK ||
+                        lowerName.contains("rend") ||
+                        lowerName.contains("crescent cleave") ||
+                        (lowerName.contains("saber") && !lowerName.contains("saber slash")) ->
+                        HdRangerAnimState.WEAPON_ATTACK // Sword Mode 2-hit rising + lunge slash
                     vfxKind == VfxKind.GRID_POWER ||
                         vfxKind == VfxKind.SPECIAL ||
                         lowerName.contains("cannon") ||
                         lowerName.contains("blaster beam") ||
                         (lowerName.contains("blaster") && !lowerName.contains("saber") && !lowerName.contains("cleave")) ->
-                        HdRangerAnimState.UNIQUE_ABILITY // Blaster Mode ranged strike
-                    vfxKind == VfxKind.WEAPON_ABILITY ||
-                        category == RangerAnimCategory.WEAPON_ATTACK ||
-                        lowerName.contains("saber") ||
-                        lowerName.contains("sword") ||
-                        lowerName.contains("rend") ->
-                        HdRangerAnimState.WEAPON_ATTACK // Sword Mode slash
-                    else -> HdRangerAnimState.BASIC_GRID_ATTACK // Sword Mode strike
+                        HdRangerAnimState.UNIQUE_ABILITY // Blaster Mode ranged cannon volley
+                    else -> HdRangerAnimState.BASIC_GRID_ATTACK // Sword Mode horizontal/diagonal knight cleave
                 }
             }
             val isExplicitNonUltimateVfx = vfxKind == VfxKind.GRID_POWER ||

@@ -270,9 +270,9 @@ fun ActiveCombatScreen(
                 if (canZordModeChange) {
                     onTriggerModeChange()
                 } else if (profile != null) {
-                    val activeMoves = zord?.zordMoves?.takeIf { it.isNotEmpty() } ?: profile.moves
+                    val activeMoves = zord.zordMoves.takeIf { it.isNotEmpty() } ?: profile.moves
                     val affordable = activeMoves.filter { zordEp >= it.energyCost }
-                    val lowHp = zord != null && zord.hp < (zord.maxHp * 0.45f)
+                    val lowHp = zord.hp < (zord.maxHp * 0.45f)
                     val chosenMove = affordable.firstOrNull { it.role == ZordMoveSlotRole.FINISHER }
                         ?: (if (lowHp) affordable.firstOrNull { it.role == ZordMoveSlotRole.DEFENSE } else null)
                         ?: affordable.firstOrNull {
@@ -965,7 +965,7 @@ fun ActiveCombatScreen(
                         }
                     }
 
-                    if (showHazardBadge && combatHazard != null) {
+                    if (showHazardBadge) {
                         item(key = "combat_hazard_badge") {
                             val hColor = when (combatHazard.state) {
                                 com.example.combat.CombatHazardState.OVERLOADED -> RangerCrimson

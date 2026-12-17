@@ -1990,7 +1990,7 @@ class GameRepository(
             Result.success(
                 LootBoxOutcome(
                     podName = pod.name,
-                    targetName = if (primaryIsZord) zord!!.name else ranger.name,
+                    targetName = if (primaryIsZord) zord.name else ranger.name,
                     isZord = primaryIsZord,
                     shardsGranted = if (primaryIsZord) zordShards else rangerShards,
                     bonusCores = cores,
@@ -7496,7 +7496,7 @@ class GameRepository(
                     val gKey = milestone.gemColor.crystalKey(milestone.gemTier ?: GemTier.SMALL)
                     nextColorGems[gKey] = (nextColorGems[gKey] ?: 0L) + milestone.gemAmount
                 }
-                if (rangerRef != null && rangerSnap != null && shardRangerId != null) {
+                if (rangerRef != null && rangerSnap != null) {
                     if (rangerSnap.exists()) {
                         tx.update(
                             rangerRef,

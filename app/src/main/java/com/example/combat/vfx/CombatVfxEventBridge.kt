@@ -141,20 +141,16 @@ object CombatVfxEventBridge {
             val livingAllyIds = livingAllies.map { it.id }
             val livingAllyIdSet = livingAllyIds.toSet()
             val activeCombo = state.activeCombo
-            val namedCandidates = if (activeCombo != null) {
-                listOfNotNull(
-                    activeCombo.rangerAId.takeIf { it.isNotBlank() && it != "season" && it in livingAllyIdSet },
-                    activeCombo.rangerBId.takeIf { it.isNotBlank() && it != "combo" && it in livingAllyIdSet },
-                ).distinct()
-            } else {
-                emptyList()
-            }
-            val requiredCount = (activeCombo?.comboTier?.minMembers ?: 2).coerceAtLeast(2)
-            val supportsSeasonDiscovery = activeCombo?.comboTier != null && activeCombo.season != null
+            val namedCandidates = listOfNotNull(
+                activeCombo.rangerAId.takeIf { it.isNotBlank() && it != "season" && it in livingAllyIdSet },
+                activeCombo.rangerBId.takeIf { it.isNotBlank() && it != "combo" && it in livingAllyIdSet },
+            ).distinct()
+            val requiredCount = (activeCombo.comboTier?.minMembers ?: 2).coerceAtLeast(2)
+            val supportsSeasonDiscovery = activeCombo.comboTier != null && activeCombo.season != null
             val resolved = when {
                 !supportsSeasonDiscovery -> namedCandidates
                 else -> {
-                    val targetSeason = activeCombo!!.season!!
+                    val targetSeason = activeCombo.season
                     val seasonAllies = livingAllies.filter { unit ->
                         val rangerDef = com.example.model.GameCatalog.getRanger(unit.id)
                         val unitSeason = unit.season ?: rangerDef?.season
@@ -171,7 +167,7 @@ object CombatVfxEventBridge {
             }
             when {
                 resolved.isNotEmpty() -> resolved
-                activeCombo?.id == com.example.model.GameCatalog.fallbackCombo.id && livingAllyIds.isNotEmpty() -> livingAllyIds
+                activeCombo.id == com.example.model.GameCatalog.fallbackCombo.id && livingAllyIds.isNotEmpty() -> livingAllyIds
                 else -> listOfNotNull(
                     vfx.attackerId.takeIf { it.isNotBlank() && (livingAllyIdSet.isEmpty() || it in livingAllyIdSet) }
                         ?: vfx.attackerId.takeIf { it.isNotBlank() },

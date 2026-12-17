@@ -209,7 +209,7 @@ fun DrawScope.drawProfilePlatePattern(
             }
             val stars = listOf(0.14f to 0.22f, 0.34f to 0.72f, 0.54f to 0.18f, 0.72f to 0.62f, 0.88f to 0.24f, 0.64f to 0.84f, 0.92f to 0.80f)
             stars.forEachIndexed { idx, (fx, fy) ->
-                val starPulse = 0.45f + 0.55f * sin((animationPhase * twoPi * 2f + idx).toFloat())
+                val starPulse = 0.45f + 0.55f * sin(animationPhase * twoPi * 2f + idx)
                 val c = Offset(w * fx, h * fy)
                 drawCircle(Color.White.copy(alpha = 0.55f * starPulse), radius = if (isSwatch) 1.4f else 2.5f, center = c)
             }
@@ -520,8 +520,8 @@ private fun DrawScope.drawOrbitingMotes(
     for (i in 0 until count) {
         val angle = phase * twoPi + i * (twoPi / count)
         val wobble = 0.86f + 0.14f * sin(phase * twoPi * 2f + i)
-        val mx = center.x + cos(angle).toFloat() * radius * wobble
-        val my = center.y + sin(angle).toFloat() * radius * wobble
+        val mx = center.x + cos(angle) * radius * wobble
+        val my = center.y + sin(angle) * radius * wobble
         val col = if (i % 2 == 0) primary else secondary
         drawCircle(
             color = col.copy(alpha = 0.58f),

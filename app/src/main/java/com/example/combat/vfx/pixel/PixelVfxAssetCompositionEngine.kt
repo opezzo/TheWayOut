@@ -4620,7 +4620,6 @@ class PixelVfxCompositeEffectInstance(
                         CompositeAnchorMode.CASTER_FEET -> casterFeet
                         CompositeAnchorMode.CASTER_WEAPON_TIP -> casterWeaponTip
                         CompositeAnchorMode.STAGE_CENTER -> stageCenter
-                        else -> casterOrigin
                     }
                     val targetAim = effectiveTargets.first()
                     val rotRad = computeRotationRad(layerSpec, basePos, targetAim, localT)

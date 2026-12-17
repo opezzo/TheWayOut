@@ -132,7 +132,7 @@ class Phase1MachineMoonBaseTest {
         val expectedBoostedHp = (giantMondoChallenge.hp * 1.25f).toInt()
         assertTrue(
             "Expected HP+Lockdown giant HP near $expectedBoostedHp, was ${mondoChallengeWithHpMods.giantBoss!!.hp}",
-            kotlin.math.abs(mondoChallengeWithHpMods.giantBoss!!.hp - expectedBoostedHp) <= 5,
+            kotlin.math.abs(mondoChallengeWithHpMods.giantBoss.hp - expectedBoostedHp) <= 5,
         )
     }
 
@@ -175,7 +175,7 @@ class Phase1MachineMoonBaseTest {
             floorNumber = 1,
             roomId = floor1Room.id,
             bossId = null,
-            mission = floor1Room.mission!!,
+            mission = floor1Room.mission,
             isFirstWeeklyClear = true,
             profile = profile,
             ownedRangers = rangers,
@@ -510,7 +510,7 @@ class Phase1MachineMoonBaseTest {
             floorNumber = 1,
             roomId = stdRoom.id,
             bossId = null,
-            mission = stdRoom.mission!!,
+            mission = stdRoom.mission,
             isFirstWeeklyClear = true,
             profile = redProfile,
             ownedRangers = redRangers,
@@ -574,7 +574,7 @@ class Phase1MachineMoonBaseTest {
             floorNumber = 1,
             roomId = room.id,
             bossId = null,
-            mission = room.mission!!,
+            mission = room.mission,
             isFirstWeeklyClear = true,
             profile = healerProfile,
             ownedRangers = rangers,
@@ -618,7 +618,7 @@ class Phase1MachineMoonBaseTest {
             floorNumber = 4,
             roomId = toughRoom.id,
             bossId = null,
-            mission = toughRoom.mission!!,
+            mission = toughRoom.mission,
             isFirstWeeklyClear = true,
             profile = healerProfile,
             ownedRangers = toughRangers,
@@ -689,7 +689,7 @@ class Phase1MachineMoonBaseTest {
             floorNumber = 4,
             roomId = toughRoom.id,
             bossId = null,
-            mission = toughRoom.mission!!,
+            mission = toughRoom.mission,
             isFirstWeeklyClear = true,
             profile = healerProfile,
             ownedRangers = toughRangers,
