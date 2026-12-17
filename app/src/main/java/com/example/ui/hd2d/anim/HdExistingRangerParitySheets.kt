@@ -13,14 +13,6 @@ internal object HdExistingRangerParitySheets {
 
     private val extrasByEntityId: Map<String, ParityDef> by lazy {
         mapOf(
-            "mmpr_green" to ParityDef(HdVfxCueType.RANGER_RESONANCE_SURGE, HdVfxCueType.RANGER_WEAPON_SLASH, linkedMapOf(
-                HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_green_entrance, "hd_anim_mmpr_green_entrance", "a61a8b03242fc686db2dabc50a176c27", "Dragon Shield Acrobatic Entrance"),
-                HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_green_roll_call, "hd_anim_mmpr_green_roll_call", "189ae5a2d3bc03c72a43ad563ae94bae", "Dragonzord! Green Ranger Roll Call"),
-            )),
-            "suit_mmpr_green_metallic" to ParityDef(HdVfxCueType.RANGER_RESONANCE_SURGE, HdVfxCueType.RANGER_WEAPON_SLASH, linkedMapOf(
-                HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_green_metallic_entrance, "hd_anim_mmpr_green_metallic_entrance", "e8f228a2f7a6c41c57dbfe76c48f74b2", "Metallic Armor Shimmer Entrance"),
-                HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_green_metallic_roll_call, "hd_anim_mmpr_green_metallic_roll_call", "9bc5cff2c6f2d04e3a88c9b1fd15a283", "Metallic Armor! Green Ranger Roll Call"),
-            )),
             "mystic_red" to ParityDef(HdVfxCueType.RANGER_PYRO_FLARE, HdVfxCueType.RANGER_SOLAR_SEAL, linkedMapOf(
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mystic_red_entrance, "hd_anim_mystic_red_entrance", "fdeb31bf9a309eec111396c17e3cbc70", "Fierce as Fire! Cape Drift Entrance"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mystic_red_roll_call, "hd_anim_mystic_red_roll_call", "ba5401b1910d7b8d0f6a47e44b36a4d6", "Fierce as Fire! Red Mystic Ranger Roll Call"),

@@ -27,25 +27,19 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Exact MMPR Green Ranger (`mmpr_green`, classic Dragon Shield suit) HD animation package.
-     * Preserves approved Option B helmet, gold Dragon Shield, diamond costume, white gloves/boots,
-     * and Dragon Dagger across all 12 full-body articulated sequences (256 frames).
+     * Directly owned by [HdMmprGreenAndDragonzordFullBodyManifest] across all 14 sequences (260 frames),
+     * preserving Option B identity, per-move weapon/holster continuity, and Dragon Shield cues.
      */
-    val mmprGreenPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
-        HdExistingRangerParitySheets.withDrawnParitySequences(
-            HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenBasePackage,
-        ),
-    )
+    val mmprGreenPackage: HdCharacterAnimPackage =
+        HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenBasePackage
 
     /**
      * MMPR Green Ranger — Metallic Mode (`suit_mmpr_green_metallic`) HD animation package.
-     * Same Ranger identity using the former alternate costume sprite with intensified emerald aura
-     * and high-saturation energy shimmer across 13 sequences + Mode Transform.
+     * Directly owned by [HdMmprGreenAndDragonzordFullBodyManifest] across all 14 sequences (260 frames),
+     * distinguishing Metallic Emerald Armor form & reverse transformation while sharing core mastery.
      */
-    val mmprGreenMetallicPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
-        HdExistingRangerParitySheets.withDrawnParitySequences(
-            HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenMetallicPackage,
-        ),
-    )
+    val mmprGreenMetallicPackage: HdCharacterAnimPackage =
+        HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenMetallicPackage
 
     /**
      * Exact Dragonzord (`zord_dragonzord`, TV-canon mechanical dinosaur) HD animation package.
@@ -691,7 +685,8 @@ object HdSpriteAnimationRegistry {
             lowerName.contains("barrier") ||
             lowerName.contains("guard") ||
             lowerName.contains("invisibility") ||
-            lowerName.contains("cloak")
+            lowerName.contains("cloak") ||
+            lowerName.contains("dragon shield transfer")
         ) {
             return HdRangerAnimState.BLOCK_REACTION
         }

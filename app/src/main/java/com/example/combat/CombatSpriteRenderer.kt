@@ -948,6 +948,10 @@ private fun DrawScope.drawHeroicMegazord(
         formId = unit.zordFormId,
         hdZordAnimState = hdZordAnimState,
         alpha = alpha,
+        isStaggered = unit.isStaggered,
+        isBracing = unit.isBracing,
+        isDefeat = !unit.isAlive,
+        inCombat = true,
     )
 }
 
@@ -963,6 +967,12 @@ internal fun DrawScope.drawDetailedZordById(
     formId: String = "",
     hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
     alpha: Float = 1f,
+    isStaggered: Boolean = false,
+    isBracing: Boolean = false,
+    isMoving: Boolean = false,
+    isVictory: Boolean = false,
+    isDefeat: Boolean = false,
+    inCombat: Boolean = false,
 ) {
     drawHd2dZordSprite(
         center = center,
@@ -973,9 +983,15 @@ internal fun DrawScope.drawDetailedZordById(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        isStaggered = isStaggered,
+        isBracing = isBracing,
         formId = formId,
         hdZordAnimState = hdZordAnimState,
         alpha = alpha,
+        isMoving = isMoving,
+        isVictory = isVictory,
+        isDefeat = isDefeat,
+        inCombat = inCombat,
     )
 }
 

@@ -39,26 +39,12 @@ object HdRangerChoreoHelper {
 
     fun specForPackage(entityId: String): HdRangerPackageChoreoSpec? = specsByEntityId[entityId]
 
+    private val dedicatedManifestEntityIds: Set<String> = setOf(
+        "mmpr_green",
+        "suit_mmpr_green_metallic",
+    )
+
     private val specsByEntityId: Map<String, HdRangerPackageChoreoSpec> = mapOf(
-        // MMPR Green
-        "mmpr_green" to HdRangerPackageChoreoSpec(
-            archetype = HdRangerChoreoArchetype.MARTIAL_STRIKER,
-            basicCue = HdVfxCueType.RANGER_GRID_SPARK,
-            weaponCue = HdVfxCueType.RANGER_WEAPON_SLASH,
-            uniqueCue = HdVfxCueType.RANGER_MELODY_WAVE,
-            ultimateCue = HdVfxCueType.RANGER_RESONANCE_SURGE,
-            blockCue = HdVfxCueType.RANGER_AEGIS_BARRIER,
-            attackDurationScale = 1.0f, // already high-fluidity 20-24 FPS
-        ),
-        "suit_mmpr_green_metallic" to HdRangerPackageChoreoSpec(
-            archetype = HdRangerChoreoArchetype.MARTIAL_STRIKER,
-            basicCue = HdVfxCueType.RANGER_SOLAR_SEAL,
-            weaponCue = HdVfxCueType.RANGER_WEAPON_SLASH,
-            uniqueCue = HdVfxCueType.RANGER_MELODY_WAVE,
-            ultimateCue = HdVfxCueType.RANGER_RESONANCE_SURGE,
-            blockCue = HdVfxCueType.RANGER_AEGIS_BARRIER,
-            attackDurationScale = 1.0f,
-        ),
         "mmpr_red" to HdRangerPackageChoreoSpec(
             archetype = HdRangerChoreoArchetype.SWORDSMAN_SLASH,
             basicCue = HdVfxCueType.RANGER_PYRO_FLARE,
@@ -529,6 +515,7 @@ object HdRangerChoreoHelper {
         specOverride: HdRangerPackageChoreoSpec? = null,
     ): HdCharacterAnimPackage {
         if (pkg.entityClass != HdEntityClass.RANGER) return pkg
+        if (specOverride == null && pkg.entityId in dedicatedManifestEntityIds) return pkg
         val spec = specOverride ?: specsByEntityId[pkg.entityId] ?: return pkg
         val upgraded = LinkedHashMap<String, HdAnimSequenceMeta>(pkg.sequences.size)
         pkg.sequences.forEach { (stateKey, seq) ->

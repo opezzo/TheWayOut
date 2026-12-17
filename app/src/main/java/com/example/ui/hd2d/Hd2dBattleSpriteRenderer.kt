@@ -102,6 +102,81 @@ internal fun measureCanvasOpaqueBounds(canvas: OptionBPixelCanvas): ApprovedRang
     )
 }
 
+internal enum class RangerBattleRenderMode {
+    HD_SPRITE_SHEET,
+    LEGACY_OR_OPTION_B_FALLBACK,
+}
+
+internal data class RangerBattleRenderPlan(
+    val mode: RangerBattleRenderMode,
+    val hdAnimPkg: com.example.ui.hd2d.anim.HdCharacterAnimPackage?,
+    val hdResolvedState: HdRangerAnimState,
+    val hdSequence: com.example.ui.hd2d.anim.HdAnimSequenceMeta?,
+    val resolvedLegacySheet: RangerSpriteSheetSpec? = null,
+    val resolvedLegacyFrame: AnimFrameSpec? = null,
+)
+
+internal fun resolveRangerBattleRenderPlan(
+    rangerId: String,
+    suitFormId: String? = null,
+    equippedAlternateWeaponId: String? = null,
+    resolvedCategory: RangerAnimCategory,
+    resolvedPose: Hd2dRangerAnimPose,
+    isActing: Boolean = false,
+    isAttacking: Boolean = false,
+    isHit: Boolean = false,
+    inCombatScene: Boolean = false,
+    vfxKind: com.example.combat.VfxKind? = null,
+    abilityName: String? = null,
+    isBlockingOrParrying: Boolean = false,
+    hdRangerAnimState: HdRangerAnimState? = null,
+    idleWave: Float = 0f,
+    atlasAvailableChecker: (Int) -> Boolean,
+    legacySheetProvider: (String) -> RangerSpriteSheetSpec = RangerAnimationCatalog::spriteSheetFor,
+    legacyFrameProvider: (RangerSpriteSheetSpec, RangerAnimCategory, Float) -> AnimFrameSpec =
+        RangerAnimationCatalog::resolveFrame,
+): RangerBattleRenderPlan {
+    val hdAnimPkg = HdSpriteAnimationRegistry.resolveRangerPackage(
+        rangerId = rangerId,
+        suitFormId = suitFormId,
+        equippedAlternateWeaponId = equippedAlternateWeaponId,
+    )
+    val hdResolvedState = hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
+        category = resolvedCategory,
+        pose = resolvedPose,
+        isActing = isActing || inCombatScene,
+        isAttacking = isAttacking,
+        isHit = isHit,
+        inCombat = inCombatScene,
+        vfxKind = vfxKind,
+        abilityName = abilityName,
+        isBlockingOrParrying = isBlockingOrParrying,
+        rangerId = rangerId,
+    )
+    val hdSequence = hdAnimPkg?.sequenceFor(hdResolvedState)
+    val hasAvailableAtlas = hdSequence != null && atlasAvailableChecker(hdSequence.atlas.drawableRes)
+    if (hdAnimPkg != null && hdSequence != null && hasAvailableAtlas) {
+        return RangerBattleRenderPlan(
+            mode = RangerBattleRenderMode.HD_SPRITE_SHEET,
+            hdAnimPkg = hdAnimPkg,
+            hdResolvedState = hdResolvedState,
+            hdSequence = hdSequence,
+            resolvedLegacySheet = null,
+            resolvedLegacyFrame = null,
+        )
+    }
+    val legacySheet = legacySheetProvider(rangerId)
+    val legacyFrame = legacyFrameProvider(legacySheet, resolvedCategory, idleWave)
+    return RangerBattleRenderPlan(
+        mode = RangerBattleRenderMode.LEGACY_OR_OPTION_B_FALLBACK,
+        hdAnimPkg = hdAnimPkg,
+        hdResolvedState = hdResolvedState,
+        hdSequence = hdSequence,
+        resolvedLegacySheet = legacySheet,
+        resolvedLegacyFrame = legacyFrame,
+    )
+}
+
 /**
  * Draws an approved **Option B — Classic 90s Arcade Chibi** Ranger sprite driven by the
  * 12-state [CharacterAnimationStateMachine] across both HD multi-frame sprite sheets and
@@ -133,8 +208,6 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     abilityName: String? = null,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
-    val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
-    val profile = sheet.profile
     val basePalette = spec.palette
 
     val resolvedPose = pose ?: when {
@@ -147,9 +220,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         pose = resolvedPose,
         preferWeaponAttack = isAttacking && resolvedPose != Hd2dRangerAnimPose.ATTACK_SPECIAL,
     )
-    val resolvedVictoryVariant = victoryPoseVariant ?: profile.victoryPoseVariant
 
-    val frame = RangerAnimationCatalog.resolveFrame(sheet, resolvedCategory, idleWave)
     val effectiveHit = isHit || resolvedCategory == RangerAnimCategory.DAMAGE_REACTION
     val effectiveAttacking = isAttacking ||
         resolvedCategory == RangerAnimCategory.BASIC_ATTACK ||
@@ -163,7 +234,6 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     val effectiveVictory = resolvedCategory == RangerAnimCategory.VICTORY
     val effectiveDefeat = resolvedCategory == RangerAnimCategory.DEFEAT
     val effectiveSelected = isActing || resolvedCategory == RangerAnimCategory.SELECTION
-    val flutterFrame = ((idleWave * 3f).toInt()).coerceIn(0, 2)
 
     val resolvedCombatAnimState = CharacterAnimationStateMachine.resolveState(
         inCombatScene = inCombatScene || hdRangerAnimState == HdRangerAnimState.BATTLE_IDLE || effectiveSelected,
@@ -187,13 +257,39 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         attackProgress = attackProgress,
     )
 
+    var loadedHdAtlasBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
+    val renderPlan = resolveRangerBattleRenderPlan(
+        rangerId = rangerId,
+        suitFormId = suitFormId,
+        equippedAlternateWeaponId = equippedAlternateWeaponId,
+        resolvedCategory = resolvedCategory,
+        resolvedPose = resolvedPose,
+        isActing = isActing,
+        isAttacking = effectiveAttacking,
+        isHit = effectiveHit,
+        inCombatScene = inCombatScene,
+        vfxKind = vfxKind,
+        abilityName = abilityName,
+        isBlockingOrParrying = effectiveGuard,
+        hdRangerAnimState = hdRangerAnimState,
+        idleWave = idleWave,
+        atlasAvailableChecker = { drawableRes ->
+            HdSpriteAtlasStore.loadAtlas(drawableRes)?.also { loadedHdAtlasBitmap = it } != null
+        },
+    )
+    val hdAnimPkg = renderPlan.hdAnimPkg
+    val hdResolvedState = renderPlan.hdResolvedState
+    val hdSequence = renderPlan.hdSequence
+    val hdAtlasBitmap = loadedHdAtlasBitmap
+    val legacyFrame = renderPlan.resolvedLegacyFrame
+
     val characterScaleMultiplier = ApprovedRangerArtworkRegistry.scaleForRanger(rangerId, suitFormId)
     val effectiveScale = scale * characterScaleMultiplier
 
     // World footprint matching existing Battle Arena / Detail / Victory / Roster slots cleanly
     val spriteSizePx = 94f * effectiveScale * (if (effectiveHit) 1.05f else 1f)
-    val bodyShiftX = (frame.bodyOffsetX * 1.4f + kinematicSample.bodyShiftXPx * 0.65f) * effectiveScale
-    val bodyShiftY = (frame.bodyOffsetY * 1.0f + kinematicSample.bodyShiftYPx * 0.65f) * effectiveScale
+    val bodyShiftX = ((legacyFrame?.bodyOffsetX ?: 0f) * 1.4f + kinematicSample.bodyShiftXPx * 0.65f) * effectiveScale
+    val bodyShiftY = ((legacyFrame?.bodyOffsetY ?: 0f) * 1.0f + kinematicSample.bodyShiftYPx * 0.65f) * effectiveScale
     val spriteCenter = Offset(center.x + bodyShiftX, center.y - 4f * effectiveScale + bodyShiftY)
 
     // 1. Option B 90s Arcade Backlight Aura behind the sprite
@@ -237,46 +333,13 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         center = Offset(spriteCenter.x, spriteCenter.y - 2f * effectiveScale),
     )
 
-    // 2. Render HD Multi-Frame Sprite-Sheet Animation Package or Tier C 12-State Option B Choreography
-    val hdAnimPkg = HdSpriteAnimationRegistry.resolveRangerPackage(
-        rangerId = rangerId,
-        suitFormId = suitFormId,
-        equippedAlternateWeaponId = equippedAlternateWeaponId,
-    )
-    val hdResolvedState = hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
-        category = resolvedCategory,
-        pose = resolvedPose,
-        isActing = isActing || inCombatScene,
-        isAttacking = effectiveAttacking,
-        isHit = effectiveHit,
-        inCombat = inCombatScene,
-        vfxKind = vfxKind,
-        abilityName = abilityName,
-        isBlockingOrParrying = effectiveGuard,
-        rangerId = rangerId,
-    )
-    val hdSequence = hdAnimPkg?.sequenceFor(hdResolvedState)
-    val hdAtlasBitmap = hdSequence?.let { HdSpriteAtlasStore.loadAtlas(it.atlas.drawableRes) }
-
-    val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
-    val fallbackStaticRes = if (
-        rangerId == "time_force_pink" &&
-        suitFormId.isNullOrBlank() &&
-        equippedAlternateWeaponId == "wpn_time_force_pink_v5"
+    // 2. Render HD Multi-Frame Sprite-Sheet Animation Package first (bypassing legacy catalog evaluation),
+    //    or fall back to Approved Option B / Legacy Procedural Choreography when no HD atlas is loaded.
+    if (renderPlan.mode == RangerBattleRenderMode.HD_SPRITE_SHEET &&
+        hdAnimPkg != null &&
+        hdSequence != null &&
+        hdAtlasBitmap != null
     ) {
-        com.example.R.drawable.img_ranger_time_force_pink_v5_stance_option_b
-    } else {
-        approvedSpec?.spriteDrawableRes
-    }
-    val approvedBitmap = if (hdAtlasBitmap == null) {
-        fallbackStaticRes?.let {
-            ApprovedRangerBitmapStore.loadDrawable(it)
-        }
-    } else {
-        null
-    }
-
-    if (hdAnimPkg != null && hdSequence != null && hdAtlasBitmap != null) {
         val samplePhase = if (hdRangerAnimState != null) idleWave else if (effectiveAttacking) kinematicSample.mappedSheetPhase else idleWave
         val sample = HdSpriteAnimController.sampleNormalized(hdSequence, samplePhase)
         val (hdScaleX, hdScaleY) = HdSpriteAnimationRegistry.resolveRangerDrawScale(hdAnimPkg)
@@ -328,13 +391,34 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             accentColor = MorphinGold,
             flipHorizontal = flipHorizontal,
         )
-    } else if (approvedBitmap != null) {
-        val isMoving = resolvedCategory == RangerAnimCategory.MOVEMENT
-        val optionBProfile = OptionBChoreographyRenderer.resolveProfile(
-            rangerId = rangerId,
-            suitFormId = suitFormId,
-            equippedAlternateWeaponId = equippedAlternateWeaponId,
-        )
+    } else {
+        val sheet = renderPlan.resolvedLegacySheet ?: RangerAnimationCatalog.spriteSheetFor(rangerId)
+        val profile = sheet.profile
+        val resolvedVictoryVariant = victoryPoseVariant ?: profile.victoryPoseVariant
+        val frame = legacyFrame ?: RangerAnimationCatalog.resolveFrame(sheet, resolvedCategory, idleWave)
+        val flutterFrame = ((idleWave * 3f).toInt()).coerceIn(0, 2)
+
+        val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
+        val fallbackStaticRes = if (
+            rangerId == "time_force_pink" &&
+            suitFormId.isNullOrBlank() &&
+            equippedAlternateWeaponId == "wpn_time_force_pink_v5"
+        ) {
+            com.example.R.drawable.img_ranger_time_force_pink_v5_stance_option_b
+        } else {
+            approvedSpec?.spriteDrawableRes
+        }
+        val approvedBitmap = fallbackStaticRes?.let {
+            ApprovedRangerBitmapStore.loadDrawable(it)
+        }
+
+        if (approvedBitmap != null) {
+            val isMoving = resolvedCategory == RangerAnimCategory.MOVEMENT
+            val optionBProfile = OptionBChoreographyRenderer.resolveProfile(
+                rangerId = rangerId,
+                suitFormId = suitFormId,
+                equippedAlternateWeaponId = equippedAlternateWeaponId,
+            )
         val optionBPhase = if (hdRangerAnimState != null) {
             idleWave
         } else if (effectiveAttacking || effectiveGuard) {
@@ -481,115 +565,116 @@ fun DrawScope.drawHd2dRangerBattleSprite(
                 )
             }
         }
-    } else {
-        val optionBProfile = OptionBChoreographyRenderer.resolveProfile(
-            rangerId = rangerId,
-            suitFormId = suitFormId,
-            equippedAlternateWeaponId = equippedAlternateWeaponId,
-        )
-        val optionBPhase = if (hdRangerAnimState != null) {
-            idleWave
-        } else if (effectiveAttacking || effectiveGuard) {
-            attackProgress
         } else {
-            idleWave
-        }
-        val optionBMotion = OptionBChoreographyRenderer.computeMotionFrame(
-            state = hdResolvedState,
-            phase = optionBPhase,
-            profile = optionBProfile,
-            victoryVariant = resolvedVictoryVariant,
-        )
-        val bobBucket = (frame.bodyOffsetY * 2f).roundToInt().coerceIn(-3, 3)
-        val cacheKey = buildString(64) {
-            append("optB_r96:")
-            append(spec.rangerId)
-            append(':')
-            append(spec.suitFormId ?: "std")
-            append(':')
-            append(resolvedCategory.ordinal)
-            append(':')
-            append(frame.frameIndex)
-            append(':')
-            append(bobBucket)
-            append(':')
-            append(if (effectiveHit) 1 else 0)
-            append(':')
-            append(if (effectiveAttacking) 1 else 0)
-            append(':')
-            append(if (spec.capeStyle != Hd2dCapeStyle.NONE) flutterFrame else 0)
-            if (effectiveVictory) {
-                append(':')
-                append(resolvedVictoryVariant.ordinal)
+            val optionBProfile = OptionBChoreographyRenderer.resolveProfile(
+                rangerId = rangerId,
+                suitFormId = suitFormId,
+                equippedAlternateWeaponId = equippedAlternateWeaponId,
+            )
+            val optionBPhase = if (hdRangerAnimState != null) {
+                idleWave
+            } else if (effectiveAttacking || effectiveGuard) {
+                attackProgress
+            } else {
+                idleWave
             }
-        }
-
-        val spriteBitmap = OptionBSpriteBitmapCache.getOrRender(cacheKey) {
-            OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
-                spec = spec,
-                frame = frame,
-                category = resolvedCategory,
+            val optionBMotion = OptionBChoreographyRenderer.computeMotionFrame(
+                state = hdResolvedState,
+                phase = optionBPhase,
+                profile = optionBProfile,
                 victoryVariant = resolvedVictoryVariant,
-                isHit = effectiveHit,
-                isAttacking = effectiveAttacking,
-                flutterPhase = flutterFrame,
             )
-        }
+            val bobBucket = (frame.bodyOffsetY * 2f).roundToInt().coerceIn(-3, 3)
+            val cacheKey = buildString(64) {
+                append("optB_r96:")
+                append(spec.rangerId)
+                append(':')
+                append(spec.suitFormId ?: "std")
+                append(':')
+                append(resolvedCategory.ordinal)
+                append(':')
+                append(frame.frameIndex)
+                append(':')
+                append(bobBucket)
+                append(':')
+                append(if (effectiveHit) 1 else 0)
+                append(':')
+                append(if (effectiveAttacking) 1 else 0)
+                append(':')
+                append(if (spec.capeStyle != Hd2dCapeStyle.NONE) flutterFrame else 0)
+                if (effectiveVictory) {
+                    append(':')
+                    append(resolvedVictoryVariant.ordinal)
+                }
+            }
 
-        // Normalize procedural 96x96 Option B sprite height AND width using measured resting opaque
-        // bounds so every procedurally drawn Suit Form matches Tier B/C Rangers uniformly.
-        val procBounds = resolveProceduralIdleBounds(spec)
-        val targetCharacterWidthPx = spriteSizePx * ApprovedRangerArtworkRegistry.CANONICAL_RANGER_WIDTH_FRACTION
-        val targetCharacterHeightPx = spriteSizePx * ApprovedRangerArtworkRegistry.CANONICAL_RANGER_HEIGHT_FRACTION
-        val proceduralDrawWidthPx = targetCharacterWidthPx / procBounds.widthFraction.coerceIn(0.45f, 1.0f)
-        val proceduralDrawHeightPx = targetCharacterHeightPx / procBounds.heightFraction.coerceIn(0.55f, 1.0f)
-        val choreoShiftX = (if (flipHorizontal) -optionBMotion.offsetX else optionBMotion.offsetX) * effectiveScale * 0.45f
-        val choreoShiftY = optionBMotion.offsetY * effectiveScale * 0.45f
-        val shiftedAnchorX = center.x + bodyShiftX + choreoShiftX
-        val groundLineY = center.y + spriteSizePx * 0.43f + bodyShiftY + choreoShiftY
-        val drawCenter = Offset(
-            x = shiftedAnchorX - (procBounds.centerXFraction - 0.5f) * proceduralDrawWidthPx,
-            y = groundLineY - (procBounds.bottomFraction - 0.5f) * proceduralDrawHeightPx,
-        )
-        val footPivot = Offset(shiftedAnchorX, groundLineY)
-        val boundsCenterOffsetY = (procBounds.bottomFraction - procBounds.heightFraction * 0.5f - 0.5f) * proceduralDrawHeightPx
-        withTransform({
-            if (flipHorizontal) {
-                scale(scaleX = -1f, scaleY = 1f, pivot = footPivot)
+            val spriteBitmap = OptionBSpriteBitmapCache.getOrRender(cacheKey) {
+                OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
+                    spec = spec,
+                    frame = frame,
+                    category = resolvedCategory,
+                    victoryVariant = resolvedVictoryVariant,
+                    isHit = effectiveHit,
+                    isAttacking = effectiveAttacking,
+                    flutterPhase = flutterFrame,
+                )
             }
-            if (hdResolvedState == HdRangerAnimState.MODE_TRANSFORM || hdResolvedState == HdRangerAnimState.BLOCK_REACTION) {
-                rotate(degrees = optionBMotion.tiltDeg * 0.6f, pivot = footPivot)
-                scale(scaleX = optionBMotion.scaleX, scaleY = optionBMotion.scaleY, pivot = footPivot)
-            }
-        }) {
-            drawOptionBPixelBitmap(
-                bitmap = spriteBitmap,
-                center = drawCenter,
-                drawWidthPx = proceduralDrawWidthPx,
-                drawHeightPx = proceduralDrawHeightPx,
-                alpha = alpha,
+
+            // Normalize procedural 96x96 Option B sprite height AND width using measured resting opaque
+            // bounds so every procedurally drawn Suit Form matches Tier B/C Rangers uniformly.
+            val procBounds = resolveProceduralIdleBounds(spec)
+            val targetCharacterWidthPx = spriteSizePx * ApprovedRangerArtworkRegistry.CANONICAL_RANGER_WIDTH_FRACTION
+            val targetCharacterHeightPx = spriteSizePx * ApprovedRangerArtworkRegistry.CANONICAL_RANGER_HEIGHT_FRACTION
+            val proceduralDrawWidthPx = targetCharacterWidthPx / procBounds.widthFraction.coerceIn(0.45f, 1.0f)
+            val proceduralDrawHeightPx = targetCharacterHeightPx / procBounds.heightFraction.coerceIn(0.55f, 1.0f)
+            val choreoShiftX = (if (flipHorizontal) -optionBMotion.offsetX else optionBMotion.offsetX) * effectiveScale * 0.45f
+            val choreoShiftY = optionBMotion.offsetY * effectiveScale * 0.45f
+            val shiftedAnchorX = center.x + bodyShiftX + choreoShiftX
+            val groundLineY = center.y + spriteSizePx * 0.43f + bodyShiftY + choreoShiftY
+            val drawCenter = Offset(
+                x = shiftedAnchorX - (procBounds.centerXFraction - 0.5f) * proceduralDrawWidthPx,
+                y = groundLineY - (procBounds.bottomFraction - 0.5f) * proceduralDrawHeightPx,
             )
-        }
-        if (!effectiveDefeat) {
-            with(OptionBChoreographyRenderer) {
-                drawChoreographyOverlaysAndAfterimages(
-                    bitmap = null,
-                    weaponBitmap = null,
-                    motion = optionBMotion,
-                    profile = optionBProfile,
-                    drawCenterX = drawCenter.x,
-                    drawCenterY = drawCenter.y,
+            val footPivot = Offset(shiftedAnchorX, groundLineY)
+            val boundsCenterOffsetY = (procBounds.bottomFraction - procBounds.heightFraction * 0.5f - 0.5f) * proceduralDrawHeightPx
+            withTransform({
+                if (flipHorizontal) {
+                    scale(scaleX = -1f, scaleY = 1f, pivot = footPivot)
+                }
+                if (hdResolvedState == HdRangerAnimState.MODE_TRANSFORM || hdResolvedState == HdRangerAnimState.BLOCK_REACTION) {
+                    rotate(degrees = optionBMotion.tiltDeg * 0.6f, pivot = footPivot)
+                    scale(scaleX = optionBMotion.scaleX, scaleY = optionBMotion.scaleY, pivot = footPivot)
+                }
+            }) {
+                drawOptionBPixelBitmap(
+                    bitmap = spriteBitmap,
+                    center = drawCenter,
                     drawWidthPx = proceduralDrawWidthPx,
                     drawHeightPx = proceduralDrawHeightPx,
-                    footPivot = footPivot,
-                    spriteBoundsCenterOffsetY = boundsCenterOffsetY,
-                    primaryColor = basePalette.weaponGlow,
-                    accentColor = MorphinGold,
-                    phase = optionBPhase,
                     alpha = alpha,
-                    flipHorizontal = flipHorizontal,
-                    drawAfterimagesOnly = false,
                 )
+            }
+            if (!effectiveDefeat) {
+                with(OptionBChoreographyRenderer) {
+                    drawChoreographyOverlaysAndAfterimages(
+                        bitmap = null,
+                        weaponBitmap = null,
+                        motion = optionBMotion,
+                        profile = optionBProfile,
+                        drawCenterX = drawCenter.x,
+                        drawCenterY = drawCenter.y,
+                        drawWidthPx = proceduralDrawWidthPx,
+                        drawHeightPx = proceduralDrawHeightPx,
+                        footPivot = footPivot,
+                        spriteBoundsCenterOffsetY = boundsCenterOffsetY,
+                        primaryColor = basePalette.weaponGlow,
+                        accentColor = MorphinGold,
+                        phase = optionBPhase,
+                        alpha = alpha,
+                        flipHorizontal = flipHorizontal,
+                        drawAfterimagesOnly = false,
+                    )
+                }
             }
         }
     }
@@ -621,9 +706,11 @@ fun Hd2dRangerSpritePreview(
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
-    val sheet = remember(rangerId) { RangerAnimationCatalog.spriteSheetFor(rangerId) }
     val hdPkg = remember(rangerId, suitFormId, equippedAlternateWeaponId) {
         HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId, equippedAlternateWeaponId)
+    }
+    val sheet = remember(rangerId, hdPkg) {
+        if (hdPkg == null) RangerAnimationCatalog.spriteSheetFor(rangerId) else null
     }
     val optionBProfile = remember(rangerId, suitFormId, equippedAlternateWeaponId) {
         OptionBChoreographyRenderer.resolveProfile(rangerId, suitFormId, equippedAlternateWeaponId)
@@ -657,7 +744,7 @@ fun Hd2dRangerSpritePreview(
                 HdRangerAnimState.VICTORY -> 960
                 HdRangerAnimState.ENTRANCE -> 980
                 HdRangerAnimState.ROLL_CALL -> 1020
-                else -> (sheet.sequences[animCategory]?.totalDurationMs ?: 940)
+                else -> (sheet?.sequences?.get(animCategory)?.totalDurationMs ?: 940)
             }
             (baseMs * optionBProfile.durationScale).roundToInt().coerceIn(520, 1800)
         }

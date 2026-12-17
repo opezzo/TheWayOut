@@ -173,6 +173,12 @@ object ArtBibleStandardRegistry {
     fun animationIdentityForRanger(rangerId: String): com.example.ui.hd2d.anim.RangerAnimationIdentitySpec? =
         com.example.ui.hd2d.anim.RangerAnimationIdentityRegistry.specForRanger(rangerId)
 
+    fun animationChoreographyForZord(zordId: String): com.example.ui.hd2d.anim.ZordAnimationChoreographySpec? =
+        com.example.ui.hd2d.anim.RangerAnimationIdentityRegistry.specForZord(zordId)
+
+    fun phase3CAnimationTargets(entityId: String): List<com.example.ui.hd2d.anim.Phase3CFrameTargetSpec> =
+        com.example.ui.hd2d.anim.RangerAnimationIdentityRegistry.phase3CTargetsForEntity(entityId)
+
     private val referencePackagesByRangerId: Map<String, CharacterReferencePackageSpec> = mapOf(
         blueOperationOverdriveReferencePackage.rangerId to blueOperationOverdriveReferencePackage,
     )

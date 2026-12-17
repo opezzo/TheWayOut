@@ -1,323 +1,319 @@
 package com.example.ui.hd2d.anim
 
 import com.example.R
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Authoritative articulated full-body manifest for MMPR Green Ranger (Base & Metallic Mode)
  * and Dragonzord (`zord_dragonzord` sole Zord pilot), built from the approved Option B master
- * sprites with exact verified MD5 hashes, tightly packed grid dimensions, per-frame VFX cues,
- * weapon-tip / fingertip / drill-tip / emerald-orb anchors, and hold-last-frame defeat states.
+ * sprites with exact verified MD5 hashes, tightly packed grid dimensions, move-specific
+ * per-frame choreography anchors, variable attack/recovery timing curves, decoupled VFX cues,
+ * and hold-last-frame defeat states.
+ *
+ * Phase 3B ownership notes:
+ * - Owns all 14 MMPR Green & MMPR Green Metallic sequences (including ENTRANCE & ROLL_CALL),
+ *   removing dependency on HdExistingRangerParitySheets and generic HdRangerChoreoHelper overrides.
+ * - Preserves existing approved frame counts (260 / 260 / 212) and PNG MD5 hashes untouched
+ *   while Phase 3C target expansions (Combo 24-32f, Classic<->Metallic 32-40f, Defeat >=16f,
+ *   Dragonzord count preservation) are tracked in [RangerAnimationIdentityRegistry.phase3CFrameTargets].
  */
 object HdMmprGreenAndDragonzordFullBodyManifest {
 
+    private const val DRAGONZORD_FLOOR_ALIGN_Y: Float = 238f / 256f
+
     val mmprGreenBasePackage: HdCharacterAnimPackage by lazy {
-        HdCharacterAnimPackage(
-            entityId = "mmpr_green",
-            entityClass = HdEntityClass.RANGER,
-            variantId = "classic",
-            displayName = "MMPR Green Ranger",
-            pivot = HdPivotPoint(0.50f, 236f / 256f, 236f / 256f, 1.0f),
-            defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
-            defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-            sourceMastersDirectory = "hd_anim_sources/mmpr_green",
-            sequences = linkedMapOf(
-                HdRangerAnimState.STANDARD_IDLE.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
-                    displayName = "Classic Dragon Guard Idle",
-                    resId = R.drawable.hd_anim_mmpr_green_idle,
-                    resName = "hd_anim_mmpr_green_idle",
-                    md5 = "6a84d731c5eb0f598375a74b0897b00c",
-                    w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
-                    fps = 16f, looping = true,
-                ),
-                HdRangerAnimState.BATTLE_IDLE.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    displayName = "Dragon Martial Stance",
-                    resId = R.drawable.hd_anim_mmpr_green_battle_idle,
-                    resName = "hd_anim_mmpr_green_battle_idle",
-                    md5 = "01a94bb0a54600176361ef32af12cb8f",
-                    w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
-                    fps = 20f, looping = true,
-                ),
-                HdRangerAnimState.BASIC_GRID_ATTACK.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
-                    displayName = "Dragon Kick Flurry",
-                    resId = R.drawable.hd_anim_mmpr_green_basic_attack,
-                    resName = "hd_anim_mmpr_green_basic_attack",
-                    md5 = "d09fd03e0c4212b2c81208a477d71b86",
-                    w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
-                    fps = 22f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_WEAPON_SLASH,
-                    cueStartFrame = 5, cueEndFrame = 15,
-                    anchorX = 0.74f, anchorY = 0.50f, intensity = 0.86f,
-                ),
-                HdRangerAnimState.WEAPON_ATTACK.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
-                    displayName = "Dragon Dagger Crescent Slash",
-                    resId = R.drawable.hd_anim_mmpr_green_weapon_attack,
-                    resName = "hd_anim_mmpr_green_weapon_attack",
-                    md5 = "065e2db41df61f74e744565e83286a08",
-                    w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
-                    fps = 24f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_WEAPON_SLASH,
-                    cueStartFrame = 6, cueEndFrame = 18,
-                    anchorX = 0.72f, anchorY = 0.48f, intensity = 0.94f,
-                ),
-                HdRangerAnimState.UNIQUE_ABILITY.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.UNIQUE_ABILITY.stateKey,
-                    displayName = "Dragon Dagger Melody",
-                    resId = R.drawable.hd_anim_mmpr_green_unique_ability,
-                    resName = "hd_anim_mmpr_green_unique_ability",
-                    md5 = "18d959ae7bd7809ae4ff3ea09dd27116",
-                    w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
-                    fps = 20f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_MELODY_WAVE,
-                    cueStartFrame = 4, cueEndFrame = 19,
-                    anchorX = 0.66f, anchorY = 0.44f, intensity = 0.96f,
-                ),
-                HdRangerAnimState.ULTIMATE_ABILITY.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.ULTIMATE_ABILITY.stateKey,
-                    displayName = "Emerald Dragon Resonance",
-                    resId = R.drawable.hd_anim_mmpr_green_ultimate,
-                    resName = "hd_anim_mmpr_green_ultimate",
-                    md5 = "54ae9e57b6e0ca4787f10106b951d23f",
-                    w = 2048, h = 1024, cols = 8, rows = 4, frameCount = 32,
-                    fps = 20f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_RESONANCE_SURGE,
-                    cueStartFrame = 6, cueEndFrame = 27,
-                    anchorX = 0.72f, anchorY = 0.46f, intensity = 1.00f,
-                ),
-                HdRangerAnimState.HIT_REACTION.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.HIT_REACTION.stateKey,
-                    displayName = "Dragon Shield Hit Stagger",
-                    resId = R.drawable.hd_anim_mmpr_green_hit,
-                    resName = "hd_anim_mmpr_green_hit",
-                    md5 = "b8bb900360fc026fc257da36a9431594",
-                    w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
-                    fps = 20f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_IMPACT_FLASH,
-                    cueStartFrame = 1, cueEndFrame = 5,
-                    anchorX = 0.50f, anchorY = 0.48f, intensity = 0.72f,
-                ),
-                HdRangerAnimState.BLOCK_REACTION.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.BLOCK_REACTION.stateKey,
-                    displayName = "Dragon Shield Guard Block",
-                    resId = R.drawable.hd_anim_mmpr_green_block_reaction,
-                    resName = "hd_anim_mmpr_green_block_reaction",
-                    md5 = "d208914fb3b7d4cc535b9e37cd371fca",
-                    w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
-                    fps = 20f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK,
-                    cueStartFrame = 2, cueEndFrame = 9,
-                    anchorX = 0.62f, anchorY = 0.48f, intensity = 0.85f,
-                ),
-                HdRangerAnimState.COMBO_SEQUENCE.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.COMBO_SEQUENCE.stateKey,
-                    displayName = "Dragon Power Combo Assault",
-                    resId = R.drawable.hd_anim_mmpr_green_combo_sequence,
-                    resName = "hd_anim_mmpr_green_combo_sequence",
-                    md5 = "9e9010fdd1e03a7c1624812186324015",
-                    w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
-                    fps = 22f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_WEAPON_SLASH,
-                    cueStartFrame = 4, cueEndFrame = 16,
-                    anchorX = 0.74f, anchorY = 0.48f, intensity = 0.92f,
-                ),
-                HdRangerAnimState.VICTORY.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.VICTORY.stateKey,
-                    displayName = "Dragon Dagger Victory Flourish",
-                    resId = R.drawable.hd_anim_mmpr_green_victory,
-                    resName = "hd_anim_mmpr_green_victory",
-                    md5 = "8e0e49667727baebf89292aa6214e176",
-                    w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
-                    fps = 18f, looping = true,
-                    cue = HdVfxCueType.RANGER_VICTORY_SHINE,
-                    cueStartFrame = 6, cueEndFrame = 20,
-                    anchorX = 0.56f, anchorY = 0.42f, intensity = 0.80f,
-                ),
-                HdRangerAnimState.DEFEAT.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.DEFEAT.stateKey,
-                    displayName = "Dragon Power Defeat Collapse",
-                    resId = R.drawable.hd_anim_mmpr_green_defeat,
-                    resName = "hd_anim_mmpr_green_defeat",
-                    md5 = "deab86d6ce5247318108fdc6e3762853",
-                    w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
-                    fps = 16f, looping = false, holdLastFrame = true,
-                ),
-                HdRangerAnimState.MODE_TRANSFORM.stateKey to seqRangerMeta(
-                    stateKey = HdRangerAnimState.MODE_TRANSFORM.stateKey,
-                    displayName = "Metallic Emerald Armor Ignition",
-                    resId = R.drawable.hd_anim_mmpr_green_mode_transform,
-                    resName = "hd_anim_mmpr_green_mode_transform",
-                    md5 = "9c90ea48eacd1ecd3a7fd1503b65f4d7",
-                    w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
-                    fps = 22f, looping = false,
-                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_MODE_TRANSFORM_FLASH,
-                    cueStartFrame = 3, cueEndFrame = 11,
-                    anchorX = 0.50f, anchorY = 0.46f, intensity = 1.00f,
-                ),
-            ),
-        )
+        buildMmprGreenPackage(isMetallicMode = false)
     }
 
     val mmprGreenMetallicPackage: HdCharacterAnimPackage by lazy {
-        HdCharacterAnimPackage(
-            entityId = "suit_mmpr_green_metallic",
+        buildMmprGreenPackage(isMetallicMode = true)
+    }
+
+    private fun buildMmprGreenPackage(isMetallicMode: Boolean): HdCharacterAnimPackage {
+        val entityId = if (isMetallicMode) "suit_mmpr_green_metallic" else "mmpr_green"
+        val variantId = if (isMetallicMode) "metallic_emerald" else "classic"
+        val displayName = if (isMetallicMode) "Metallic Emerald Armor MMPR Green" else "MMPR Green Ranger"
+        val pivot = if (isMetallicMode) {
+            HdPivotPoint(0.50f, 236f / 256f, 236f / 256f, 0.93f)
+        } else {
+            HdPivotPoint(0.50f, 236f / 256f, 236f / 256f, 1.0f)
+        }
+        val sourceDir = if (isMetallicMode) {
+            "hd_anim_sources/suit_mmpr_green_metallic"
+        } else {
+            "hd_anim_sources/mmpr_green"
+        }
+
+        val idleCue = if (isMetallicMode) HdVfxCueType.RANGER_GRID_SPARK else HdVfxCueType.NONE
+        val idleIntensity = if (isMetallicMode) 0.55f else 0f
+        val battleIdleIntensity = if (isMetallicMode) 0.62f else 0f
+
+        return HdCharacterAnimPackage(
+            entityId = entityId,
             entityClass = HdEntityClass.RANGER,
-            variantId = "metallic_emerald",
-            displayName = "Metallic Emerald Armor MMPR Green",
-            pivot = HdPivotPoint(0.50f, 236f / 256f, 236f / 256f, 0.93f),
+            variantId = variantId,
+            displayName = displayName,
+            pivot = pivot,
             defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
             defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-            sourceMastersDirectory = "hd_anim_sources/suit_mmpr_green_metallic",
+            sourceMastersDirectory = sourceDir,
             sequences = linkedMapOf(
                 HdRangerAnimState.STANDARD_IDLE.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
-                    displayName = "Metallic Emerald Guard Idle",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_idle,
-                    resName = "hd_anim_mmpr_green_metallic_idle",
-                    md5 = "f969ab8f0e7418859436bc55c99797ec",
+                    displayName = if (isMetallicMode) "Metallic Emerald Guard Idle" else "Classic Dragon Guard Idle",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_idle else R.drawable.hd_anim_mmpr_green_idle,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_idle" else "hd_anim_mmpr_green_idle",
+                    md5 = if (isMetallicMode) "f969ab8f0e7418859436bc55c99797ec" else "6a84d731c5eb0f598375a74b0897b00c",
                     w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
                     fps = 16f, looping = true,
-                    cue = HdVfxCueType.RANGER_GRID_SPARK,
-                    cueStartFrame = 0, cueEndFrame = 15,
-                    anchorX = 0.50f, anchorY = 0.48f, intensity = 0.55f,
+                    cue = idleCue,
+                    cueStartFrame = if (isMetallicMode) 0 else -1,
+                    cueEndFrame = if (isMetallicMode) 15 else -1,
+                    intensity = idleIntensity,
+                    anchorProvider = { p ->
+                        (0.50f + 0.03f * sin(p * 2.0 * PI).toFloat()) to (0.48f - 0.02f * cos(p * 2.0 * PI).toFloat())
+                    },
                 ),
                 HdRangerAnimState.BATTLE_IDLE.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    displayName = "Metallic Emerald Battle Stance",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_battle_idle,
-                    resName = "hd_anim_mmpr_green_metallic_battle_idle",
-                    md5 = "81f15003db8600436e314b61b57ba2f2",
+                    displayName = if (isMetallicMode) "Metallic Emerald Battle Stance" else "Dragon Martial Stance",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_battle_idle else R.drawable.hd_anim_mmpr_green_battle_idle,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_battle_idle" else "hd_anim_mmpr_green_battle_idle",
+                    md5 = if (isMetallicMode) "81f15003db8600436e314b61b57ba2f2" else "01a94bb0a54600176361ef32af12cb8f",
                     w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
                     fps = 20f, looping = true,
-                    cue = HdVfxCueType.RANGER_GRID_SPARK,
-                    cueStartFrame = 0, cueEndFrame = 19,
-                    anchorX = 0.50f, anchorY = 0.48f, intensity = 0.62f,
+                    cue = idleCue,
+                    cueStartFrame = if (isMetallicMode) 0 else -1,
+                    cueEndFrame = if (isMetallicMode) 19 else -1,
+                    intensity = battleIdleIntensity,
+                    anchorProvider = { p ->
+                        (0.51f + 0.04f * sin(p * 2.0 * PI).toFloat()) to (0.47f - 0.03f * cos(p * 2.0 * PI).toFloat())
+                    },
                 ),
+                // Dragon Kick Flurry: strictly unarmed martial kicks (dagger holstered), no slash arc
                 HdRangerAnimState.BASIC_GRID_ATTACK.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
-                    displayName = "Metallic Dragon Kick Flurry",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_basic_attack,
-                    resName = "hd_anim_mmpr_green_metallic_basic_attack",
-                    md5 = "2f46bd7358526dacc52796748fcc3218",
+                    displayName = if (isMetallicMode) "Metallic Dragon Kick Flurry" else "Dragon Kick Flurry",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_basic_attack else R.drawable.hd_anim_mmpr_green_basic_attack,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_basic_attack" else "hd_anim_mmpr_green_basic_attack",
+                    md5 = if (isMetallicMode) "2f46bd7358526dacc52796748fcc3218" else "d09fd03e0c4212b2c81208a477d71b86",
                     w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
                     fps = 22f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                    cue = HdVfxCueType.RANGER_WEAPON_SLASH,
+                    cue = HdVfxCueType.RANGER_IMPACT_FLASH,
                     cueStartFrame = 5, cueEndFrame = 15,
-                    anchorX = 0.74f, anchorY = 0.50f, intensity = 0.96f,
+                    intensity = if (isMetallicMode) 0.96f else 0.86f,
+                    cueProvider = { idx, _ ->
+                        when (idx) {
+                            in 4..6 -> HdVfxCueType.RANGER_GRID_SPARK
+                            in 7..14 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                            15 -> HdVfxCueType.RANGER_GRID_SPARK
+                            else -> HdVfxCueType.NONE
+                        }
+                    },
+                    impactProvider = { idx, _ -> idx in 8..10 || idx in 12..13 },
+                    durationProvider = { p, baseMs -> attackTimingCurve(p, baseMs) },
+                    anchorProvider = { p ->
+                        val kickArc = sin(p * PI).toFloat()
+                        val whip = sin(p * 3.0 * PI).toFloat() * 0.04f
+                        (0.42f + kickArc * 0.34f).coerceIn(0.40f, 0.80f) to
+                            (0.56f - kickArc * 0.08f + whip).coerceIn(0.42f, 0.62f)
+                    },
                 ),
+                // Dragon Dagger Crescent Slash: single-hand right grip diagonally across lead guard
                 HdRangerAnimState.WEAPON_ATTACK.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
-                    displayName = "Metallic Dragon Dagger Slash",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_weapon_attack,
-                    resName = "hd_anim_mmpr_green_metallic_weapon_attack",
-                    md5 = "311cf4810be4a955d36459b97770d84d",
+                    displayName = if (isMetallicMode) "Metallic Dragon Dagger Slash" else "Dragon Dagger Crescent Slash",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_weapon_attack else R.drawable.hd_anim_mmpr_green_weapon_attack,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_weapon_attack" else "hd_anim_mmpr_green_weapon_attack",
+                    md5 = if (isMetallicMode) "311cf4810be4a955d36459b97770d84d" else "065e2db41df61f74e744565e83286a08",
                     w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
                     fps = 24f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_WEAPON_SLASH,
                     cueStartFrame = 6, cueEndFrame = 18,
-                    anchorX = 0.72f, anchorY = 0.48f, intensity = 1.00f,
+                    intensity = if (isMetallicMode) 1.00f else 0.94f,
+                    cueProvider = { idx, _ ->
+                        when (idx) {
+                            5 -> HdVfxCueType.RANGER_GRID_SPARK
+                            in 6..15 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                            in 16..18 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                            else -> HdVfxCueType.NONE
+                        }
+                    },
+                    impactProvider = { idx, _ -> idx in 11..13 },
+                    durationProvider = { p, baseMs -> attackTimingCurve(p, baseMs) },
+                    anchorProvider = { p ->
+                        val swing = sin(p * PI).toFloat()
+                        val x = (0.44f + swing * 0.30f + p * 0.08f).coerceIn(0.42f, 0.84f)
+                        val y = (0.34f + p * 0.24f - swing * 0.04f).coerceIn(0.32f, 0.60f)
+                        x to y
+                    },
                 ),
+                // Dragon Dagger Melody: two-hand horizontal flute-blade posture at helmet mouthpiece line
                 HdRangerAnimState.UNIQUE_ABILITY.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.UNIQUE_ABILITY.stateKey,
-                    displayName = "Metallic Dragon Dagger Melody",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_unique_ability,
-                    resName = "hd_anim_mmpr_green_metallic_unique_ability",
-                    md5 = "cf76626e3830a7e8e4997832ea2b8a55",
+                    displayName = if (isMetallicMode) "Metallic Dragon Dagger Melody" else "Dragon Dagger Melody",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_unique_ability else R.drawable.hd_anim_mmpr_green_unique_ability,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_unique_ability" else "hd_anim_mmpr_green_unique_ability",
+                    md5 = if (isMetallicMode) "cf76626e3830a7e8e4997832ea2b8a55" else "18d959ae7bd7809ae4ff3ea09dd27116",
                     w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
                     fps = 20f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_MELODY_WAVE,
                     cueStartFrame = 4, cueEndFrame = 19,
-                    anchorX = 0.66f, anchorY = 0.44f, intensity = 1.00f,
+                    intensity = if (isMetallicMode) 1.00f else 0.96f,
+                    cueProvider = { idx, _ ->
+                        if (idx in 4..19) HdVfxCueType.RANGER_MELODY_WAVE else HdVfxCueType.NONE
+                    },
+                    impactProvider = { idx, _ -> idx in 10..13 },
+                    durationProvider = { p, baseMs ->
+                        when {
+                            p < 0.20f -> (baseMs * 1.12f).roundToInt()
+                            p in 0.25f..0.75f -> (baseMs * 0.94f).roundToInt()
+                            else -> (baseMs * 1.08f).roundToInt()
+                        }
+                    },
+                    anchorProvider = { p ->
+                        val pulse = sin(p * 2.0 * PI).toFloat() * 0.03f
+                        val sustain = sin(p * PI).toFloat()
+                        (0.56f + sustain * 0.14f).coerceIn(0.54f, 0.74f) to
+                            (0.41f + sustain * 0.03f + pulse).coerceIn(0.38f, 0.48f)
+                    },
                 ),
+                // Emerald Dragon Resonance: overhead dagger summon into forward emerald surge arc
                 HdRangerAnimState.ULTIMATE_ABILITY.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.ULTIMATE_ABILITY.stateKey,
-                    displayName = "Metallic Emerald Dragon Resonance",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_ultimate,
-                    resName = "hd_anim_mmpr_green_metallic_ultimate",
-                    md5 = "6096405f549035f1fa7919a2ef8c7398",
+                    displayName = if (isMetallicMode) "Metallic Emerald Dragon Resonance" else "Emerald Dragon Resonance",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_ultimate else R.drawable.hd_anim_mmpr_green_ultimate,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_ultimate" else "hd_anim_mmpr_green_ultimate",
+                    md5 = if (isMetallicMode) "6096405f549035f1fa7919a2ef8c7398" else "54ae9e57b6e0ca4787f10106b951d23f",
                     w = 2048, h = 1024, cols = 8, rows = 4, frameCount = 32,
                     fps = 20f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_RESONANCE_SURGE,
                     cueStartFrame = 6, cueEndFrame = 27,
-                    anchorX = 0.72f, anchorY = 0.46f, intensity = 1.00f,
+                    intensity = 1.00f,
+                    cueProvider = { idx, _ ->
+                        when (idx) {
+                            in 6..23 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                            in 24..27 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                            else -> HdVfxCueType.NONE
+                        }
+                    },
+                    impactProvider = { idx, _ -> idx in 15..19 },
+                    durationProvider = { p, baseMs -> attackTimingCurve(p, baseMs) },
+                    anchorProvider = { p ->
+                        val arc = sin(p * PI).toFloat()
+                        val x = (0.50f + p * 0.24f + arc * 0.08f).coerceIn(0.48f, 0.84f)
+                        val y = (0.30f + p * 0.20f - arc * 0.04f).coerceIn(0.28f, 0.52f)
+                        x to y
+                    },
                 ),
                 HdRangerAnimState.HIT_REACTION.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.HIT_REACTION.stateKey,
-                    displayName = "Metallic Armor Hit Stagger",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_hit,
-                    resName = "hd_anim_mmpr_green_metallic_hit",
-                    md5 = "3c06e1d2c6e4ac7b2a4dab5ff356eaec",
+                    displayName = if (isMetallicMode) "Metallic Armor Hit Stagger" else "Dragon Shield Hit Stagger",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_hit else R.drawable.hd_anim_mmpr_green_hit,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_hit" else "hd_anim_mmpr_green_hit",
+                    md5 = if (isMetallicMode) "3c06e1d2c6e4ac7b2a4dab5ff356eaec" else "b8bb900360fc026fc257da36a9431594",
                     w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
                     fps = 20f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_IMPACT_FLASH,
                     cueStartFrame = 1, cueEndFrame = 5,
-                    anchorX = 0.50f, anchorY = 0.48f, intensity = 0.78f,
+                    intensity = if (isMetallicMode) 0.78f else 0.72f,
+                    impactProvider = { idx, _ -> idx == 1 || idx == 2 },
+                    anchorProvider = { p ->
+                        (0.48f - 0.05f * sin(p * PI).toFloat()) to (0.48f + 0.03f * p)
+                    },
                 ),
+                // Dragon Shield Transfer / Guard Block: strictly uses RANGER_MYSTIC_SHIELD_BLOCK (never RANGER_AEGIS_BARRIER)
                 HdRangerAnimState.BLOCK_REACTION.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.BLOCK_REACTION.stateKey,
-                    displayName = "Metallic Dragon Shield Block",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_block_reaction,
-                    resName = "hd_anim_mmpr_green_metallic_block_reaction",
-                    md5 = "c3965c66540359e9d09d0344f9c5ec0b",
+                    displayName = if (isMetallicMode) "Metallic Dragon Shield Block" else "Dragon Shield Guard Block",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_block_reaction else R.drawable.hd_anim_mmpr_green_block_reaction,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_block_reaction" else "hd_anim_mmpr_green_block_reaction",
+                    md5 = if (isMetallicMode) "c3965c66540359e9d09d0344f9c5ec0b" else "d208914fb3b7d4cc535b9e37cd371fca",
                     w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
                     fps = 20f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK,
                     cueStartFrame = 2, cueEndFrame = 9,
-                    anchorX = 0.62f, anchorY = 0.48f, intensity = 0.94f,
+                    intensity = if (isMetallicMode) 0.94f else 0.85f,
+                    impactProvider = { idx, _ -> idx in 4..6 },
+                    anchorProvider = { p ->
+                        val brace = sin(p * PI).toFloat()
+                        (0.58f + brace * 0.06f) to (0.48f - brace * 0.03f)
+                    },
                 ),
+                // Combo Sequence: preserves current 20f sheet; Phase 3C target = 24-32f
                 HdRangerAnimState.COMBO_SEQUENCE.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.COMBO_SEQUENCE.stateKey,
-                    displayName = "Metallic Dragon Combo Assault",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_combo_sequence,
-                    resName = "hd_anim_mmpr_green_metallic_combo_sequence",
-                    md5 = "7c998701d68c21751b655a3309003678",
+                    displayName = if (isMetallicMode) "Metallic Dragon Combo Assault" else "Dragon Power Combo Assault",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_combo_sequence else R.drawable.hd_anim_mmpr_green_combo_sequence,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_combo_sequence" else "hd_anim_mmpr_green_combo_sequence",
+                    md5 = if (isMetallicMode) "7c998701d68c21751b655a3309003678" else "9e9010fdd1e03a7c1624812186324015",
                     w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
                     fps = 22f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_WEAPON_SLASH,
                     cueStartFrame = 4, cueEndFrame = 16,
-                    anchorX = 0.74f, anchorY = 0.48f, intensity = 0.98f,
+                    intensity = if (isMetallicMode) 0.98f else 0.92f,
+                    cueProvider = { idx, _ ->
+                        when (idx) {
+                            in 4..6 -> HdVfxCueType.RANGER_GRID_SPARK
+                            in 7..12 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                            in 13..16 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                            else -> HdVfxCueType.NONE
+                        }
+                    },
+                    impactProvider = { idx, _ -> idx in 5..6 || idx in 9..10 || idx in 14..15 },
+                    durationProvider = { p, baseMs -> attackTimingCurve(p, baseMs) },
+                    anchorProvider = { p ->
+                        val step = sin(p * PI).toFloat()
+                        (0.48f + p * 0.28f) to (0.50f - step * 0.08f)
+                    },
                 ),
                 HdRangerAnimState.VICTORY.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.VICTORY.stateKey,
-                    displayName = "Metallic Emerald Victory Flourish",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_victory,
-                    resName = "hd_anim_mmpr_green_metallic_victory",
-                    md5 = "b9a1741058a347123b22898e2451453c",
+                    displayName = if (isMetallicMode) "Metallic Emerald Victory Flourish" else "Dragon Dagger Victory Flourish",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_victory else R.drawable.hd_anim_mmpr_green_victory,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_victory" else "hd_anim_mmpr_green_victory",
+                    md5 = if (isMetallicMode) "b9a1741058a347123b22898e2451453c" else "8e0e49667727baebf89292aa6214e176",
                     w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
                     fps = 18f, looping = true,
                     cue = HdVfxCueType.RANGER_VICTORY_SHINE,
                     cueStartFrame = 6, cueEndFrame = 20,
-                    anchorX = 0.56f, anchorY = 0.42f, intensity = 0.92f,
+                    intensity = if (isMetallicMode) 0.92f else 0.80f,
+                    impactProvider = { _, _ -> false },
+                    anchorProvider = { p ->
+                        val flourish = sin(p * PI).toFloat()
+                        (0.52f + flourish * 0.08f) to (0.44f - flourish * 0.06f)
+                    },
                 ),
+                // Defeat: preserves current 12f sheet; Phase 3C target = >= 16f
                 HdRangerAnimState.DEFEAT.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.DEFEAT.stateKey,
-                    displayName = "Metallic Emerald Defeat Collapse",
-                    resId = R.drawable.hd_anim_mmpr_green_metallic_defeat,
-                    resName = "hd_anim_mmpr_green_metallic_defeat",
-                    md5 = "97c23bdb39b68e3b1e8c526b0a28afb4",
+                    displayName = if (isMetallicMode) "Metallic Emerald Defeat Collapse" else "Dragon Power Defeat Collapse",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_defeat else R.drawable.hd_anim_mmpr_green_defeat,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_defeat" else "hd_anim_mmpr_green_defeat",
+                    md5 = if (isMetallicMode) "97c23bdb39b68e3b1e8c526b0a28afb4" else "deab86d6ce5247318108fdc6e3762853",
                     w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
                     fps = 16f, looping = false, holdLastFrame = true,
+                    impactProvider = { _, _ -> false },
+                    anchorProvider = { p -> 0.50f to (0.50f + p * 0.14f) },
                 ),
+                // Mode Transform: distinguishes classic -> metallic vs metallic -> classic; Phase 3C target = 32..40f
                 HdRangerAnimState.MODE_TRANSFORM.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.MODE_TRANSFORM.stateKey,
-                    displayName = "Metallic Emerald Armor Ignition",
+                    displayName = if (isMetallicMode) {
+                        "Metallic -> Classic Dragon Guard Restore"
+                    } else {
+                        "Classic -> Metallic Emerald Armor Ignition"
+                    },
                     resId = R.drawable.hd_anim_mmpr_green_mode_transform,
                     resName = "hd_anim_mmpr_green_mode_transform",
                     md5 = "9c90ea48eacd1ecd3a7fd1503b65f4d7",
@@ -326,7 +322,51 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_MODE_TRANSFORM_FLASH,
                     cueStartFrame = 3, cueEndFrame = 11,
-                    anchorX = 0.50f, anchorY = 0.46f, intensity = 1.00f,
+                    intensity = 1.00f,
+                    impactProvider = { idx, _ -> idx in 5..7 },
+                    anchorProvider = { p ->
+                        val directionalPhase = if (isMetallicMode) 1f - p else p
+                        (0.50f + 0.06f * sin(directionalPhase * 2.0 * PI).toFloat()) to
+                            (0.50f - 0.10f * sin(directionalPhase * PI).toFloat())
+                    },
+                ),
+                // Owned directly by manifest (previously injected via HdExistingRangerParitySheets)
+                HdRangerAnimState.ENTRANCE.stateKey to seqRangerMeta(
+                    stateKey = HdRangerAnimState.ENTRANCE.stateKey,
+                    displayName = if (isMetallicMode) "Metallic Armor Shimmer Entrance" else "Dragon Shield Acrobatic Entrance",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_entrance else R.drawable.hd_anim_mmpr_green_entrance,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_entrance" else "hd_anim_mmpr_green_entrance",
+                    md5 = if (isMetallicMode) "e8f228a2f7a6c41c57dbfe76c48f74b2" else "a61a8b03242fc686db2dabc50a176c27",
+                    w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
+                    fps = 18f, looping = false,
+                    nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
+                    cue = if (isMetallicMode) HdVfxCueType.RANGER_RESONANCE_SURGE else HdVfxCueType.RANGER_GRID_SPARK,
+                    cueStartFrame = 3, cueEndFrame = 12,
+                    intensity = if (isMetallicMode) 0.90f else 0.80f,
+                    impactProvider = { idx, _ -> idx in 9..11 },
+                    durationProvider = { p, baseMs -> if (p < 0.55f) (baseMs * 0.90f).roundToInt() else (baseMs * 1.12f).roundToInt() },
+                    anchorProvider = { p ->
+                        val arc = sin(p * PI).toFloat()
+                        (0.44f + p * 0.12f) to (0.64f - arc * 0.16f)
+                    },
+                ),
+                HdRangerAnimState.ROLL_CALL.stateKey to seqRangerMeta(
+                    stateKey = HdRangerAnimState.ROLL_CALL.stateKey,
+                    displayName = if (isMetallicMode) "Metallic Armor! Green Ranger Roll Call" else "Dragonzord! Green Ranger Roll Call",
+                    resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_roll_call else R.drawable.hd_anim_mmpr_green_roll_call,
+                    resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_roll_call" else "hd_anim_mmpr_green_roll_call",
+                    md5 = if (isMetallicMode) "9bc5cff2c6f2d04e3a88c9b1fd15a283" else "189ae5a2d3bc03c72a43ad563ae94bae",
+                    w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
+                    fps = 14f, looping = false, holdLastFrame = true,
+                    cue = HdVfxCueType.RANGER_VICTORY_SHINE,
+                    cueStartFrame = 5, cueEndFrame = 14,
+                    intensity = if (isMetallicMode) 0.95f else 0.88f,
+                    impactProvider = { _, _ -> false },
+                    durationProvider = { p, baseMs -> if (p in 0.25f..0.60f) (baseMs * 0.82f).roundToInt() else (baseMs * 1.10f).roundToInt() },
+                    anchorProvider = { p ->
+                        val salute = sin(p * PI).toFloat()
+                        (0.52f + salute * 0.10f) to (0.38f - salute * 0.08f)
+                    },
                 ),
             ),
         )
@@ -338,11 +378,12 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
             entityClass = HdEntityClass.ZORD,
             variantId = "standard",
             displayName = "Dragonzord",
-            pivot = HdPivotPoint(0.50f, 238f / 256f, 238f / 256f, 1.18f),
+            pivot = HdPivotPoint(0.50f, DRAGONZORD_FLOOR_ALIGN_Y, DRAGONZORD_FLOOR_ALIGN_Y, 1.18f),
             defaultIdleStateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
             defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
             sourceMastersDirectory = "hd_anim_sources/zord_dragonzord",
             sequences = linkedMapOf(
+                // Idle, Battle Stance, Movement Walk, Defeat carry zero attack-impact flags or inappropriate attack VFX cues
                 HdZordAnimState.IDLE_MECHANICAL.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
                     displayName = "Mechanical Sea-Dragon Idle",
@@ -351,8 +392,11 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     md5 = "5376f45d936e5dbefa7c32de59d09a83",
                     w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
                     fps = 13f, looping = true,
-                    vfxCue = HdVfxCueType.ZORD_MECHANICAL_IMPACT,
-                    anchorX = 0.54f, anchorY = 0.46f, intensity = 0.35f,
+                    vfxCue = HdVfxCueType.NONE,
+                    cueStartFrame = -1, cueEndFrame = -1,
+                    impactStartFrame = -1, impactEndFrame = -1,
+                    intensity = 0f,
+                    anchorProvider = { _ -> 0.50f to 0.46f },
                 ),
                 HdZordAnimState.BATTLE_STANCE.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
@@ -362,8 +406,11 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     md5 = "dcdddb4a2d1972d99c8654679defeb2e",
                     w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
                     fps = 15f, looping = true,
-                    vfxCue = HdVfxCueType.ZORD_MECHANICAL_IMPACT,
-                    anchorX = 0.56f, anchorY = 0.48f, intensity = 0.45f,
+                    vfxCue = HdVfxCueType.NONE,
+                    cueStartFrame = -1, cueEndFrame = -1,
+                    impactStartFrame = -1, impactEndFrame = -1,
+                    intensity = 0f,
+                    anchorProvider = { _ -> 0.50f to 0.48f },
                 ),
                 HdZordAnimState.MOVEMENT_WALK.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.MOVEMENT_WALK.stateKey,
@@ -373,8 +420,11 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     md5 = "5e04c87bcb53e647709f90a8e455b545",
                     w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
                     fps = 14f, looping = true,
-                    vfxCue = HdVfxCueType.ZORD_MECHANICAL_IMPACT,
-                    anchorX = 0.50f, anchorY = 0.90f, intensity = 0.52f,
+                    vfxCue = HdVfxCueType.NONE,
+                    cueStartFrame = -1, cueEndFrame = -1,
+                    impactStartFrame = -1, impactEndFrame = -1,
+                    intensity = 0f,
+                    anchorProvider = { _ -> 0.50f to DRAGONZORD_FLOOR_ALIGN_Y },
                 ),
                 HdZordAnimState.BASIC_ATTACK.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.BASIC_ATTACK.stateKey,
@@ -385,8 +435,14 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
                     fps = 18f, looping = false,
                     vfxCue = HdVfxCueType.ZORD_ATTACK_FLASH,
+                    cueStartFrame = 4, cueEndFrame = 15,
+                    impactStartFrame = 6, impactEndFrame = 11,
                     nextState = HdZordAnimState.BATTLE_STANCE.stateKey,
-                    anchorX = 0.84f, anchorY = 0.46f, intensity = 0.96f,
+                    intensity = 0.96f,
+                    anchorProvider = { p ->
+                        val thrust = sin(p * PI).toFloat()
+                        (0.70f + thrust * 0.16f).coerceIn(0.68f, 0.88f) to (0.50f - thrust * 0.05f)
+                    },
                 ),
                 HdZordAnimState.TAIL_ATTACK.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.TAIL_ATTACK.stateKey,
@@ -397,8 +453,14 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
                     fps = 18f, looping = false,
                     vfxCue = HdVfxCueType.ZORD_TAIL_SWEEP,
+                    cueStartFrame = 5, cueEndFrame = 18,
+                    impactStartFrame = 9, impactEndFrame = 14,
                     nextState = HdZordAnimState.BATTLE_STANCE.stateKey,
-                    anchorX = 0.78f, anchorY = 0.56f, intensity = 0.96f,
+                    intensity = 0.96f,
+                    anchorProvider = { p ->
+                        val sweep = sin(p * PI).toFloat()
+                        (0.60f + p * 0.24f).coerceIn(0.58f, 0.86f) to (0.62f - sweep * 0.08f)
+                    },
                 ),
                 HdZordAnimState.DRILL_ATTACK.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.DRILL_ATTACK.stateKey,
@@ -409,8 +471,14 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
                     fps = 20f, looping = false,
                     vfxCue = HdVfxCueType.ZORD_DRILL_IMPACT,
+                    cueStartFrame = 5, cueEndFrame = 18,
+                    impactStartFrame = 9, impactEndFrame = 15,
                     nextState = HdZordAnimState.BATTLE_STANCE.stateKey,
-                    anchorX = 0.86f, anchorY = 0.54f, intensity = 1.00f,
+                    intensity = 1.00f,
+                    anchorProvider = { p ->
+                        val lunge = sin(p * PI).toFloat()
+                        (0.66f + lunge * 0.22f).coerceIn(0.64f, 0.90f) to (0.56f - lunge * 0.03f)
+                    },
                 ),
                 HdZordAnimState.SPECIAL_ATTACK.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.SPECIAL_ATTACK.stateKey,
@@ -421,8 +489,14 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     w = 2048, h = 1024, cols = 8, rows = 4, frameCount = 32,
                     fps = 18f, looping = false,
                     vfxCue = HdVfxCueType.ZORD_SPECIAL_FINISHER,
+                    cueStartFrame = 6, cueEndFrame = 25,
+                    impactStartFrame = 12, impactEndFrame = 20,
                     nextState = HdZordAnimState.BATTLE_STANCE.stateKey,
-                    anchorX = 0.76f, anchorY = 0.48f, intensity = 1.00f,
+                    intensity = 1.00f,
+                    anchorProvider = { p ->
+                        val beam = sin(p * PI).toFloat()
+                        (0.58f + p * 0.22f + beam * 0.06f).coerceIn(0.56f, 0.86f) to (0.48f - beam * 0.02f)
+                    },
                 ),
                 HdZordAnimState.HIT_REACTION.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.HIT_REACTION.stateKey,
@@ -433,8 +507,13 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     w = 1024, h = 1024, cols = 4, rows = 4, frameCount = 16,
                     fps = 18f, looping = false,
                     vfxCue = HdVfxCueType.ZORD_MECHANICAL_IMPACT,
+                    cueStartFrame = 1, cueEndFrame = 6,
+                    impactStartFrame = -1, impactEndFrame = -1,
                     nextState = HdZordAnimState.BATTLE_STANCE.stateKey,
-                    anchorX = 0.54f, anchorY = 0.48f, intensity = 0.75f,
+                    intensity = 0.75f,
+                    anchorProvider = { p ->
+                        (0.52f - 0.04f * sin(p * PI).toFloat()) to 0.48f
+                    },
                 ),
                 HdZordAnimState.VICTORY.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.VICTORY.stateKey,
@@ -445,7 +524,13 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     w = 1536, h = 1024, cols = 6, rows = 4, frameCount = 24,
                     fps = 16f, looping = true,
                     vfxCue = HdVfxCueType.ZORD_ENERGY_PULSE,
-                    anchorX = 0.56f, anchorY = 0.44f, intensity = 0.88f,
+                    cueStartFrame = 6, cueEndFrame = 19,
+                    impactStartFrame = -1, impactEndFrame = -1,
+                    intensity = 0.88f,
+                    anchorProvider = { p ->
+                        val roar = sin(p * PI).toFloat()
+                        0.54f to (0.44f - roar * 0.05f)
+                    },
                 ),
                 HdZordAnimState.DEFEAT_SHUTDOWN.stateKey to seqZordMeta(
                     stateKey = HdZordAnimState.DEFEAT_SHUTDOWN.stateKey,
@@ -455,11 +540,22 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     md5 = "8481bc7ab8c316b9c13ee2204d8792fa",
                     w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
                     fps = 14f, looping = false, holdLastFrame = true,
-                    vfxCue = HdVfxCueType.ZORD_MECHANICAL_IMPACT,
-                    anchorX = 0.52f, anchorY = 0.54f, intensity = 0.60f,
+                    vfxCue = HdVfxCueType.NONE,
+                    cueStartFrame = -1, cueEndFrame = -1,
+                    impactStartFrame = -1, impactEndFrame = -1,
+                    intensity = 0f,
+                    anchorProvider = { _ -> 0.50f to DRAGONZORD_FLOOR_ALIGN_Y },
                 ),
             ),
         )
+    }
+
+    private fun attackTimingCurve(p: Float, baseMs: Int): Int = when {
+        p < 0.20f -> (baseMs * 1.15f).roundToInt() // preparation & anticipation coil
+        p < 0.36f -> (baseMs * 0.86f).roundToInt() // explosive launch snap
+        p < 0.64f -> (baseMs * 0.82f).roundToInt() // active strike / discharge peak
+        p < 0.82f -> (baseMs * 1.00f).roundToInt() // follow-through carry
+        else -> (baseMs * 1.18f).roundToInt() // grounded recovery settle
     }
 
     private fun seqRangerMeta(
@@ -480,11 +576,14 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
         cue: HdVfxCueType = HdVfxCueType.NONE,
         cueStartFrame: Int = -1,
         cueEndFrame: Int = -1,
-        anchorX: Float = 0.72f,
-        anchorY: Float = 0.48f,
         intensity: Float = 0f,
-    ): HdAnimSequenceMeta =
-        HdAnimSequenceMeta(
+        cueProvider: ((idx: Int, frameCount: Int) -> HdVfxCueType)? = null,
+        impactProvider: ((idx: Int, frameCount: Int) -> Boolean)? = null,
+        durationProvider: ((p: Float, baseMs: Int) -> Int)? = null,
+        anchorProvider: ((p: Float) -> Pair<Float, Float>)? = null,
+    ): HdAnimSequenceMeta {
+        val baseMs = (1000f / fps).roundToInt()
+        return HdAnimSequenceMeta(
             stateKey = stateKey,
             displayName = displayName,
             atlas = HdAtlasSheetMeta(
@@ -505,19 +604,26 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
             nextStateKey = nextState,
             weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
             frames = List(frameCount) { idx ->
-                val activeCue = cue != HdVfxCueType.NONE && idx in cueStartFrame..cueEndFrame
-                val peakFrame = if (activeCue) (cueStartFrame + cueEndFrame) / 2 else -1
+                val p = if (frameCount <= 1) 0.5f else idx.toFloat() / (frameCount - 1).toFloat()
+                val resolvedCue = cueProvider?.invoke(idx, frameCount)
+                    ?: if (cue != HdVfxCueType.NONE && idx in cueStartFrame..cueEndFrame) cue else HdVfxCueType.NONE
+                val activeCue = resolvedCue != HdVfxCueType.NONE
+                val peakFrame = if (cueStartFrame >= 0 && cueEndFrame >= cueStartFrame) (cueStartFrame + cueEndFrame) / 2 else -1
+                val isImpact = impactProvider?.invoke(idx, frameCount)
+                    ?: (activeCue && peakFrame >= 0 && (idx == peakFrame || idx == peakFrame + 1))
+                val (ax, ay) = anchorProvider?.invoke(p) ?: (0.50f to 0.48f)
                 HdAnimFrameMeta(
                     frameIndex = idx,
-                    durationMs = (1000f / fps).toInt(),
-                    vfxCue = if (activeCue) cue else HdVfxCueType.NONE,
-                    vfxAnchorX = anchorX,
-                    vfxAnchorY = anchorY,
+                    durationMs = durationProvider?.invoke(p, baseMs) ?: baseMs,
+                    vfxCue = resolvedCue,
+                    vfxAnchorX = ax,
+                    vfxAnchorY = ay,
                     vfxIntensity = if (activeCue) intensity else 0f,
-                    isImpactFrame = activeCue && (idx == peakFrame || idx == peakFrame + 1),
+                    isImpactFrame = isImpact,
                 )
             },
         )
+    }
 
     private fun seqZordMeta(
         stateKey: String,
@@ -533,11 +639,14 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
         fps: Float,
         looping: Boolean,
         vfxCue: HdVfxCueType,
+        cueStartFrame: Int,
+        cueEndFrame: Int,
+        impactStartFrame: Int,
+        impactEndFrame: Int,
         holdLastFrame: Boolean = false,
         nextState: String? = null,
-        anchorX: Float = 0.76f,
-        anchorY: Float = 0.48f,
         intensity: Float = 0.85f,
+        anchorProvider: (p: Float) -> Pair<Float, Float>,
     ): HdAnimSequenceMeta =
         HdAnimSequenceMeta(
             stateKey = stateKey,
@@ -560,14 +669,18 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
             nextStateKey = nextState,
             weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
             frames = List(frameCount) { idx ->
+                val p = if (frameCount <= 1) 0.5f else idx.toFloat() / (frameCount - 1).toFloat()
+                val activeCue = vfxCue != HdVfxCueType.NONE && cueStartFrame >= 0 && idx in cueStartFrame..cueEndFrame
+                val isImpact = impactStartFrame >= 0 && idx in impactStartFrame..impactEndFrame
+                val (ax, ay) = anchorProvider(p)
                 HdAnimFrameMeta(
                     frameIndex = idx,
-                    durationMs = (1000f / fps).toInt(),
-                    vfxCue = vfxCue,
-                    vfxAnchorX = anchorX,
-                    vfxAnchorY = anchorY,
-                    vfxIntensity = intensity,
-                    isImpactFrame = idx >= frameCount / 2 && idx <= (frameCount * 3) / 4,
+                    durationMs = (1000f / fps).roundToInt(),
+                    vfxCue = if (activeCue) vfxCue else HdVfxCueType.NONE,
+                    vfxAnchorX = ax,
+                    vfxAnchorY = ay,
+                    vfxIntensity = if (activeCue) intensity else 0f,
+                    isImpactFrame = isImpact,
                 )
             },
         )

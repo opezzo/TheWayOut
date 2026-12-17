@@ -354,6 +354,9 @@ fun ExpeditionPixelSceneCanvas(
                                 scale = layout.zordScale,
                                 formId = deployedZordFormId,
                                 hdZordAnimState = hdZordState,
+                                isMoving = isDeployed && !isReadyToClaim && !motion.zordIsTurboRush,
+                                isVictory = isReadyToClaim,
+                                inCombat = motion.zordIsTurboRush,
                             )
                         }
 

@@ -198,6 +198,29 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     else -> ZordVisualForm.COMBINED_MEGAZORD
 }
 
+internal fun resolveZordSpriteFallbackState(
+    zordId: String,
+    hdZordAnimState: HdZordAnimState? = null,
+    isHit: Boolean = false,
+    isAttacking: Boolean = false,
+    isMoving: Boolean = false,
+    isStaggered: Boolean = false,
+    isBracing: Boolean = false,
+    isVictory: Boolean = false,
+    isDefeat: Boolean = false,
+    inCombat: Boolean = false,
+): HdZordAnimState = hdZordAnimState ?: HdSpriteAnimationRegistry.resolveZordState(
+    isHit = isHit,
+    isAttacking = isAttacking,
+    isMoving = isMoving,
+    isStaggered = isStaggered,
+    isBracing = isBracing,
+    isVictory = isVictory,
+    isDefeat = isDefeat,
+    inCombat = inCombat,
+    zordId = zordId,
+)
+
 /**
  * Master HD-2D Zord & Megazord sprite renderer shared across combat, collection portraits,
  * hangar inspection cards, combination previews, events, and battle tower dossiers.
@@ -217,6 +240,10 @@ fun DrawScope.drawHd2dZordSprite(
     hdZordAnimState: HdZordAnimState? = null,
     flipHorizontal: Boolean = false,
     alpha: Float = 1f,
+    isMoving: Boolean = false,
+    isVictory: Boolean = false,
+    isDefeat: Boolean = false,
+    inCombat: Boolean = false,
 ) {
     val staggerJitter = if (isStaggered) ((idleWave - 0.5f) * 6f * scale) else 0f
     val isCombinedMegazord = zordVisualFormFor(zordId, formId) == ZordVisualForm.COMBINED_MEGAZORD
@@ -240,12 +267,17 @@ fun DrawScope.drawHd2dZordSprite(
     // 1. Render HD Multi-Frame Mechanical Zord Sprite-Sheet Package when registered (prototype: Dragonzord)
     val hdZordPkg = HdSpriteAnimationRegistry.resolveZordPackage(zordId, formId)
     val hdZordResolvedState = if (hdZordPkg != null) {
-        hdZordAnimState ?: HdSpriteAnimationRegistry.resolveZordState(
+        resolveZordSpriteFallbackState(
+            zordId = zordId,
+            hdZordAnimState = hdZordAnimState,
             isHit = isHit,
             isAttacking = isAttacking,
+            isMoving = isMoving,
             isStaggered = isStaggered,
             isBracing = isBracing,
-            zordId = zordId,
+            isVictory = isVictory,
+            isDefeat = isDefeat,
+            inCombat = inCombat,
         )
     } else {
         null
@@ -2853,6 +2885,8 @@ fun DrawScope.drawHd2dGiantBossSprite(
             hdZordAnimState = hdZordAnimState,
             flipHorizontal = true,
             alpha = alpha,
+            isDefeat = !unit.isAlive,
+            inCombat = true,
         )
         return
     }
