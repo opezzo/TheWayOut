@@ -340,6 +340,10 @@ data class DungeonInteractiveObjectDef(
     val combatEffectKey: String? = null,
     val combatEffectSummary: String? = null,
     val isCriticalPath: Boolean = false,
+    /** Optional side puzzle ID whose environmental clue is revealed upon inspecting/interacting with this object. */
+    val linkedOptionalPuzzleId: String? = null,
+    /** Optional Zeo cipher console ID whose environmental clue is revealed upon inspecting/interacting with this object. */
+    val linkedCipherConsoleId: String? = null,
 )
 
 enum class EnvPuzzleOrderMode {
@@ -384,6 +388,9 @@ data class OptionalSidePuzzleDef(
     val rewardItemId: String? = null,
     val remoteUnlockKey: String? = null,
     val remoteUnlockDescription: String? = null,
+    val clueSourceRoomId: String = "",
+    val clueObjectId: String = "",
+    val clueSummary: String = "",
     val importance: PuzzleImportance = PuzzleImportance.OPTIONAL_SIDE,
 ) {
     companion object {
@@ -404,6 +411,7 @@ data class ZeoCipherConsoleDef(
     val normalCode: List<Int>,
     val clueSourceRoomId: String,
     val clueSummary: String,
+    val clueObjectId: String = "",
     val normalRewardCredits: Long,
     val normalRewardCoins: Long,
     val normalUnlockKey: String,
@@ -482,6 +490,8 @@ data class EnvObjectInspectionReport(
     val remotePrerequisiteMessage: String?,
     val methodEligibilities: List<InspectedMethodEligibility>,
     val linkedRemoteSystems: List<String>,
+    /** Populated ONLY after the player has discovered and logged this object's clue in the Dungeon Journal. */
+    val discoveredClueNote: String? = null,
 )
 
 data class EnvObjectInteractionResult(

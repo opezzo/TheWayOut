@@ -444,6 +444,35 @@ fun EnvObjectInspectionDialog(
             ) {
                 Text(text = obj.inspectedDescription, fontSize = 12.sp, color = TextPrimary)
 
+                if (!report.discoveredClueNote.isNullOrBlank()) {
+                    HorizontalDivider(color = BorderSteel)
+                    Surface(
+                        color = MorphinGold.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("env_inspection_discovered_clue"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "DISCOVERED CLUE (LOGGED IN JOURNAL)",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                            )
+                            Text(
+                                text = report.discoveredClueNote,
+                                fontSize = 11.sp,
+                                color = TextPrimary,
+                            )
+                        }
+                    }
+                }
+
                 if (report.linkedRemoteSystems.isNotEmpty()) {
                     HorizontalDivider(color = BorderSteel)
                     Text(

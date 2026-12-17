@@ -33,10 +33,18 @@ object MachineMoonBaseEnvironmentEngine {
     // Permanent Dungeon Journal prefixes stored in `gridDungeonJournalEntries` (preserved across weekly resets)
     const val JOURNAL_PREFIX_ENV_LINK = "journal:env_link:"
     const val JOURNAL_PREFIX_OPT_PUZZLE = "journal:opt_puz:"
+    const val JOURNAL_PREFIX_OPT_PUZZLE_CLUE = "journal:opt_puz_clue:"
+    const val JOURNAL_PREFIX_CIPHER_CLUE = "journal:cipher_clue:"
     const val JOURNAL_PREFIX_CIPHER_SOLVED = "journal:cipher:"
     const val JOURNAL_PREFIX_SECRET_OVERRIDE = "journal:override:"
     const val JOURNAL_PREFIX_PEDESTAL = "journal:pedestal:"
     const val JOURNAL_PREFIX_SANCTUM = "journal:sanctum:"
+
+    fun isOptionalPuzzleClueDiscovered(profile: PlayerProfile, puzzleId: String): Boolean =
+        "$JOURNAL_PREFIX_OPT_PUZZLE_CLUE$puzzleId" in profile.gridDungeonJournalEntries
+
+    fun isCipherClueDiscovered(profile: PlayerProfile, consoleId: String): Boolean =
+        "$JOURNAL_PREFIX_CIPHER_CLUE$consoleId" in profile.gridDungeonJournalEntries
 
     // ============================================================================================
     // 1. SIX-PARAMETER RANGER CAPABILITY MATCHING (SELECTED DUNGEON TEAM ONLY)
@@ -208,7 +216,8 @@ object MachineMoonBaseEnvironmentEngine {
             val condMet = method.requiresObjectCondition == null || method.requiresObjectCondition == condition
             val alreadyDonePermanent = obj.persistencePolicy == EnvObjectPersistencePolicy.PERMANENT_UNTIL_WEEKLY_RESET &&
                 condition != obj.initialCondition &&
-                method.outcomeKind != EnvInteractionOutcomeKind.INCOMPATIBLE_ATTEMPT
+                method.outcomeKind != EnvInteractionOutcomeKind.INCOMPATIBLE_ATTEMPT &&
+                method.outcomeKind != EnvInteractionOutcomeKind.INSPECT_DISCOVER
 
             val reason = when {
                 !remoteMet -> obj.requiresRemoteSystemHint ?: "Linked remote control is inactive."
@@ -238,6 +247,19 @@ object MachineMoonBaseEnvironmentEngine {
             obj.combatEffectSummary?.let { add("Tactical Effect: $it") }
         }
 
+        // Only reveal a clue note during inspection AFTER the player has actually discovered/logged it.
+        val discoveredClueNote = when {
+            obj.linkedOptionalPuzzleId != null && isOptionalPuzzleClueDiscovered(reset, obj.linkedOptionalPuzzleId) ->
+                MachineMoonBaseEnvironmentalCatalog.optionalPuzzleById(obj.linkedOptionalPuzzleId)
+                    ?.clueSummary
+                    ?.takeIf { it.isNotBlank() }
+            obj.linkedCipherConsoleId != null && isCipherClueDiscovered(reset, obj.linkedCipherConsoleId) ->
+                MachineMoonBaseEnvironmentalCatalog.consoleById(obj.linkedCipherConsoleId)
+                    ?.clueSummary
+                    ?.takeIf { it.isNotBlank() }
+            else -> null
+        }
+
         return Result.success(
             EnvObjectInspectionReport(
                 objectDef = obj,
@@ -246,6 +268,7 @@ object MachineMoonBaseEnvironmentEngine {
                 remotePrerequisiteMessage = if (remoteMet) null else obj.requiresRemoteSystemHint,
                 methodEligibilities = eligibilities,
                 linkedRemoteSystems = linkedSystems,
+                discoveredClueNote = discoveredClueNote,
             ),
         )
     }
@@ -278,7 +301,8 @@ object MachineMoonBaseEnvironmentEngine {
 
         if (obj.persistencePolicy == EnvObjectPersistencePolicy.PERMANENT_UNTIL_WEEKLY_RESET &&
             currentCond != obj.initialCondition &&
-            method.outcomeKind != EnvInteractionOutcomeKind.INCOMPATIBLE_ATTEMPT
+            method.outcomeKind != EnvInteractionOutcomeKind.INCOMPATIBLE_ATTEMPT &&
+            method.outcomeKind != EnvInteractionOutcomeKind.INSPECT_DISCOVER
         ) {
             return Result.failure(IllegalStateException("${obj.inspectedName} is already ${currentCond.label} for this weekly run."))
         }
@@ -364,8 +388,17 @@ object MachineMoonBaseEnvironmentEngine {
             reset.gridDungeonWeeklyItems
         }
 
-        val nextJournal = if (!method.journalDiscoverySummary.isNullOrBlank()) {
-            (reset.gridDungeonJournalEntries + "$JOURNAL_PREFIX_ENV_LINK${obj.id}").distinct()
+        val discoveredJournalKey = when {
+            method.outcomeKind == EnvInteractionOutcomeKind.INSPECT_DISCOVER && !obj.linkedOptionalPuzzleId.isNullOrBlank() ->
+                "$JOURNAL_PREFIX_OPT_PUZZLE_CLUE${obj.linkedOptionalPuzzleId}"
+            method.outcomeKind == EnvInteractionOutcomeKind.INSPECT_DISCOVER && !obj.linkedCipherConsoleId.isNullOrBlank() ->
+                "$JOURNAL_PREFIX_CIPHER_CLUE${obj.linkedCipherConsoleId}"
+            !method.journalDiscoverySummary.isNullOrBlank() ->
+                "$JOURNAL_PREFIX_ENV_LINK${obj.id}"
+            else -> null
+        }
+        val nextJournal = if (discoveredJournalKey != null) {
+            (reset.gridDungeonJournalEntries + discoveredJournalKey).distinct()
         } else {
             reset.gridDungeonJournalEntries
         }
@@ -1020,6 +1053,32 @@ object MachineMoonBaseEnvironmentEngine {
                             title = obj.inspectedName,
                             detail = "Floor ${obj.floorIndex} (${obj.roomId}): $summary",
                             floorIndex = obj.floorIndex,
+                        )
+                    } else null
+                }
+                raw.startsWith(JOURNAL_PREFIX_OPT_PUZZLE_CLUE) -> {
+                    val puzId = raw.removePrefix(JOURNAL_PREFIX_OPT_PUZZLE_CLUE)
+                    val puz = MachineMoonBaseEnvironmentalCatalog.optionalPuzzleById(puzId)
+                    if (puz != null && puz.clueSummary.isNotBlank()) {
+                        DungeonJournalEntryView(
+                            rawKey = raw,
+                            category = DungeonJournalCategory.PUZZLES_AND_CIPHERS,
+                            title = "Clue: ${puz.title}",
+                            detail = "Found in ${puz.clueSourceRoomId} (for Floor ${puz.floorIndex} ${puz.roomId}): ${puz.clueSummary}",
+                            floorIndex = puz.floorIndex,
+                        )
+                    } else null
+                }
+                raw.startsWith(JOURNAL_PREFIX_CIPHER_CLUE) -> {
+                    val consoleId = raw.removePrefix(JOURNAL_PREFIX_CIPHER_CLUE)
+                    val console = MachineMoonBaseEnvironmentalCatalog.consoleById(consoleId)
+                    if (console != null && console.clueSummary.isNotBlank()) {
+                        DungeonJournalEntryView(
+                            rawKey = raw,
+                            category = DungeonJournalCategory.PUZZLES_AND_CIPHERS,
+                            title = "Cipher Log: ${console.consoleTitle}",
+                            detail = "Found in ${console.clueSourceRoomId} (for Floor ${console.floorIndex} ${console.roomId}): ${console.clueSummary}",
+                            floorIndex = console.floorIndex,
                         )
                     } else null
                 }

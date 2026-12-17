@@ -78,8 +78,8 @@ class MachineMoonBasePhysicalEnvOverhaulTest {
     fun allCatalogObjectsPedestalsConsolesPuzzlesAndSanctumResolveSpecializedPhysicalMachinery() {
         val profile = PlayerProfile()
 
-        // All 15 interactive objects
-        assertEquals(15, MachineMoonBaseEnvironmentalCatalog.interactiveObjects.size)
+        // All 27 interactive objects (15 machinery objects + 6 optional puzzle clues + 6 Zeo cipher clues)
+        assertEquals(27, MachineMoonBaseEnvironmentalCatalog.interactiveObjects.size)
         MachineMoonBaseEnvironmentalCatalog.interactiveObjects.forEach { def ->
             val layout = MachineMoonBasePhysicalEnvResolver.resolveExplorationRoomLayout(
                 roomId = def.roomId,

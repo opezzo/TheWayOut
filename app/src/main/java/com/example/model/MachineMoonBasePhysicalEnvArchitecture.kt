@@ -274,6 +274,7 @@ object MachineMoonBasePhysicalEnvResolver {
         "prism" -> PhysicalMachineryArchetype.OPTICAL_EMITTER to PhysicalEnvMounting.FLOOR_ANCHORED
         "crown_relay" -> PhysicalMachineryArchetype.WALL_SWITCH to PhysicalEnvMounting.WALL_MOUNTED
         "convergence_coupler" -> PhysicalMachineryArchetype.CONVERGENCE_COUPLER to PhysicalEnvMounting.FLOOR_ANCHORED
+        "clue_terminal", "clue_plaque", "clue_slate" -> PhysicalMachineryArchetype.WALL_SWITCH to PhysicalEnvMounting.WALL_RECESSED
         else -> when (zeoMechanic) {
             ZeoSignatureMechanic.PINK_STEAM_VALVES -> PhysicalMachineryArchetype.PRESSURE_VALVE to PhysicalEnvMounting.WALL_MOUNTED
             ZeoSignatureMechanic.YELLOW_POWER_ROUTING -> PhysicalMachineryArchetype.POWER_BUS_PANEL to PhysicalEnvMounting.WALL_MOUNTED
@@ -356,8 +357,12 @@ object MachineMoonBasePhysicalEnvResolver {
 
         // Check authoritative room power / pressure activation state (NEVER fake-powered!)
         val hasActivatedObject = roomObjects.any { obj ->
-            val c = MachineMoonBaseEnvironmentEngine.getObjectCondition(profile, obj, weekKey)
-            c == EnvObjectVisualCondition.ACTIVE || c == EnvObjectVisualCondition.UNLOCKED || c == EnvObjectVisualCondition.REPAIRED
+            if (obj.linkedOptionalPuzzleId != null || obj.linkedCipherConsoleId != null) {
+                false
+            } else {
+                val c = MachineMoonBaseEnvironmentEngine.getObjectCondition(profile, obj, weekKey)
+                c == EnvObjectVisualCondition.ACTIVE || c == EnvObjectVisualCondition.UNLOCKED || c == EnvObjectVisualCondition.REPAIRED
+            }
         }
         val optSolved = roomOptionalPuzzle != null &&
             MachineMoonBaseEnvironmentEngine.isOptionalPuzzleSolved(profile, roomOptionalPuzzle.id, weekKey)
