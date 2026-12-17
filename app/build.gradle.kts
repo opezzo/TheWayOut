@@ -78,6 +78,7 @@ android {
         test.maxHeapSize = "1024m"
         test.forkEvery = 24L
         test.maxParallelForks = 1
+        test.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
       }
     }
   }
