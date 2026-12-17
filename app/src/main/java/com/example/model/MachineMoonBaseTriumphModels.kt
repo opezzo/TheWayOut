@@ -20,8 +20,8 @@ enum class SecretHunterRewardChoice(
 ) {
     SUPPLY_CHEST_KEY(
         id = "supply_chest_key",
-        label = "+1 Supply Chest Key",
-        summary = "+1 Supply Chest Key",
+        label = "+1 Machine Moon Base Supply Chest Key",
+        summary = "+1 Machine Moon Base Supply Chest Key",
     ),
     GRID_CREDITS_60(
         id = "grid_credits_60",

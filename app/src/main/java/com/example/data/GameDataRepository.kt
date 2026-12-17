@@ -540,6 +540,13 @@ interface GameDataRepository {
 
     // --- Grid Dungeons (Machine Moon Base, Weapons & Shop) ---
     suspend fun openGridDungeonChest(profile: PlayerProfile): Result<com.example.model.GridDungeonRewardBundle>
+    suspend fun openDungeonSupplyChest(
+        profile: PlayerProfile,
+        dungeonId: String = com.example.model.DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+        chestId: String = com.example.model.DungeonSupplyChestCatalog.MACHINE_MOON_BASE_CHEST_ID,
+        redemptionId: String? = null,
+    ): Result<com.example.model.DungeonSupplyChestOpenResult> =
+        Result.failure(UnsupportedOperationException("Dungeon Supply Chest opening is not supported in this repository."))
     suspend fun purchaseGridDungeonShopOffer(profile: PlayerProfile, offer: com.example.model.GridDungeonShopOfferDef): Result<String>
     suspend fun saveGridDungeonExploration(
         profile: PlayerProfile,

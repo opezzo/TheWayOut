@@ -2636,6 +2636,50 @@ class GameViewModel(
         }
     }
 
+    private val isOpeningDungeonSupplyChest = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun openDungeonSupplyChest(
+        dungeonId: String = com.example.model.DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+        chestId: String = com.example.model.DungeonSupplyChestCatalog.MACHINE_MOON_BASE_CHEST_ID,
+        onComplete: (com.example.model.DungeonSupplyChestOpenResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Locked during active Grid Dungeon combat — resolve or retreat first."
+            onComplete(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: run {
+            onComplete(null)
+            return
+        }
+        if (!isOpeningDungeonSupplyChest.compareAndSet(false, true)) {
+            onComplete(null)
+            return
+        }
+        val redemptionId = java.util.UUID.randomUUID().toString()
+        viewModelScope.launch {
+            try {
+                repository.openDungeonSupplyChest(
+                    profile = data.profile,
+                    dungeonId = dungeonId,
+                    chestId = chestId,
+                    redemptionId = redemptionId,
+                )
+                    .onSuccess { result ->
+                        _statusBanner.value = "${result.chestDef.chestTitle} Opened! +${result.rewards.gridDungeonCreditsEarned} Credits • +${result.rewards.powerCoinsEarned} Coins • +${result.morphinCrystalsEarned} Crystals"
+                        onComplete(result)
+                    }
+                    .onFailure { err ->
+                        _statusBanner.value = err.localizedMessage ?: "Could not open Dungeon Supply Chest"
+                        onComplete(null)
+                    }
+            } finally {
+                isOpeningDungeonSupplyChest.set(false)
+            }
+        }
+    }
+
     fun purchaseGridDungeonShopOffer(offer: com.example.model.GridDungeonShopOfferDef) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {

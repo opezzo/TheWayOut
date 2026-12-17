@@ -113,6 +113,8 @@ data class PlayerProfile(
     val gridDungeonBossClears: Map<String, Long> = emptyMap(),
     val gridDungeonWeeklyMondoClearWeek: String = "",
     val gridDungeonChestsOpened: Long = 0L,
+    val gridDungeonSupplyKeys: Map<String, Long> = emptyMap(),
+    val gridDungeonSupplyChestsOpened: Map<String, Long> = emptyMap(),
     val gridDungeonShopPurchases: Map<String, Long> = emptyMap(),
     val gridDungeonExploredRooms: List<String> = emptyList(),
     val gridDungeonSolvedPuzzles: List<String> = emptyList(),

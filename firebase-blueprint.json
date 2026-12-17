@@ -75,6 +75,8 @@
         "expeditionBestStars": { "type": "object" },
         "expeditionBestScores": { "type": "object" },
         "expeditionLegacyGrades": { "type": "object" },
+        "gridDungeonSupplyKeys": { "type": "object" },
+        "gridDungeonSupplyChestsOpened": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
       },

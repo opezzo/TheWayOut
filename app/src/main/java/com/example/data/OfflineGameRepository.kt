@@ -189,6 +189,8 @@ internal data class OfflineProfileDto(
     val gridDungeonBossClears: Map<String, Long> = emptyMap(),
     val gridDungeonWeeklyMondoClearWeek: String = "",
     val gridDungeonChestsOpened: Long = 0L,
+    val gridDungeonSupplyKeys: Map<String, Long> = emptyMap(),
+    val gridDungeonSupplyChestsOpened: Map<String, Long> = emptyMap(),
     val gridDungeonShopPurchases: Map<String, Long> = emptyMap(),
     val gridDungeonExploredRooms: List<String> = emptyList(),
     val gridDungeonSolvedPuzzles: List<String> = emptyList(),
@@ -756,6 +758,8 @@ class OfflineGameRepository(
         gridDungeonBossClears = updated.gridDungeonBossClears,
         gridDungeonWeeklyMondoClearWeek = updated.gridDungeonWeeklyMondoClearWeek,
         gridDungeonChestsOpened = updated.gridDungeonChestsOpened,
+        gridDungeonSupplyKeys = updated.gridDungeonSupplyKeys,
+        gridDungeonSupplyChestsOpened = updated.gridDungeonSupplyChestsOpened,
         gridDungeonShopPurchases = updated.gridDungeonShopPurchases,
         gridDungeonExploredRooms = updated.gridDungeonExploredRooms,
         gridDungeonSolvedPuzzles = updated.gridDungeonSolvedPuzzles,
@@ -769,6 +773,7 @@ class OfflineGameRepository(
         gridDungeonChallengeClears = updated.gridDungeonChallengeClears,
         unlockedCosmeticIds = updated.unlockedCosmeticIds,
         zordMaterials = updated.zordMaterials,
+        claimedRewardLedger = updated.claimedRewardLedger,
     )
 
     private fun applyWeeklyGridDungeonResetIfNeeded(
@@ -4679,6 +4684,8 @@ class OfflineGameRepository(
         gridDungeonBossClears = gridDungeonBossClears,
         gridDungeonWeeklyMondoClearWeek = gridDungeonWeeklyMondoClearWeek,
         gridDungeonChestsOpened = gridDungeonChestsOpened,
+        gridDungeonSupplyKeys = gridDungeonSupplyKeys,
+        gridDungeonSupplyChestsOpened = gridDungeonSupplyChestsOpened,
         gridDungeonShopPurchases = gridDungeonShopPurchases,
         gridDungeonExploredRooms = gridDungeonExploredRooms,
         gridDungeonSolvedPuzzles = gridDungeonSolvedPuzzles,
@@ -5377,6 +5384,29 @@ class OfflineGameRepository(
         }
         val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
         snap.copy(profile = nextP, zords = nextZords) to bundle
+    }
+
+    override suspend fun openDungeonSupplyChest(
+        profile: PlayerProfile,
+        dungeonId: String,
+        chestId: String,
+        redemptionId: String?,
+    ): Result<com.example.model.DungeonSupplyChestOpenResult> = mutateSnapshot { snap ->
+        val chestDef = com.example.model.DungeonSupplyChestCatalog.chestById(chestId)
+            ?: throw IllegalArgumentException("Unknown dungeon supply chest: $chestId")
+        val domain = snap.profile.toDomain()
+        val openResult = com.example.model.DungeonSupplyChestEngine.computeOpenDungeonSupplyChestMutation(
+            profile = domain,
+            chestDef = chestDef,
+            presentingDungeonId = dungeonId,
+            redemptionId = redemptionId,
+        ).getOrThrow()
+        val nextZords = snap.zords.map { z ->
+            val added = openResult.rewards.zordCrystalsEarned[z.zordId] ?: 0
+            if (added > 0) z.copy(shards = z.shards + added) else z
+        }
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(openResult.updatedProfile)
+        snap.copy(profile = nextP, zords = nextZords) to openResult
     }
 
     override suspend fun purchaseGridDungeonShopOffer(

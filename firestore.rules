@@ -73,7 +73,9 @@ service cloud.firestore {
               (!('endlessArenaBestWave' in d) || d.endlessArenaBestWave is map) &&
               (!('gridDungeonPermanentItems' in d) || isValidStringList(d.gridDungeonPermanentItems, 128)) &&
               (!('gridDungeonDiscoveredSecrets' in d) || isValidStringList(d.gridDungeonDiscoveredSecrets, 128)) &&
-              (!('gridDungeonDiscoveredPuzzles' in d) || isValidStringList(d.gridDungeonDiscoveredPuzzles, 64));
+              (!('gridDungeonDiscoveredPuzzles' in d) || isValidStringList(d.gridDungeonDiscoveredPuzzles, 64)) &&
+              (!('gridDungeonSupplyKeys' in d) || d.gridDungeonSupplyKeys is map) &&
+              (!('gridDungeonSupplyChestsOpened' in d) || d.gridDungeonSupplyChestsOpened is map);
     }
 
     function isValidCoreProfile(d) {

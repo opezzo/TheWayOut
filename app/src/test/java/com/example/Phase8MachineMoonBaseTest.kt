@@ -366,12 +366,23 @@ class Phase8MachineMoonBaseTest {
         assertEquals(13, progress13.discoveredCount)
         assertEquals(MachineMoonBaseTriumphStatus.COMPLETED, progress13.status)
 
-        // Week 1 choice: +1 Supply Chest Key
-        val keysBefore = with13.supplyKeys
+        // Week 1 choice: +1 Machine Moon Base Supply Chest Key (must NOT modify global supplyKeys)
+        val globalKeysBefore = with13.supplyKeys
+        val mmbKeysBefore = com.example.model.DungeonSupplyChestEngine.keyBalanceForDungeon(
+            with13,
+            com.example.model.DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+        )
         val creditsBefore = with13.gridDungeonCredits
         repo.claimSecretHunterReward(with13, SecretHunterRewardChoice.SUPPLY_CHEST_KEY, week1).getOrThrow()
         val afterKeyClaim = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
-        assertEquals(keysBefore + 1L, afterKeyClaim.supplyKeys)
+        assertEquals(globalKeysBefore, afterKeyClaim.supplyKeys)
+        assertEquals(
+            mmbKeysBefore + 1L,
+            com.example.model.DungeonSupplyChestEngine.keyBalanceForDungeon(
+                afterKeyClaim,
+                com.example.model.DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+            ),
+        )
         assertEquals(creditsBefore, afterKeyClaim.gridDungeonCredits)
         assertEquals(
             MachineMoonBaseTriumphStatus.CLAIMED,

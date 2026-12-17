@@ -164,6 +164,11 @@ fun GridDungeonExplorationScreen(
     ) -> Unit = { _, _, cb -> cb(null) },
     onClaimRoomReward: (GridRoomDef, onComplete: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onOpenChest: (onComplete: (GridDungeonRewardBundle?) -> Unit) -> Unit,
+    onOpenDungeonSupplyChest: (
+        dungeonId: String,
+        chestId: String,
+        onComplete: (com.example.model.DungeonSupplyChestOpenResult?) -> Unit,
+    ) -> Unit = { _, _, cb -> cb(null) },
     onPurchaseOffer: (GridDungeonShopOfferDef) -> Unit,
     onSaveExploration: (
         exploredRoomIds: List<String>,
@@ -1925,8 +1930,10 @@ fun GridDungeonExplorationScreen(
         GridDungeonShopDialog(
             data = data,
             currentWeekKey = currentIsoWeek,
+            dungeonId = dungeon.id.id,
             isCombatLocked = isCombatLocked,
             onOpenChest = onOpenChest,
+            onOpenDungeonSupplyChest = onOpenDungeonSupplyChest,
             onPurchaseOffer = onPurchaseOffer,
             onDismiss = { showGridShopModal = false },
         )

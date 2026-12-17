@@ -61,6 +61,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.model.ChallengeModifierMasteryState
 import com.example.model.DungeonBoundItemCatalog
+import com.example.model.DungeonSupplyChestCatalog
+import com.example.model.DungeonSupplyChestEngine
+import com.example.model.DungeonSupplyChestOpenResult
 import com.example.model.PrefixWeaponPolicyRegistry
 import com.example.model.DungeonBoundItemDef
 import com.example.model.GridDungeonCatalog
@@ -115,6 +118,11 @@ fun GridDungeonHubDialog(
     onClaimSecretHunter: (choice: SecretHunterRewardChoice) -> Unit = {},
     onClaimModifierMastery: () -> Unit = {},
     onOpenChest: (onComplete: (GridDungeonRewardBundle?) -> Unit) -> Unit,
+    onOpenDungeonSupplyChest: (
+        dungeonId: String,
+        chestId: String,
+        onComplete: (DungeonSupplyChestOpenResult?) -> Unit,
+    ) -> Unit = { _, _, cb -> cb(null) },
     onPurchaseOffer: (GridDungeonShopOfferDef) -> Unit,
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
@@ -148,18 +156,38 @@ fun GridDungeonHubDialog(
                         fontSize = 15.sp,
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = ObsidianVoid,
-                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
-                ) {
-                    Text(
-                        text = "${data.profile.gridDungeonCredits} CR",
-                        color = MorphinGold,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val dungeonKeys = DungeonSupplyChestEngine.keyBalanceForDungeon(data.profile, dungeon.id.id)
+                    if (DungeonSupplyChestCatalog.chestForDungeon(dungeon.id.id) != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                        ) {
+                            Text(
+                                text = "$dungeonKeys KEY",
+                                color = CyberCyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .testTag("hub_dungeon_supply_key_badge"),
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
+                    ) {
+                        Text(
+                            text = "${data.profile.gridDungeonCredits} CR",
+                            color = MorphinGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
                 }
             }
         },
@@ -246,8 +274,10 @@ fun GridDungeonHubDialog(
                         GridDungeonHubTab.GRID_SHOP -> {
                             GridShopPanel(
                                 data = data,
+                                dungeonId = dungeon.id.id,
                                 isCombatLocked = isCombatLocked,
                                 onOpenChest = onOpenChest,
+                                onOpenDungeonSupplyChest = onOpenDungeonSupplyChest,
                                 onPurchaseOffer = onPurchaseOffer,
                                 weekKey = currentWeekKey,
                             )
@@ -525,8 +555,14 @@ fun GridDungeonWeaponsItemsDialog(
 fun GridDungeonShopDialog(
     data: GameDashboardData,
     currentWeekKey: String,
+    dungeonId: String = DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
     isCombatLocked: Boolean = false,
     onOpenChest: (onComplete: (GridDungeonRewardBundle?) -> Unit) -> Unit,
+    onOpenDungeonSupplyChest: (
+        dungeonId: String,
+        chestId: String,
+        onComplete: (DungeonSupplyChestOpenResult?) -> Unit,
+    ) -> Unit = { _, _, cb -> cb(null) },
     onPurchaseOffer: (GridDungeonShopOfferDef) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -536,7 +572,7 @@ fun GridDungeonShopDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(imageVector = Icons.Filled.ShoppingBag, contentDescription = null, tint = MorphinGold)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("GRID SHOP & MACHINE CRATE", color = MorphinGold, fontWeight = FontWeight.Bold)
+                Text("GRID SHOP & MACHINE CRATES", color = MorphinGold, fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -549,8 +585,10 @@ fun GridDungeonShopDialog(
             ) {
                 GridShopPanel(
                     data = data,
+                    dungeonId = dungeonId,
                     isCombatLocked = isCombatLocked,
                     onOpenChest = onOpenChest,
+                    onOpenDungeonSupplyChest = onOpenDungeonSupplyChest,
                     onPurchaseOffer = onPurchaseOffer,
                     weekKey = currentWeekKey,
                 )
@@ -880,8 +918,12 @@ fun WeeklyProgressPanel(
                         )
                     }
                 }
+                val mmbSupplyKeys = DungeonSupplyChestEngine.keyBalanceForDungeon(
+                    profile = profile,
+                    dungeonId = DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+                )
                 Text(
-                    text = "Discover all 13 concealed Machine Moon Base rooms (permanent across cycles). Claim +1 Supply Chest Key OR +60 Grid Credits once per week.",
+                    text = "Discover all 13 concealed Machine Moon Base rooms (permanent across cycles). Claim +1 Machine Moon Base Supply Chest Key OR +60 Grid Credits once per week. Held Machine Moon Base Keys: $mmbSupplyKeys (only opens Machine Moon Base Supply Chest; separate from global Supply Vault Keys).",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                     fontSize = 10.sp,
@@ -900,7 +942,7 @@ fun WeeklyProgressPanel(
                                 .heightIn(min = 48.dp)
                                 .testTag("btn_claim_secret_hunter_key"),
                         ) {
-                            Text("+1 SUPPLY KEY", color = ObsidianVoid, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                            Text("+1 MMB CHEST KEY", color = ObsidianVoid, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                         }
                         Button(
                             onClick = { onClaimSecretHunter(SecretHunterRewardChoice.GRID_CREDITS_60) },
@@ -1150,6 +1192,45 @@ fun DungeonInventoryPanel(
                     fontWeight = FontWeight.Bold,
                     color = MorphinGold,
                 )
+                val mmbSupplyKeys = DungeonSupplyChestEngine.keyBalanceForDungeon(
+                    profile = profile,
+                    dungeonId = DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = DungeonSupplyChestCatalog.MACHINE_MOON_BASE_KEY_NAME,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CyberCyan,
+                        )
+                        Text(
+                            text = "Opens only the Machine Moon Base Supply Chest (separate from global Supply Vault Keys).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = if (mmbSupplyKeys > 0L) CyberCyan.copy(alpha = 0.2f) else ObsidianVoid,
+                        border = BorderStroke(1.dp, if (mmbSupplyKeys > 0L) CyberCyan else BorderSteel),
+                    ) {
+                        Text(
+                            text = "x$mmbSupplyKeys",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (mmbSupplyKeys > 0L) CyberCyan else TextSecondary,
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("inventory_mmb_supply_key_count"),
+                        )
+                    }
+                }
                 val permanentItems = com.example.model.GridDungeonProgressionEngine.effectivePermanentItems(profile)
                 val normalizedWeeklyItems = profile.gridDungeonWeeklyItems
                     .map { com.example.model.GridDungeonProgressionEngine.normalizeLegacyItemId(it) }
@@ -1159,7 +1240,7 @@ fun DungeonInventoryPanel(
                     .distinct()
                 if (activeItems.isEmpty()) {
                     Text(
-                        text = "No active dungeon keys or sector tools carried yet. Solve floor puzzles and explore secret rooms to collect infiltration tools.",
+                        text = "No active dungeon sector tools carried yet. Solve floor puzzles and explore secret rooms to collect infiltration tools.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
@@ -1554,12 +1635,20 @@ fun GridShopPanel(
     onOpenChest: (onComplete: (GridDungeonRewardBundle?) -> Unit) -> Unit,
     onPurchaseOffer: (GridDungeonShopOfferDef) -> Unit,
     weekKey: String,
+    dungeonId: String = DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+    onOpenDungeonSupplyChest: (
+        dungeonId: String,
+        chestId: String,
+        onComplete: (DungeonSupplyChestOpenResult?) -> Unit,
+    ) -> Unit = { _, _, cb -> cb(null) },
     isCombatLocked: Boolean = false,
 ) {
     var chestOutcomeDialog by remember { mutableStateOf<GridDungeonRewardBundle?>(null) }
+    var specialChestOutcomeDialog by remember { mutableStateOf<DungeonSupplyChestOpenResult?>(null) }
     var selectedCategory by remember { mutableStateOf<GridDungeonShopCategory?>(null) }
     var pendingOffer by remember { mutableStateOf<GridDungeonShopOfferDef?>(null) }
 
+    val specialChest = remember(dungeonId) { DungeonSupplyChestCatalog.chestForDungeon(dungeonId) }
     val filteredOffers = remember(selectedCategory, weekKey) {
         if (selectedCategory == null) GridDungeonShopCatalog.allOffersForWeek(weekKey)
         else GridDungeonShopCatalog.allOffersForWeek(weekKey).filter { it.category == selectedCategory }
@@ -1571,11 +1660,118 @@ fun GridShopPanel(
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (specialChest != null) {
+            val heldDungeonKeys = DungeonSupplyChestEngine.keyBalanceForDungeon(
+                profile = data.profile,
+                dungeonId = specialChest.owningDungeonId,
+            )
+            val specialChestsOpened = DungeonSupplyChestEngine.chestsOpenedForDungeon(
+                profile = data.profile,
+                dungeonId = specialChest.owningDungeonId,
+            )
+            val hasMatchingKey = heldDungeonKeys >= specialChest.keyCost
+            Card(
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = CommandDeck),
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    color = when {
+                        isCombatLocked -> RangerCrimson
+                        hasMatchingKey -> CyberCyan
+                        else -> BorderSteel
+                    },
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dungeon_special_supply_chest_card"),
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isCombatLocked) {
+                        Text(
+                            text = "COMBAT ACTIVE: Supply Chest opening is locked until the current encounter ends.",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = RangerCrimson,
+                            modifier = Modifier.testTag("special_chest_combat_locked_notice"),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (hasMatchingKey) Icons.Filled.MilitaryTech else Icons.Filled.Lock,
+                                    contentDescription = specialChest.chestTitle,
+                                    tint = if (hasMatchingKey) CyberCyan else TextSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = specialChest.chestTitle.uppercase(),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CyberCyan,
+                                )
+                            }
+                            Text(
+                                text = "${specialChest.keyDisplayName}s: $heldDungeonKeys • Opened: $specialChestsOpened",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasMatchingKey) SuccessGreen else MorphinGold,
+                                modifier = Modifier.testTag("dungeon_supply_chest_key_balance"),
+                            )
+                            Text(
+                                text = "Requires ${specialChest.keyCost} ${specialChest.keyDisplayName}. Separate from global Supply Vault Keys and the 120-Credit Crate.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                fontSize = 10.sp,
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Button(
+                            onClick = {
+                                if (!isCombatLocked && hasMatchingKey) {
+                                    onOpenDungeonSupplyChest(
+                                        specialChest.owningDungeonId,
+                                        specialChest.chestId,
+                                    ) { outcome ->
+                                        specialChestOutcomeDialog = outcome
+                                    }
+                                }
+                            },
+                            enabled = !isCombatLocked && hasMatchingKey,
+                            colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_open_dungeon_supply_chest"),
+                        ) {
+                            Text(
+                                text = when {
+                                    isCombatLocked -> "LOCKED"
+                                    hasMatchingKey -> "OPEN KEY"
+                                    else -> "NEED KEY"
+                                },
+                                color = ObsidianVoid,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Card(
             shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.cardColors(containerColor = CommandDeck),
             border = BorderStroke(1.dp, if (isCombatLocked) RangerCrimson else MorphinGold),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("machine_dungeon_credit_crate_card"),
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isCombatLocked) {
@@ -1741,6 +1937,64 @@ fun GridShopPanel(
                     onClick = { chestOutcomeDialog = null },
                     colors = ButtonDefaults.buttonColors(containerColor = MorphinGold),
                     modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("CLAIM ALL", color = ObsidianVoid, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = CommandDeck,
+        )
+    }
+
+    if (specialChestOutcomeDialog != null) {
+        val result = specialChestOutcomeDialog!!
+        val bundle = result.rewards
+        AlertDialog(
+            onDismissRequest = { specialChestOutcomeDialog = null },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = Icons.Filled.MilitaryTech, contentDescription = null, tint = CyberCyan)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${result.chestDef.chestTitle.uppercase()} OPENED",
+                        color = CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.testTag("dungeon_supply_chest_outcome_dialog"),
+                ) {
+                    Text(text = "+${bundle.gridDungeonCreditsEarned} Grid Dungeon Credits", color = MorphinGold, fontWeight = FontWeight.Bold)
+                    Text(text = "+${bundle.powerCoinsEarned} Power Coins", color = CyberCyan)
+                    if (result.morphinCrystalsEarned > 0) {
+                        Text(text = "+${result.morphinCrystalsEarned} Morphin Crystals", color = SuccessGreen, fontWeight = FontWeight.Bold)
+                    }
+                    if (bundle.droppedMachineWeaponId != null) {
+                        Text(
+                            text = "WEAPON DROPPED: ${bundle.droppedMachineWeaponId.replace('_', ' ').uppercase()}!",
+                            color = SuccessGreen,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    bundle.zordCrystalsEarned.forEach { (zid, amt) ->
+                        Text(text = "+$amt $zid Shards", color = TextPrimary)
+                    }
+                    Text(
+                        text = "Remaining ${result.chestDef.keyDisplayName}s: ${result.remainingKeysForDungeon}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { specialChestOutcomeDialog = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_dismiss_dungeon_supply_chest_outcome"),
                 ) {
                     Text("CLAIM ALL", color = ObsidianVoid, fontWeight = FontWeight.Bold)
                 }

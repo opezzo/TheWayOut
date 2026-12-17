@@ -1446,10 +1446,16 @@ object GridDungeonProgressionEngine {
         nextClearedMap[MachineMoonBaseTriumphCatalog.KEY_SECRET_HUNTER_CLAIMED] = weekKey
         nextClearedMap[MachineMoonBaseTriumphCatalog.KEY_SECRET_HUNTER_CHOICE] = choice.id
         val updated = when (choice) {
-            SecretHunterRewardChoice.SUPPLY_CHEST_KEY -> reset.copy(
-                supplyKeys = reset.supplyKeys + MachineMoonBaseTriumphCatalog.SECRET_HUNTER_KEYS_REWARD,
-                gridDungeonWeeklyClearedRooms = nextClearedMap,
-            )
+            SecretHunterRewardChoice.SUPPLY_CHEST_KEY -> {
+                val withDungeonKey = DungeonSupplyChestEngine.grantDungeonSupplyKey(
+                    profile = reset,
+                    dungeonId = DungeonSupplyChestCatalog.MACHINE_MOON_BASE_DUNGEON_ID,
+                    amount = MachineMoonBaseTriumphCatalog.SECRET_HUNTER_KEYS_REWARD,
+                ).getOrThrow()
+                withDungeonKey.copy(
+                    gridDungeonWeeklyClearedRooms = nextClearedMap,
+                )
+            }
             SecretHunterRewardChoice.GRID_CREDITS_60 -> reset.copy(
                 gridDungeonCredits = reset.gridDungeonCredits + MachineMoonBaseTriumphCatalog.SECRET_HUNTER_CREDITS_REWARD,
                 gridDungeonWeeklyClearedRooms = nextClearedMap,

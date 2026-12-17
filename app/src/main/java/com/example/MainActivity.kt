@@ -971,6 +971,17 @@ private fun RangerSagaShell(
                                                     viewModel.openGridDungeonChest(onComplete)
                                                 }
                                             },
+                                            onOpenDungeonSupplyChest = { dungeonId, chestId, onComplete ->
+                                                if (isGridDungeonCombatActive) {
+                                                    onComplete(null)
+                                                } else {
+                                                    viewModel.openDungeonSupplyChest(
+                                                        dungeonId = dungeonId,
+                                                        chestId = chestId,
+                                                        onComplete = onComplete,
+                                                    )
+                                                }
+                                            },
                                             onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
                                             onEquipWeapon = viewModel::equipMachineWeapon,
                                             onSelectPassive = viewModel::selectMachineWeaponPassive,
@@ -1190,6 +1201,17 @@ private fun RangerSagaShell(
                             onComplete(null)
                         } else {
                             viewModel.openGridDungeonChest(onComplete)
+                        }
+                    },
+                    onOpenDungeonSupplyChest = { dungeonId, chestId, onComplete ->
+                        if (isGridDungeonCombatActive) {
+                            onComplete(null)
+                        } else {
+                            viewModel.openDungeonSupplyChest(
+                                dungeonId = dungeonId,
+                                chestId = chestId,
+                                onComplete = onComplete,
+                            )
                         }
                     },
                     onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
@@ -1592,6 +1614,17 @@ private fun RangerSagaShell(
                             onComplete(null)
                         } else {
                             viewModel.openGridDungeonChest(onComplete)
+                        }
+                    },
+                    onOpenDungeonSupplyChest = { dungeonId, chestId, onComplete ->
+                        if (isGridDungeonCombatActive) {
+                            onComplete(null)
+                        } else {
+                            viewModel.openDungeonSupplyChest(
+                                dungeonId = dungeonId,
+                                chestId = chestId,
+                                onComplete = onComplete,
+                            )
                         }
                     },
                     onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,

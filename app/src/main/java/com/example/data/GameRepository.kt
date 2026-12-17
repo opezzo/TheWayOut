@@ -6424,6 +6424,52 @@ class GameRepository(
         }
     }
 
+    override suspend fun openDungeonSupplyChest(
+        profile: PlayerProfile,
+        dungeonId: String,
+        chestId: String,
+        redemptionId: String?,
+    ): Result<com.example.model.DungeonSupplyChestOpenResult> {
+        val chestDef = com.example.model.DungeonSupplyChestCatalog.chestById(chestId)
+            ?: return Result.failure(IllegalArgumentException("Unknown dungeon supply chest: $chestId"))
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val openResult = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val outcome = com.example.model.DungeonSupplyChestEngine.computeOpenDungeonSupplyChestMutation(
+                    profile = live,
+                    chestDef = chestDef,
+                    presentingDungeonId = dungeonId,
+                    redemptionId = redemptionId,
+                ).getOrThrow()
+                val zordSnaps = outcome.rewards.zordCrystalsEarned.filterValues { it > 0 }.keys.associateWith { zId ->
+                    tx.get(userRef.collection("zords").document(zId))
+                }
+                val updatePayload = com.example.model.DungeonSupplyChestEngine.buildFirestoreOpenUpdateFields(
+                    outcome.updatedProfile,
+                ) + ("updatedAt" to FieldValue.serverTimestamp())
+                tx.update(userRef, updatePayload)
+                outcome.rewards.zordCrystalsEarned.forEach { (zordId, shards) ->
+                    if (shards > 0 && zordSnaps[zordId]?.exists() == true) {
+                        tx.update(
+                            userRef.collection("zords").document(zordId),
+                            mapOf("shards" to FieldValue.increment(shards.toLong()), "updatedAt" to FieldValue.serverTimestamp()),
+                        )
+                    }
+                }
+                outcome
+            }.await()
+            Result.success(openResult)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun purchaseGridDungeonShopOffer(
         profile: PlayerProfile,
         offer: com.example.model.GridDungeonShopOfferDef,
@@ -7748,7 +7794,7 @@ class GameRepository(
                     userRef,
                     mapOf(
                         "gridDungeonCredits" to nextProfile.gridDungeonCredits,
-                        "supplyKeys" to nextProfile.supplyKeys,
+                        "gridDungeonSupplyKeys" to nextProfile.gridDungeonSupplyKeys,
                         "gridDungeonWeekKey" to nextProfile.gridDungeonWeekKey,
                         "gridDungeonWeeklyItems" to nextProfile.gridDungeonWeeklyItems,
                         "gridDungeonSolvedPuzzles" to nextProfile.gridDungeonSolvedPuzzles,
