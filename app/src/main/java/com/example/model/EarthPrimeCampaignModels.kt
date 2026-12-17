@@ -361,6 +361,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 5,
             isRescueMission = true,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep_raider_1", "Portal Raider Scout", OpponentTier.MINOR, "Grid Anomaly Force", 340, 52, 22, 82, Color(0xFF64748B)),
                 CampaignOpponentDef("ep_raider_2", "Portal Raider Trooper", OpponentTier.MINOR, "Grid Anomaly Force", 360, 56, 24, 86, Color(0xFF475569)),
@@ -433,6 +434,7 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 3,
             targetTurns = 5,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep_patrol_1", "Rift Patrol Striker", OpponentTier.MINOR, "Grid Anomaly Force", 410, 62, 28, 88, Color(0xFF475569)),
                 CampaignOpponentDef("ep_patrol_2", "Rift Patrol Recon", OpponentTier.MINOR, "Grid Anomaly Force", 420, 66, 26, 92, Color(0xFF334155)),
@@ -482,6 +484,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isRescueMission = true,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_expedition_bg_angel_grove_highway,
             opponents = listOf(
                 CampaignOpponentDef("ep_loader_1", "Dropship Guard", OpponentTier.MINOR, "Grid Anomaly Force", 470, 72, 34, 90, Color(0xFF475569)),
                 CampaignOpponentDef("ep_loader_2", "Containment Trooper", OpponentTier.MINOR, "Grid Anomaly Force", 490, 74, 34, 92, Color(0xFF64748B)),
@@ -538,6 +541,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isRescueMission = true,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_expedition_bg_desert_foundry,
             opponents = listOf(
                 CampaignOpponentDef("ep_shock_1", "Shock Trooper Alpha", OpponentTier.MINOR, "Grid Anomaly Force", 530, 82, 38, 94, Color(0xFF991B1B)),
                 CampaignOpponentDef("ep_shock_2", "Shock Trooper Beta", OpponentTier.MINOR, "Grid Anomaly Force", 540, 84, 38, 96, Color(0xFFB91C1C)),
@@ -587,6 +591,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isMidActMilestone = true,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep_elite_1", "Rift Striker Elite", OpponentTier.MINOR, "Grid Anomaly Force", 600, 92, 44, 96, Color(0xFF475569)),
                 CampaignOpponentDef("ep_elite_2", "Rift Vanguard Heavy", OpponentTier.MAJOR, "Grid Anomaly Force", 840, 112, 54, 98, ShadowViolet),
@@ -658,6 +663,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 7,
             protectedAlly = act1ProtectedMasterKaku,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep_assassin_1", "Rift Blade Stalker", OpponentTier.MINOR, "Grid Anomaly Force", 640, 96, 46, 102, Color(0xFF7C3AED)),
                 CampaignOpponentDef("ep_assassin_2", "Rift Lancer", OpponentTier.MINOR, "Grid Anomaly Force", 660, 98, 48, 100, Color(0xFF475569)),
@@ -721,6 +727,8 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 13,
             targetTurns = 6,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+            environmentCue = "EARTH_PRIME_PORTAL_SURGE",
             opponents = listOf(
                 CampaignOpponentDef("ep_surge_1", "Portal-Charged Sentinel", OpponentTier.MINOR, "Grid Anomaly Force", 710, 108, 52, 100, CyberCyan),
                 CampaignOpponentDef("ep_surge_2", "Rift Conduit Guard", OpponentTier.MAJOR, "Grid Anomaly Force", 960, 128, 60, 104, ShadowViolet),
@@ -789,6 +797,8 @@ object EarthPrimeCampaignCatalog {
             forcedTrialRangerId = DAIRANGER_RED_ID,
             forcedStoryZordId = RED_DRAGON_ZORD_ID,
             forcedStoryZordFormId = "dragon",
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+            environmentCue = "EARTH_PRIME_PORTAL_SURGE",
             opponents = emptyList(),
             giantBoss = CampaignOpponentDef(
                 id = "ep_giant_vexor",
@@ -861,6 +871,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isActFinale = true,
             forcedTrialRangerId = DAIRANGER_RED_ID,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep_remnant_1", "Rift Remnant Trooper", OpponentTier.MINOR, "Grid Anomaly Force", 720, 108, 52, 98, Color(0xFF475569)),
                 CampaignOpponentDef("ep_remnant_2", "Rift Remnant Captain", OpponentTier.MAJOR, "Grid Anomaly Force", 1020, 134, 62, 102, ShadowViolet),
@@ -1083,6 +1094,7 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 17,
             targetTurns = 6,
             forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
             opponents = listOf(
                 CampaignOpponentDef("ep2_scout_1", "Rift Recon Stalker", OpponentTier.MINOR, "Interdimensional Legion", 760, 114, 54, 100, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_scout_2", "Rift Recon Vanguard", OpponentTier.MINOR, "Interdimensional Legion", 790, 118, 56, 102, Color(0xFF334155)),
@@ -1137,6 +1149,7 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 18,
             targetTurns = 6,
             forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
             opponents = listOf(
                 CampaignOpponentDef("ep2_jammer_1", "Signal Jammer Trooper", OpponentTier.MINOR, "Interdimensional Legion", 800, 120, 58, 102, CyberCyan),
                 CampaignOpponentDef("ep2_jammer_2", "Relay Saboteur", OpponentTier.MAJOR, "Interdimensional Legion", 1060, 138, 64, 104, ShadowViolet),
@@ -1196,6 +1209,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isRescueMission = true,
             forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_expedition_bg_angel_grove_highway,
             opponents = listOf(
                 CampaignOpponentDef("ep2_block_1", "Blockade Enforcer", OpponentTier.MINOR, "Interdimensional Legion", 830, 124, 60, 102, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_block_2", "Hunter Patrol", OpponentTier.MINOR, "Interdimensional Legion", 850, 126, 60, 104, Color(0xFF64748B)),
@@ -1245,6 +1259,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isRescueMission = true,
             forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep2_raider_1", "Breach Raider Alpha", OpponentTier.MINOR, "Interdimensional Legion", 870, 128, 62, 104, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_raider_2", "Breach Raider Beta", OpponentTier.MINOR, "Interdimensional Legion", 890, 130, 62, 106, Color(0xFF334155)),
@@ -1286,6 +1301,7 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 6,
             isMidActMilestone = true,
             forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
             opponents = listOf(
                 CampaignOpponentDef("ep2_pursuer_1", "Rift Tracker", OpponentTier.MINOR, "Interdimensional Legion", 910, 134, 64, 106, Color(0xFF64748B)),
                 CampaignOpponentDef("ep2_pursuer_2", "Portal Hound Handler", OpponentTier.MAJOR, "Interdimensional Legion", 1220, 154, 70, 108, RangerCrimson),
@@ -1356,6 +1372,7 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 22,
             targetTurns = 7,
             forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
             opponents = listOf(
                 CampaignOpponentDef("ep2_ambush_1", "Void Shock Trooper", OpponentTier.MINOR, "Interdimensional Legion", 950, 140, 66, 108, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_ambush_2", "Void Assault Heavy", OpponentTier.MAJOR, "Interdimensional Legion", 1280, 160, 74, 110, ShadowViolet),
@@ -1420,6 +1437,8 @@ object EarthPrimeCampaignCatalog {
             targetTurns = 7,
             forcedTrialRangerId = LOST_GALAXY_PHOENIX_ID,
             forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
+            environmentCue = "ACT2_LIGHTS_OF_ORION",
             opponents = listOf(
                 CampaignOpponentDef("ep2_orion_foe_1", "Abyssal Enforcer", OpponentTier.MINOR, "Interdimensional Legion", 920, 134, 62, 106, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_orion_foe_2", "Abyssal Executioner", OpponentTier.MAJOR, "Interdimensional Legion", 1220, 152, 68, 108, ShadowViolet),
@@ -1469,6 +1488,7 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 24,
             targetTurns = 6,
             forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
             opponents = listOf(
                 CampaignOpponentDef("ep2_tide_1", "Legion Vanguard", OpponentTier.MINOR, "Interdimensional Legion", 1020, 150, 70, 110, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_tide_2", "Legion Centurion", OpponentTier.MAJOR, "Interdimensional Legion", 1390, 172, 78, 112, ShadowViolet),
@@ -1523,6 +1543,8 @@ object EarthPrimeCampaignCatalog {
             recommendedLevel = 25,
             targetTurns = 6,
             forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+            environmentCue = "EARTH_PRIME_PORTAL_SURGE",
             opponents = listOf(
                 CampaignOpponentDef("ep2_beam_1", "Rift Conduit Guard", OpponentTier.MINOR, "Interdimensional Legion", 1060, 156, 72, 112, CyberCyan),
                 CampaignOpponentDef("ep2_beam_2", "Overcharged Malakor", OpponentTier.BOSS, "Interdimensional Legion", 1840, 194, 88, 116, MorphinGold),
@@ -1590,6 +1612,7 @@ object EarthPrimeCampaignCatalog {
             forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
             forcedStoryZordId = STRATOFORCE_ZORD_ID,
             forcedStoryZordIds = listOf(CONDOR_ZORD_ID, RED_DRAGON_ZORD_ID, STRATOFORCE_ZORD_ID),
+            customBackdropResId = R.drawable.img_pixel_arena_cityscape,
             opponents = emptyList(),
             giantBoss = CampaignOpponentDef(
                 id = "ep2_giant_malakor",
@@ -1663,6 +1686,7 @@ object EarthPrimeCampaignCatalog {
             isActFinale = true,
             isRescueMission = true,
             forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            customBackdropResId = R.drawable.img_expedition_bg_starlight_dunes,
             opponents = listOf(
                 CampaignOpponentDef("ep2_finale_1", "Rift Rearguard Striker", OpponentTier.MINOR, "Interdimensional Legion", 1120, 162, 76, 114, Color(0xFF475569)),
                 CampaignOpponentDef("ep2_finale_2", "Rift Rearguard Warden", OpponentTier.MAJOR, "Interdimensional Legion", 1480, 182, 82, 116, ShadowViolet),

@@ -47,6 +47,9 @@ enum class MidgroundLandmarkKind {
     COSMIC_STARS_RINGS,
     COASTAL_LIGHTHOUSE,
     SUBCRAFT_BULKHEADS,
+    EARTH_PRIME_RUINED_SKYLINE,
+    RESISTANCE_WAREHOUSE_BAYS,
+    TERRA_VENTURE_ORBITAL_DOME,
 }
 
 /**
@@ -60,6 +63,8 @@ enum class AtmosphereParticleKind {
     STAR_SHIMMER,
     SEA_MIST,
     STEAM_PLUME,
+    ASH_SMOKE,
+    COASTAL_RAIN,
 }
 
 /**
@@ -485,7 +490,7 @@ object BattlefieldEnvironmentRegistry {
         lightShaftAlpha = 0.14f,
         surfaceMaterial = GroundSurfaceMaterial.COASTAL_STONE,
         landmarkKind = MidgroundLandmarkKind.COASTAL_LIGHTHOUSE,
-        atmosphereKind = AtmosphereParticleKind.SEA_MIST,
+        atmosphereKind = AtmosphereParticleKind.COASTAL_RAIN,
         parallaxIntensity = 1.02f,
     )
 
@@ -606,6 +611,76 @@ object BattlefieldEnvironmentRegistry {
         parallaxIntensity = 0.86f,
     )
 
+    val EARTH_PRIME_RUINS = BattlefieldEnvironmentSpec(
+        id = "env_earth_prime_ruins",
+        displayName = "Earth Prime Shattered Avenue",
+        backdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Straight-on fighting stage across devastated Earth Prime avenue; fractured asphalt road, burning tower silhouettes, overhead utility wires, and twilight Morphin Grid aurora.",
+        horizonFractionStandard = 0.56f,
+        horizonFractionColossal = 0.50f,
+        skyZenithColor = Color(0xFF140D28),
+        horizonGlowColor = Color(0xFFF97316),
+        ambientFogColor = Color(0xFF281838),
+        rimLightColor = Color(0xFF38BDF8),
+        groundNearColor = Color(0xFF14111A),
+        groundFarColor = Color(0xFF261C2E),
+        groundGridAccent = Color(0xFFF59E0B),
+        lightShaftColor = Color(0xFF38BDF8),
+        lightShaftAlpha = 0.14f,
+        surfaceMaterial = GroundSurfaceMaterial.ASPHALT_GRID,
+        landmarkKind = MidgroundLandmarkKind.EARTH_PRIME_RUINED_SKYLINE,
+        atmosphereKind = AtmosphereParticleKind.ASH_SMOKE,
+        parallaxIntensity = 1.05f,
+    )
+
+    val RESISTANCE_WAREHOUSE = BattlefieldEnvironmentSpec(
+        id = "env_resistance_warehouse",
+        displayName = "Earth Prime Resistance Warehouse",
+        backdropResId = R.drawable.img_bg_cutscene_resistance_warehouse,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Straight-on interior refuge battlefield; poured concrete deck, barricaded blast doors, overhead steel trusses, hanging wires, and flanking tactical CRT monitors.",
+        horizonFractionStandard = 0.58f,
+        horizonFractionColossal = 0.52f,
+        skyZenithColor = Color(0xFF141720),
+        horizonGlowColor = Color(0xFFF59E0B),
+        ambientFogColor = Color(0xFF1F2430),
+        rimLightColor = Color(0xFF22D3EE),
+        groundNearColor = Color(0xFF181C24),
+        groundFarColor = Color(0xFF272D3A),
+        groundGridAccent = Color(0xFF38BDF8),
+        lightShaftColor = Color(0xFFFBBF24),
+        lightShaftAlpha = 0.16f,
+        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        landmarkKind = MidgroundLandmarkKind.RESISTANCE_WAREHOUSE_BAYS,
+        atmosphereKind = AtmosphereParticleKind.DUST_DRIFT,
+        parallaxIntensity = 0.72f,
+    )
+
+    val TERRA_VENTURE_ORBIT = BattlefieldEnvironmentSpec(
+        id = "env_terra_venture_orbit",
+        displayName = "Terra Venture Orbital Perimeter",
+        backdropResId = R.drawable.img_terra_venture_exterior,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Zero-gravity space defense stage outside Terra Venture's biodome; deep starfield parallax, orbital colony beacons, and crisp cyan thruster glow.",
+        horizonFractionStandard = 0.54f,
+        horizonFractionColossal = 0.48f,
+        skyZenithColor = Color(0xFF040714),
+        horizonGlowColor = Color(0xFF38BDF8),
+        ambientFogColor = Color(0xFF0B1530),
+        rimLightColor = Color(0xFF67E8F9),
+        groundNearColor = Color(0xFF050A18),
+        groundFarColor = Color(0xFF0E1C3A),
+        groundGridAccent = Color(0xFF38BDF8),
+        lightShaftColor = Color(0xFF67E8F9),
+        lightShaftAlpha = 0.14f,
+        surfaceMaterial = GroundSurfaceMaterial.COSMIC_SAND,
+        landmarkKind = MidgroundLandmarkKind.TERRA_VENTURE_ORBITAL_DOME,
+        atmosphereKind = AtmosphereParticleKind.STAR_SHIMMER,
+        parallaxIntensity = 1.12f,
+        isZeroGravitySpaceOrSky = true,
+    )
+
     /**
      * Complete ordered inventory of every existing battlefield environment in the codebase.
      */
@@ -632,6 +707,9 @@ object BattlefieldEnvironmentRegistry {
         ACT3_DEEP_SPACE_TRANSIT,
         ACT3_ASTRO_MEGASHIP_INTERIOR,
         ACT3_CIVILIAN_SHUTTLE_INTERIOR,
+        EARTH_PRIME_RUINS,
+        RESISTANCE_WAREHOUSE,
+        TERRA_VENTURE_ORBIT,
     )
 
     /**
@@ -655,11 +733,11 @@ object BattlefieldEnvironmentRegistry {
     /**
      * Resolves the authoritative battlefield environment for any active [BattleState].
      * Priority:
-     * 1. Explicit Act III / curated [BattleState.environmentCue]
+     * 1. Explicit curated [BattleState.environmentCue] (Act I–III dramatic scenes)
      * 2. Machine Moon Base Floors 2–5 themed environments when in Grid Dungeon Floors 2–5
-     * 3. Explicit [BattleState.customBackdropResId] (e.g., Grid Dungeon room backdrops or curated overrides)
-     * 4. Mode-specific authentic environment (Battle Tower spires, Endless Arena, Clan Raid, PvP)
-     * 5. Thematic mission/operation title matching against existing environment collection
+     * 3. Explicit [BattleState.customBackdropResId] (Campaign, Special Ops, Events, Grid Dungeon)
+     * 4. Mode-specific authentic environment (8 distinct Battle Tower spires, Endless Arena, Clan Raid, PvP)
+     * 5. Thematic mission/operation title matching against the full environment collection
      * 6. Iconic Angel Grove Neon Plaza fallback
      */
     fun resolveForBattleState(state: BattleState): BattlefieldEnvironmentSpec {
@@ -668,6 +746,8 @@ object BattlefieldEnvironmentRegistry {
             "ACT3_OPEN_SPACE", "ACT3_EMP_DISABLE", "ACT3_GRID_MUTATION" -> return ACT3_DEEP_SPACE_TRANSIT
             "ACT3_ASTRO_INTERIOR" -> return ACT3_ASTRO_MEGASHIP_INTERIOR
             "ACT3_SHUTTLE_INTERIOR" -> return ACT3_CIVILIAN_SHUTTLE_INTERIOR
+            "EARTH_PRIME_PORTAL_SURGE" -> return EARTH_PRIME_RUINS
+            "ACT2_LIGHTS_OF_ORION" -> return RESISTANCE_WAREHOUSE
         }
 
         if (state.mode == BattleMode.GRID_DUNGEON) {
@@ -691,10 +771,13 @@ object BattlefieldEnvironmentRegistry {
 
         if (state.mode == BattleMode.BATTLE_TOWER) {
             return when (state.towerId) {
-                BattleTowerId.STANDARD, BattleTowerId.AQUITAR_RED_SPIRE -> TOWER_STANDARD_SPIRE
-                BattleTowerId.ADVANCED, BattleTowerId.AQUITAR_BLACK_ABYSS -> TOWER_ADVANCED_ABYSS
+                BattleTowerId.STANDARD -> TOWER_STANDARD_SPIRE
+                BattleTowerId.ADVANCED -> TOWER_ADVANCED_ABYSS
                 BattleTowerId.EXPERT_LORD_ZEDD -> TOWER_EXPERT_ZEDD_CITADEL
-                BattleTowerId.GALAXY_STRATOFORCE, BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> STARLIGHT_DUNES
+                BattleTowerId.GALAXY_STRATOFORCE -> STARLIGHT_DUNES
+                BattleTowerId.AQUITAR_RED_SPIRE -> COASTAL_WIND_CLIFFS
+                BattleTowerId.AQUITAR_BLACK_ABYSS -> SUBCRAFT_VAULT
+                BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> TURBO_SPEEDWAY
                 BattleTowerId.ASTRO_SPACE_SPIRE -> ACT3_DEEP_SPACE_TRANSIT
                 null -> TOWER_STANDARD_SPIRE
             }
@@ -717,23 +800,40 @@ object BattlefieldEnvironmentRegistry {
 
         val lowerTitle = state.title.lowercase()
         return when {
+            lowerTitle.contains("warehouse") || lowerTitle.contains("refuge") || lowerTitle.contains("safehouse") ||
+                lowerTitle.contains("barricade") || lowerTitle.contains("hangar") -> RESISTANCE_WAREHOUSE
+            lowerTitle.contains("earth prime") || lowerTitle.contains("ruins") || lowerTitle.contains("shattered") ||
+                lowerTitle.contains("faultline") || lowerTitle.contains("crimson rift") -> EARTH_PRIME_RUINS
+            lowerTitle.contains("terra venture") || lowerTitle.contains("colony") || lowerTitle.contains("drydock") ||
+                lowerTitle.contains("dome siege") -> TERRA_VENTURE_ORBIT
+            lowerTitle.contains("stratosphere") || lowerTitle.contains("cloud temple") || lowerTitle.contains("upper atmosphere") ||
+                lowerTitle.contains("sky defense") || lowerTitle.contains("aerial") -> ACT3_UPPER_ATMOSPHERE
             lowerTitle.contains("zedd") || lowerTitle.contains("citadel") || lowerTitle.contains("palace") ||
-                lowerTitle.contains("drakkon") -> TOWER_EXPERT_ZEDD_CITADEL
+                lowerTitle.contains("drakkon") || lowerTitle.contains("underworld") || lowerTitle.contains("dark fortress") -> TOWER_EXPERT_ZEDD_CITADEL
             lowerTitle.contains("throne") || lowerTitle.contains("sanctum") || lowerTitle.contains("emperor") -> MOON_THRONE_SANCTUM
             lowerTitle.contains("moon") || lowerTitle.contains("machine empire") -> MOON_FOUNDRY_DECK
-            lowerTitle.contains("turbo") || lowerTitle.contains("speedway") || lowerTitle.contains("race") -> TURBO_SPEEDWAY
-            lowerTitle.contains("highway") || lowerTitle.contains("freeway") || lowerTitle.contains("overpass") -> ANGEL_GROVE_HIGHWAY
+            lowerTitle.contains("turbo") || lowerTitle.contains("speedway") || lowerTitle.contains("race") ||
+                lowerTitle.contains("gyro") -> TURBO_SPEEDWAY
+            lowerTitle.contains("highway") || lowerTitle.contains("freeway") || lowerTitle.contains("overpass") ||
+                lowerTitle.contains("corridor") -> ANGEL_GROVE_HIGHWAY
             lowerTitle.contains("canyon") || lowerTitle.contains("quarry") || lowerTitle.contains("mountain") ||
-                lowerTitle.contains("ridge") || lowerTitle.contains("command center") -> MOUNTAIN_CANYON
+                lowerTitle.contains("ridge") || lowerTitle.contains("command center") || lowerTitle.contains("valley") ||
+                lowerTitle.contains("crater") -> MOUNTAIN_CANYON
             lowerTitle.contains("foundry") || lowerTitle.contains("desert") || lowerTitle.contains("volcan") ||
-                lowerTitle.contains("dino") || lowerTitle.contains("forge") -> DESERT_FOUNDRY
+                lowerTitle.contains("dino") || lowerTitle.contains("forge") || lowerTitle.contains("pyramid") ||
+                lowerTitle.contains("heavenly fire") -> DESERT_FOUNDRY
+            lowerTitle.contains("ko-35") || lowerTitle.contains("deep space") || lowerTitle.contains("mega winger") ||
+                lowerTitle.contains("dark specter") || lowerTitle.contains("fleet") -> ACT3_DEEP_SPACE_TRANSIT
             lowerTitle.contains("space") || lowerTitle.contains("galaxy") || lowerTitle.contains("star") ||
-                lowerTitle.contains("cosmic") || lowerTitle.contains("astro") || lowerTitle.contains("orbit") -> STARLIGHT_DUNES
+                lowerTitle.contains("cosmic") || lowerTitle.contains("astro") || lowerTitle.contains("orbit") ||
+                lowerTitle.contains("orion") || lowerTitle.contains("mirinoi") -> STARLIGHT_DUNES
             lowerTitle.contains("coast") || lowerTitle.contains("cliff") || lowerTitle.contains("harbor") ||
                 lowerTitle.contains("ninja") || lowerTitle.contains("wind") || lowerTitle.contains("ocean") ||
-                lowerTitle.contains("aquitar") -> COASTAL_WIND_CLIFFS
+                lowerTitle.contains("aquitar") || lowerTitle.contains("bay") || lowerTitle.contains("breakwater") -> COASTAL_WIND_CLIFFS
             lowerTitle.contains("vault") || lowerTitle.contains("subcraft") || lowerTitle.contains("bunker") ||
-                lowerTitle.contains("hydro") || lowerTitle.contains("underwater") || lowerTitle.contains("reactor") -> SUBCRAFT_VAULT
+                lowerTitle.contains("hydro") || lowerTitle.contains("underwater") || lowerTitle.contains("reactor") ||
+                lowerTitle.contains("trench") || lowerTitle.contains("depths") || lowerTitle.contains("cavern") ||
+                lowerTitle.contains("bio-lockdown") -> SUBCRAFT_VAULT
             state.mode == BattleMode.SPECIAL_OPS -> TOWER_ADVANCED_ABYSS
             else -> ANGEL_GROVE_CITYSCAPE
         }

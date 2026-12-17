@@ -37,6 +37,9 @@ import kotlin.math.sin
  */
 object MachineMoonBasePhysicalEnvRenderer {
 
+    private val scratchConduitPath = Path()
+    private val scratchMonitorPath = Path()
+
     internal val InkOutline = Color(0xFF05070C)
     internal val SteelShadow = Color(0xFF1A2233)
     internal val SteelBase = Color(0xFF334155)
@@ -134,31 +137,34 @@ object MachineMoonBasePhysicalEnvRenderer {
             ConduitFlowKind.ROYAL_CONDUIT -> BrassHighlight
         }
 
-        val path = Path().apply {
-            moveTo(p0.x, p0.y)
-            if (pMid != null) lineTo(pMid.x, pMid.y)
-            lineTo(pEnd.x, pEnd.y)
-        }
+        scratchConduitPath.reset()
+        scratchConduitPath.moveTo(p0.x, p0.y)
+        if (pMid != null) scratchConduitPath.lineTo(pMid.x, pMid.y)
+        scratchConduitPath.lineTo(pEnd.x, pEnd.y)
 
         // Outer ink casing + metallic pipe/conduit body
         if (link.flowKind != ConduitFlowKind.OPTICAL_BEAM) {
             drawPath(
-                path = path,
+                path = scratchConduitPath,
                 color = InkOutline,
                 style = Stroke(width = pipeWidth + 3f, cap = StrokeCap.Butt, join = StrokeJoin.Miter),
             )
             drawPath(
-                path = path,
+                path = scratchConduitPath,
                 color = if (link.isDamaged) Color(0xFF27272A) else SteelShadow,
                 style = Stroke(width = pipeWidth, cap = StrokeCap.Butt, join = StrokeJoin.Miter),
             )
             // Specular metallic top highlight
             drawPath(
-                path = path,
+                path = scratchConduitPath,
                 color = SteelHighlight.copy(alpha = if (link.isDamaged) 0.16f else 0.35f),
                 style = Stroke(width = pipeWidth * 0.30f, cap = StrokeCap.Butt, join = StrokeJoin.Miter),
             )
-            // Flange joints at elbow/endpoints
+            // Riveted mounting flange collars grounding pipe endpoints & elbow into wall machinery
+            drawCircle(color = InkOutline, radius = pipeWidth * 0.78f, center = p0)
+            drawCircle(color = SteelMid, radius = pipeWidth * 0.50f, center = p0)
+            drawCircle(color = InkOutline, radius = pipeWidth * 0.78f, center = pEnd)
+            drawCircle(color = SteelMid, radius = pipeWidth * 0.50f, center = pEnd)
             if (pMid != null) {
                 drawCircle(color = InkOutline, radius = pipeWidth * 0.85f, center = pMid)
                 drawCircle(color = SteelMid, radius = pipeWidth * 0.58f, center = pMid)
@@ -169,7 +175,7 @@ object MachineMoonBasePhysicalEnvRenderer {
         if (link.isEnergized && !link.isDamaged) {
             val pulse = 0.62f + 0.38f * sin(clockSec * 5.2f)
             drawPath(
-                path = path,
+                path = scratchConduitPath,
                 color = activeColor.copy(alpha = if (link.flowKind == ConduitFlowKind.OPTICAL_BEAM) 0.85f else 0.72f * pulse),
                 style = Stroke(
                     width = if (link.flowKind == ConduitFlowKind.OPTICAL_BEAM) 3.2f else pipeWidth * 0.45f,
@@ -418,14 +424,22 @@ object MachineMoonBasePhysicalEnvRenderer {
             // Retracted door plate slid to the left
             val slidDoor = Rect(rect.left - rect.width * 0.36f, rect.top, rect.left + rect.width * 0.22f, rect.bottom)
             drawCelMetalPanel(rect = slidDoor, rivets = false)
-            // Exposed interior conduit & amber latch
+            // Exposed interior conduit & physical concealed release lever handle
             drawLine(
                 color = BrassHighlight,
                 start = Offset(rect.center.x, rect.top + 6f),
                 end = Offset(rect.center.x, rect.bottom - 6f),
                 strokeWidth = 2.4f,
             )
-            drawCircle(color = Color(0xFF38BDF8), radius = 4.2f, center = rect.center)
+            drawLine(
+                color = SteelHighlight,
+                start = rect.center,
+                end = Offset(rect.center.x + rect.width * 0.20f, rect.top + rect.height * 0.32f),
+                strokeWidth = 2.4f,
+                cap = StrokeCap.Round,
+            )
+            drawCircle(color = InkOutline, radius = 4.6f, center = Offset(rect.center.x + rect.width * 0.20f, rect.top + rect.height * 0.32f))
+            drawCircle(color = Color(0xFF38BDF8), radius = 3.2f, center = Offset(rect.center.x + rect.width * 0.20f, rect.top + rect.height * 0.32f))
         }
     }
 
@@ -569,6 +583,26 @@ object MachineMoonBasePhysicalEnvRenderer {
             val bx = hearth.left + hearth.width * (i / 4f)
             drawLine(color = InkOutline, start = Offset(bx, hearth.top), end = Offset(bx, hearth.bottom), strokeWidth = 2.6f)
         }
+        // Built-in top flue collar + rising heat shimmer ONLY when furnace is ignited
+        drawRect(
+            color = SteelShadow,
+            topLeft = Offset(rect.left + rect.width * 0.26f, rect.top - 5f),
+            size = Size(rect.width * 0.48f, 6f),
+        )
+        drawRect(
+            color = InkOutline,
+            topLeft = Offset(rect.left + rect.width * 0.26f, rect.top - 5f),
+            size = Size(rect.width * 0.48f, 6f),
+            style = Stroke(width = 1.6f),
+        )
+        if (isIgnited) {
+            val shimmer = 0.55f + 0.45f * sin(clockSec * 7.2f)
+            drawOval(
+                color = FoundryEmber.copy(alpha = 0.28f * shimmer),
+                topLeft = Offset(rect.left + rect.width * 0.28f, rect.top - 15f),
+                size = Size(rect.width * 0.44f, 10f),
+            )
+        }
     }
 
     private fun DrawScope.drawPowerBusPanel(obj: PhysicalBattlefieldObject, rect: Rect, clockSec: Float) {
@@ -649,19 +683,18 @@ object MachineMoonBasePhysicalEnvRenderer {
     }
 
     private fun DrawScope.drawFacilityMonitor(obj: PhysicalBattlefieldObject, rect: Rect, clockSec: Float) {
-        // Three-quarter perspective monitor chassis with side depth lip
+        // Three-quarter perspective monitor chassis with side depth lip (zero per-frame Path allocation)
         val depthShift = 4f
-        val chassisPath = Path().apply {
-            moveTo(rect.left, rect.top)
-            lineTo(rect.right, rect.top)
-            lineTo(rect.right + depthShift, rect.top + depthShift)
-            lineTo(rect.right + depthShift, rect.bottom + depthShift)
-            lineTo(rect.left + depthShift, rect.bottom + depthShift)
-            lineTo(rect.left, rect.bottom)
-            close()
-        }
-        drawPath(path = chassisPath, color = SteelShadow)
-        drawPath(path = chassisPath, color = InkOutline, style = Stroke(width = 2.2f))
+        scratchMonitorPath.reset()
+        scratchMonitorPath.moveTo(rect.left, rect.top)
+        scratchMonitorPath.lineTo(rect.right, rect.top)
+        scratchMonitorPath.lineTo(rect.right + depthShift, rect.top + depthShift)
+        scratchMonitorPath.lineTo(rect.right + depthShift, rect.bottom + depthShift)
+        scratchMonitorPath.lineTo(rect.left + depthShift, rect.bottom + depthShift)
+        scratchMonitorPath.lineTo(rect.left, rect.bottom)
+        scratchMonitorPath.close()
+        drawPath(path = scratchMonitorPath, color = SteelShadow)
+        drawPath(path = scratchMonitorPath, color = InkOutline, style = Stroke(width = 2.2f))
 
         drawCelMetalPanel(
             rect = rect,

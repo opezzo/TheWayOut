@@ -21,7 +21,7 @@ internal object HdUniversalCanonicalBounds {
         "ranger_turtle" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6797f, 0.7578f),
         "dairanger_red" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6641f, 0.7578f),
         "lost_galaxy_phoenix" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6875f, 0.7578f),
-        "lost_galaxy_magna_defender" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6953f, 0.7422f),
+        "lost_galaxy_magna_defender" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6914f, 0.7500f),
         "ranger_titanium" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7500f, 0.7578f),
         "jungle_purple" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6172f, 0.7578f),
         "overdrive_blue" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6875f, 0.7578f),
@@ -37,13 +37,13 @@ internal object HdUniversalCanonicalBounds {
         "suit_phantom_invisible" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6680f, 0.7578f),
         "suit_ninja_crimson_plate" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7188f, 0.7422f),
         "suit_ninja_navy_plate" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7266f, 0.7422f),
-        "suit_mmpr_red_dragon_shield" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6641f, 0.7578f),
+        "suit_mmpr_red_dragon_shield" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6641f, 0.8125f),
         "suit_mmpr_blue_metallic" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7188f, 0.7578f),
         "suit_mmpr_pink_metallic" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6992f, 0.7578f),
         "suit_mmpr_white_metallic" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6641f, 0.7578f),
-        "suit_mystic_green_legend" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7617f, 0.7930f),
-        "suit_mystic_blue_legend" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7578f, 0.7930f),
-        "suit_mystic_red_legend" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7734f, 0.7930f),
+        "suit_mystic_green_legend" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6758f, 0.8047f),
+        "suit_mystic_blue_legend" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.6719f, 0.8125f),
+        "suit_mystic_red_legend" to HdSpriteAnimationRegistry.RangerCellOpaqueBounds(0.7227f, 0.8008f),
     )
 
     const val MYSTIC_GOLD_MODE_TRANSFORM_MD5: String = "a55b726e375f6be6ea795589fa550c29"

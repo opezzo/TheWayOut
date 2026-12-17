@@ -815,7 +815,7 @@ private fun SpecialOpsMissionCard(
                     ) {
                         Hd2dSignatureWeaponSprite(
                             rangerId = assignedSpecOpsWeapon.rangerId,
-                            size = 40.dp,
+                            size = 48.dp,
                             showArcadeFrame = true,
                             accentOverride = assignedSpecOpsWeapon.accentColor,
                             alternateWeaponId = assignedSpecOpsWeapon.id,
@@ -1310,7 +1310,7 @@ private fun EndlessArenaLaunchCard(
                         com.example.ui.hd2d.Hd2dSignatureWeaponSprite(
                             rangerId = "mmpr_white",
                             alternateWeaponId = SpecialOpsWeaponCatalog.BLACK_SABA_ID,
-                            size = 44.dp,
+                            size = 50.dp,
                             accentOverride = MorphinGold,
                         )
                         Column(
@@ -1402,7 +1402,7 @@ private fun SpecialOpsPrefixWeaponInspectionCard(
             ) {
                 Hd2dSignatureWeaponSprite(
                     rangerId = weapon.rangerId,
-                    size = 54.dp,
+                    size = 56.dp,
                     showArcadeFrame = true,
                     accentOverride = weapon.accentColor,
                     alternateWeaponId = weapon.id,

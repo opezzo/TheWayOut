@@ -131,9 +131,8 @@ object HdSpriteAnimationRegistry {
     val whiteFalconZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.whiteFalconZordPackage
     val astroMegashipZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegashipZordPackage
     val astroMegazordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegazordPackage
-    val lostGalaxyMagnaDefenderPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
-        HdInSpaceAndGalaxySpritePackages.lostGalaxyMagnaDefenderPackage,
-    )
+    val lostGalaxyMagnaDefenderPackage: HdCharacterAnimPackage =
+        HdInSpaceAndGalaxySpritePackages.lostGalaxyMagnaDefenderPackage
     val inSpaceSilverPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
         HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.inSpaceSilverPackage),
     )

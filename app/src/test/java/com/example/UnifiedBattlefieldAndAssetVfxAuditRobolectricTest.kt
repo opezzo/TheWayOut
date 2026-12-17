@@ -181,7 +181,7 @@ class UnifiedBattlefieldAndAssetVfxAuditRobolectricTest {
     fun straightOnBattlefield_all14EnvironmentsUseEyeLevelHorizonAndRenderCleanly() {
         val state = full6v6BattleState()
         val envs = BattlefieldEnvironmentRegistry.allEnvironments
-        assertEquals("All 22 environments must remain registered", 22, envs.size)
+        assertEquals("All 25 environments must remain registered", 25, envs.size)
 
         val bmp = Bitmap.createBitmap(480, 320, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp.asImageBitmap())

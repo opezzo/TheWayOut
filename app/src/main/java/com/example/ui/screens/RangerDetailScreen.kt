@@ -2124,7 +2124,7 @@ private fun RangerWeaponSelectionDialog(
                             ) {
                                 Hd2dSignatureWeaponSprite(
                                     rangerId = def.id,
-                                    size = 46.dp,
+                                    size = 50.dp,
                                     showArcadeFrame = true,
                                     accentOverride = baseWeapon.accentColor,
                                 )
@@ -2196,7 +2196,14 @@ private fun RangerWeaponSelectionDialog(
 
                         Surface(
                             color = if (isEquipped) DragonEmerald.copy(alpha = 0.14f) else CommandDeck,
-                            border = BorderStroke(1.4.dp, if (isEquipped) SuccessGreen else alt.primaryColor.copy(alpha = 0.75f)),
+                            border = BorderStroke(
+                                1.4.dp,
+                                when {
+                                    isEquipped -> SuccessGreen
+                                    isSpecOps -> alt.accentColor.copy(alpha = 0.80f)
+                                    else -> alt.primaryColor.copy(alpha = 0.75f)
+                                },
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2213,7 +2220,7 @@ private fun RangerWeaponSelectionDialog(
                                 ) {
                                     Hd2dSignatureWeaponSprite(
                                         rangerId = def.id,
-                                        size = 46.dp,
+                                        size = 50.dp,
                                         showArcadeFrame = true,
                                         accentOverride = alt.accentColor,
                                         alternateWeaponId = alt.id,

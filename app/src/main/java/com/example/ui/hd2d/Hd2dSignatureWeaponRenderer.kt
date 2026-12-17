@@ -20,11 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
@@ -159,20 +156,25 @@ fun Hd2dSignatureWeaponSprite(
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
-    val weaponDef = remember(rangerId) { SignatureWeaponCatalog.weaponFor(rangerId) }
-    val weaponStyle = remember(rangerId, suitFormId) { Hd2dSignatureWeaponRegistry.styleForRanger(rangerId, suitFormId) }
-    val approvedWeaponSpec = remember(rangerId, suitFormId) { ApprovedRangerArtworkRegistry.resolveForWeapon(rangerId, suitFormId) }
-    val challengeWeapon = remember(alternateWeaponId) {
-        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { GridDungeonChallengeCatalog.challengeWeaponById(it) }
+    val specOpsFromRangerArg = remember(rangerId, alternateWeaponId) {
+        if (alternateWeaponId.isNullOrBlank()) SpecialOpsWeaponCatalog.byId(rangerId) else null
     }
-    val specOpsWeapon = remember(alternateWeaponId) {
-        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { SpecialOpsWeaponCatalog.byId(it) }
+    val effectiveRangerId = specOpsFromRangerArg?.rangerId ?: rangerId
+    val effectiveAlternateWeaponId = alternateWeaponId?.takeIf { it.isNotBlank() } ?: specOpsFromRangerArg?.id
+    val weaponDef = remember(effectiveRangerId) { SignatureWeaponCatalog.weaponFor(effectiveRangerId) }
+    val weaponStyle = remember(effectiveRangerId, suitFormId) { Hd2dSignatureWeaponRegistry.styleForRanger(effectiveRangerId, suitFormId) }
+    val approvedWeaponSpec = remember(effectiveRangerId, suitFormId) { ApprovedRangerArtworkRegistry.resolveForWeapon(effectiveRangerId, suitFormId) }
+    val challengeWeapon = remember(effectiveAlternateWeaponId) {
+        effectiveAlternateWeaponId?.let { GridDungeonChallengeCatalog.challengeWeaponById(it) }
     }
-    val machineWeapon = remember(alternateWeaponId) {
-        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { com.example.model.MachineWeaponCatalog.weaponById(it) }
+    val specOpsWeapon = remember(effectiveAlternateWeaponId) {
+        effectiveAlternateWeaponId?.let { SpecialOpsWeaponCatalog.byId(it) }
     }
-    val innateWeapon = remember(alternateWeaponId) {
-        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { com.example.model.InnateLoadoutWeaponCatalog.weaponById(it) }
+    val machineWeapon = remember(effectiveAlternateWeaponId) {
+        effectiveAlternateWeaponId?.let { com.example.model.MachineWeaponCatalog.weaponById(it) }
+    }
+    val innateWeapon = remember(effectiveAlternateWeaponId) {
+        effectiveAlternateWeaponId?.let { com.example.model.InnateLoadoutWeaponCatalog.weaponById(it) }
     }
     val accent = accentOverride
         ?: challengeWeapon?.auraStyle?.secondaryColor
@@ -234,33 +236,106 @@ fun Hd2dSignatureWeaponSprite(
 
             if (specOpsWeapon != null) {
                 val originalRes = specOpsWeapon.originalWeaponDrawableRes
-                val approvedWeaponBitmap = ApprovedRangerBitmapStore.loadDrawable(originalRes)
-                    ?: approvedWeaponSpec?.weaponDrawableRes?.let { ApprovedRangerBitmapStore.loadDrawable(it) }
-                if (approvedWeaponBitmap != null) {
-                    val weaponScaleMultiplier = if (specOpsWeapon.rangerId == "mmpr_green" || specOpsWeapon.id == "weapon_specops_mmpr_green") {
-                        1.45f
-                    } else {
-                        0.96f
-                    }
+                val processedSpecOpsAsset = SpecOpsWeaponIconProcessor.loadProcessedWeapon(
+                    context = context,
+                    weaponId = specOpsWeapon.id,
+                    originalDrawableRes = originalRes,
+                )
+                if (processedSpecOpsAsset != null) {
+                    // Illuminated cool tactical slate spotlight so black primary surfaces and
+                    // #000000 pixel outlines separate cleanly against dark UI containers.
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.28f + 0.12f * pulse),
+                                SpecOpsWeaponIconProcessor.TacticalBackingSpotlightCenter.copy(
+                                    alpha = 0.90f + 0.06f * pulse,
+                                ),
+                                SpecOpsWeaponIconProcessor.TacticalBackingSpotlightMid.copy(alpha = 0.78f),
+                                SpecOpsWeaponIconProcessor.TacticalBackingSpotlightEdge.copy(alpha = 0.36f),
                                 Color.Transparent,
                             ),
                             center = center,
-                            radius = side * 0.48f,
+                            radius = side * 0.56f,
                         ),
-                        radius = side * 0.48f,
+                        radius = side * 0.56f,
                         center = center,
                     )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.16f + 0.08f * pulse),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = side * 0.50f,
+                        ),
+                        radius = side * 0.50f,
+                        center = center,
+                    )
+                    val bounds = processedSpecOpsAsset.opaqueBounds
+                    val (drawW, drawH) = SpecOpsWeaponIconProcessor.computeAspectPreservingDrawSize(
+                        opaqueBounds = bounds,
+                        fitSidePx = side * 0.88f,
+                    )
+                    val srcOffset = SpecOpsWeaponIconProcessor.sourceOffset(bounds)
+                    val srcSize = SpecOpsWeaponIconProcessor.sourceSize(bounds)
+                    // Subtle light-steel silhouette halo strictly behind the original sprite
+                    // so outer #000000 outlines remain crisp at 40dp-58dp without altering sprite pixels.
+                    val rimOffsetPx = (side * 0.022f).coerceIn(1f, 2.2f)
+                    val rimFilter = SpecOpsWeaponIconProcessor.TacticalSilhouetteRimFilter
                     drawApprovedPixelAsset(
-                        bitmap = approvedWeaponBitmap,
+                        bitmap = processedSpecOpsAsset.imageBitmap,
+                        centerX = center.x - rimOffsetPx,
+                        centerY = center.y,
+                        drawWidthPx = drawW,
+                        drawHeightPx = drawH,
+                        srcOffset = srcOffset,
+                        srcSize = srcSize,
+                        alpha = 0.34f,
+                        colorFilter = rimFilter,
+                    )
+                    drawApprovedPixelAsset(
+                        bitmap = processedSpecOpsAsset.imageBitmap,
+                        centerX = center.x + rimOffsetPx,
+                        centerY = center.y,
+                        drawWidthPx = drawW,
+                        drawHeightPx = drawH,
+                        srcOffset = srcOffset,
+                        srcSize = srcSize,
+                        alpha = 0.34f,
+                        colorFilter = rimFilter,
+                    )
+                    drawApprovedPixelAsset(
+                        bitmap = processedSpecOpsAsset.imageBitmap,
+                        centerX = center.x,
+                        centerY = center.y - rimOffsetPx,
+                        drawWidthPx = drawW,
+                        drawHeightPx = drawH,
+                        srcOffset = srcOffset,
+                        srcSize = srcSize,
+                        alpha = 0.34f,
+                        colorFilter = rimFilter,
+                    )
+                    drawApprovedPixelAsset(
+                        bitmap = processedSpecOpsAsset.imageBitmap,
+                        centerX = center.x,
+                        centerY = center.y + rimOffsetPx,
+                        drawWidthPx = drawW,
+                        drawHeightPx = drawH,
+                        srcOffset = srcOffset,
+                        srcSize = srcSize,
+                        alpha = 0.34f,
+                        colorFilter = rimFilter,
+                    )
+                    // Draw the original weapon sprite with ONLY its primary color converted to black.
+                    drawApprovedPixelAsset(
+                        bitmap = processedSpecOpsAsset.imageBitmap,
                         centerX = center.x,
                         centerY = center.y,
-                        drawWidthPx = side * weaponScaleMultiplier,
-                        drawHeightPx = side * weaponScaleMultiplier,
-                        colorFilter = specOpsBlackWeaponColorFilter,
+                        drawWidthPx = drawW,
+                        drawHeightPx = drawH,
+                        srcOffset = srcOffset,
+                        srcSize = srcSize,
                     )
                 } else {
                     drawSpecOpsTacticalWeaponSprite(
@@ -333,8 +408,14 @@ fun Hd2dSignatureWeaponSprite(
     }
 
     if (showArcadeFrame) {
+        val frameContainerColor = if (specOpsWeapon != null) {
+            SpecOpsWeaponIconProcessor.TacticalBackingFrameColor
+        } else {
+            ArcadeCabinetDark
+        }
+        val framePadding = if (specOpsWeapon != null) 2.dp else 3.dp
         Surface(
-            color = ArcadeCabinetDark,
+            color = frameContainerColor,
             border = BorderStroke(if (challengeWeapon != null) 2.dp else 1.5.dp, accent.copy(alpha = 0.90f)),
             shape = ArcadePixelShapeSmall,
             modifier = modifier.size(size),
@@ -342,7 +423,7 @@ fun Hd2dSignatureWeaponSprite(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(3.dp),
+                    .padding(framePadding),
                 contentAlignment = Alignment.Center,
             ) {
                 canvasContent()
@@ -357,17 +438,6 @@ fun Hd2dSignatureWeaponSprite(
         }
     }
 }
-
-private val specOpsBlackWeaponColorFilter: ColorFilter = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.08f, 0.08f, 0.08f, 0f, 0.05f,
-            0.08f, 0.08f, 0.08f, 0f, 0.06f,
-            0.09f, 0.09f, 0.09f, 0f, 0.08f,
-            0f,    0f,    0f,    1f, 0f,
-        )
-    )
-)
 
 private fun DrawScope.drawSpecOpsTacticalWeaponSprite(
     spec: com.example.model.SpecOpsExclusiveWeaponDef,

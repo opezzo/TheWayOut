@@ -196,7 +196,7 @@ class BattlefieldPresentationAndHudReworkRobolectricTest {
     @Test
     fun battlefieldRegistry_accountsForAll14ExistingEnvironmentsAndResolvesModes() {
         val all = BattlefieldEnvironmentRegistry.allEnvironments
-        assertEquals("All 22 battlefield environments (14 baseline + 4 Machine Moon Base Floors 2-5 + 4 Act III) must be inventoried", 22, all.size)
+        assertEquals("All 25 battlefield environments (14 baseline + 4 Machine Moon Base Floors 2-5 + 4 Act III + 3 Batch 9 Earth Prime/Warehouse/Terra Venture) must be inventoried", 25, all.size)
         assertEquals("Every environment must have a unique ID", all.size, all.map { it.id }.distinct().size)
 
         val themedVariantIds = setOf(
@@ -207,7 +207,7 @@ class BattlefieldPresentationAndHudReworkRobolectricTest {
             BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id,
         )
         val primaryBackdropEnvs = all.filterNot { it.id in themedVariantIds }
-        assertEquals("All 17 primary environments must map a unique backdrop drawable", primaryBackdropEnvs.size, primaryBackdropEnvs.map { it.backdropResId }.distinct().size)
+        assertEquals("All 20 primary environments must map a unique backdrop drawable", primaryBackdropEnvs.size, primaryBackdropEnvs.map { it.backdropResId }.distinct().size)
 
         all.forEach { spec ->
             assertTrue("Classification summary must be populated for ${spec.id}", spec.classificationSummary.isNotBlank())

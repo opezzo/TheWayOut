@@ -1,6 +1,8 @@
 package com.example.model
 
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
+import com.example.R
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
@@ -230,6 +232,8 @@ data class SpecialOpsMissionDef(
     val arenaTier: Int = 0,
     val maxDeployedRangers: Int = 5,
     val allowZords: Boolean = true,
+    @param:DrawableRes val customBackdropResId: Int? = null,
+    val environmentCue: String? = null,
 )
 
 data class SpecialOpsWeeklyChallengeDef(
@@ -449,6 +453,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "ninja_green",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_expedition_bg_coastal_wind_cliffs,
         ),
         SpecialOpsMissionDef(
             id = "specop_shattered_relay",
@@ -471,6 +476,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "ninja_crimson",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_tower_bg_advanced,
         ),
         SpecialOpsMissionDef(
             id = "specop_troobian_siege",
@@ -493,6 +499,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "spd_blue",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_pixel_arena_cityscape,
         ),
         SpecialOpsMissionDef(
             id = "specop_samurai_titan_clash",
@@ -513,6 +520,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_samurai_star",
             rewardShardAmount = 4,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_expedition_bg_coastal_wind_cliffs,
         ),
         SpecialOpsMissionDef(
             id = "specop_thunder_triad_convoy",
@@ -534,6 +542,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_delta_squad",
             rewardShardAmount = 5,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_terra_venture_exterior,
         ),
         SpecialOpsMissionDef(
             id = "specop_crimson_thunder_ambush",
@@ -557,6 +566,7 @@ object SpecialOpsCatalog {
             giantBoss = EnemyTemplate("spec_choobo_goliath", "Super-Choobo Goliath", true, 4200, 265, 126, 98, RangerCrimson, OpponentTier.GIANT_BOSS),
             rewardShardTargetId = "ninja_navy",
             rewardShardAmount = 5,
+            customBackdropResId = R.drawable.img_expedition_bg_mountain_canyon,
         ),
 
         // === ROTATION GROUP B (6 Operations) ===
@@ -581,6 +591,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "ninja_green",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_bg_cutscene_megaship_bridge,
         ),
         SpecialOpsMissionDef(
             id = "specop_mesogog_lab",
@@ -603,6 +614,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "dino_red",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
         ),
         SpecialOpsMissionDef(
             id = "specop_briarwood_rift",
@@ -625,6 +637,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "mystic_blue",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_tower_bg_expert_zedd,
         ),
         SpecialOpsMissionDef(
             id = "specop_samurai_sky_defense",
@@ -645,6 +658,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_samurai_star",
             rewardShardAmount = 4,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,
         ),
         SpecialOpsMissionDef(
             id = "specop_dino_thunder_colossus",
@@ -666,6 +680,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_thundersaurus",
             rewardShardAmount = 5,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_expedition_bg_desert_foundry,
         ),
         SpecialOpsMissionDef(
             id = "specop_astro_sector_purge",
@@ -689,6 +704,7 @@ object SpecialOpsCatalog {
             giantBoss = EnemyTemplate("spec_dark_dreadnought", "Dark Specter Dreadnought", true, 4420, 272, 132, 102, RangerBlue, OpponentTier.GIANT_BOSS),
             rewardShardTargetId = "in_space_blue",
             rewardShardAmount = 5,
+            customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
         ),
 
         // === ROTATION GROUP C (6 Operations) ===
@@ -713,6 +729,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "ninja_green",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_dungeon_moon_throne_sanctum,
         ),
         SpecialOpsMissionDef(
             id = "specop_aquitar_abyss",
@@ -735,6 +752,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "alien_white",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
         ),
         SpecialOpsMissionDef(
             id = "specop_psycho_gauntlet",
@@ -757,6 +775,7 @@ object SpecialOpsCatalog {
             giantBoss = null,
             rewardShardTargetId = "in_space_black",
             rewardShardAmount = 4,
+            customBackdropResId = R.drawable.img_tower_bg_advanced,
         ),
         SpecialOpsMissionDef(
             id = "specop_drakkon_titan_ops",
@@ -777,6 +796,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_samurai_star",
             rewardShardAmount = 4,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
         ),
         SpecialOpsMissionDef(
             id = "specop_shogun_fortress_siege",
@@ -798,6 +818,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_shogun_megazord",
             rewardShardAmount = 5,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_expedition_bg_starlight_dunes,
         ),
         SpecialOpsMissionDef(
             id = "specop_dragon_battle_crucible",
@@ -822,6 +843,7 @@ object SpecialOpsCatalog {
             rewardShardTargetId = "zord_dragonzord_battle_mode",
             rewardShardAmount = 5,
             isZordShardReward = true,
+            customBackdropResId = R.drawable.img_expedition_bg_angel_grove_highway,
         ),
     )
 
@@ -857,6 +879,7 @@ object SpecialOpsCatalog {
             arenaTier = 1,
             maxDeployedRangers = STANDARD_ARENA_MAX_RANGERS,
             allowZords = true,
+            customBackdropResId = R.drawable.img_expedition_bg_turbo_speedway,
         ),
         SpecialOpsMissionDef(
             id = "specop_std_arena_t2",
@@ -884,6 +907,7 @@ object SpecialOpsCatalog {
             arenaTier = 2,
             maxDeployedRangers = STANDARD_ARENA_MAX_RANGERS,
             allowZords = true,
+            customBackdropResId = R.drawable.img_tower_bg_standard,
         ),
         SpecialOpsMissionDef(
             id = "specop_std_arena_t3",
@@ -909,6 +933,7 @@ object SpecialOpsCatalog {
             arenaTier = 3,
             maxDeployedRangers = STANDARD_ARENA_MAX_RANGERS,
             allowZords = true,
+            customBackdropResId = R.drawable.img_pixel_arena_cityscape,
         ),
     )
 
@@ -1107,6 +1132,8 @@ object SpecialOpsCatalog {
             rewardShardAmount = op.rewardShardAmount + difficulty.ordinal,
             isZordShardReward = op.isZordShardReward,
             allowMultiZordDeployment = op.allowMultiZordDeployment && op.allowZords,
+            customBackdropResId = op.customBackdropResId,
+            environmentCue = op.environmentCue,
         )
     }
 

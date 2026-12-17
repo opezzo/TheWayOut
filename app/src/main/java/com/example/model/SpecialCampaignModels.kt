@@ -154,6 +154,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Intercept Astronema's Quantron boarding squad and Craterite Swarm outside the Cryo Vault.",
                 recommendedPower = 510,
                 recommendedLevel = 6,
+                customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
                 opponents = listOf(
                     CampaignOpponentDef(
                         id = "sp_quantron_a",
@@ -209,6 +210,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Clash with Darkonda and Ecliptor (Special Archetype Shift Boss) across the KO-35 hangar deck.",
                 recommendedPower = 670,
                 recommendedLevel = 12,
+                customBackdropResId = R.drawable.img_bg_cutscene_megaship_bridge,
                 opponents = listOf(
                     CampaignOpponentDef(
                         id = "sp_quantron_guard",
@@ -264,6 +266,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Astronema & Psycho Silver Replicant (Multi-Phase Boss), then crush the Silver Fortress Titan to unlock base In Space Silver!",
                 recommendedPower = 840,
                 recommendedLevel = 18,
+                customBackdropResId = R.drawable.img_terra_venture_exterior,
                 opponents = listOf(
                     CampaignOpponentDef(
                         id = "sp_quantron_elite",
@@ -399,6 +402,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Break through a 4-unit Tenga Warrior scouting formation guarding the Temple approach.",
                 recommendedPower = 520,
                 recommendedLevel = 6,
+                customBackdropResId = R.drawable.img_expedition_bg_desert_foundry,
                 opponents = listOf(
                     CampaignOpponentDef("nj_tenga_a", "Tenga Claw", OpponentTier.MINOR, "Tenga Legion", 480, 74, 34, 88, Color(0xFF4C1D95)),
                     CampaignOpponentDef("nj_tenga_b", "Tenga Talon", OpponentTier.MINOR, "Tenga Legion", 500, 78, 36, 90, Color(0xFF5B21B6)),
@@ -425,6 +429,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Rito Revolto, Goldar, and a 5-unit ambush before they breach the Temple gates.",
                 recommendedPower = 690,
                 recommendedLevel = 13,
+                customBackdropResId = R.drawable.img_expedition_bg_mountain_canyon,
                 opponents = listOf(
                     CampaignOpponentDef("nj_tenga_guard_1", "Tenga Bulwark", OpponentTier.MINOR, "Tenga Legion", 580, 88, 44, 90, Color(0xFF5B21B6)),
                     CampaignOpponentDef("nj_major_goldar", "Goldar", OpponentTier.MAJOR, "Moon Palace", 960, 124, 62, 98, MorphinGold),
@@ -452,6 +457,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Clear Master Vile's full 6-unit Dark Vanguard & Giant Rito Colossus to unlock base Ninjor!",
                 recommendedPower = 880,
                 recommendedLevel = 19,
+                customBackdropResId = R.drawable.img_expedition_bg_mountain_canyon,
                 opponents = listOf(
                     CampaignOpponentDef("nj_vanguard_a", "Tenga Sentinel A", OpponentTier.MINOR, "Tenga Legion", 600, 96, 48, 94, Color(0xFF5B21B6)),
                     CampaignOpponentDef("nj_boss_vile", "Master Vile", OpponentTier.BOSS, "Dark Temple", 1460, 162, 82, 110, RangerCrimson),
@@ -560,6 +566,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Repel Z-Putty Patrollers and Tengu sky-raiders descending on Angel Grove.",
                 recommendedPower = 490,
                 recommendedLevel = 5,
+                customBackdropResId = R.drawable.img_pixel_arena_cityscape,
                 opponents = listOf(
                     CampaignOpponentDef("pk_putty_a", "Z-Putty Vanguard", OpponentTier.MINOR, "Moon Palace", 490, 75, 35, 88, Color(0xFF94A3B8)),
                     CampaignOpponentDef("pk_tengu_a", "Tengu Sky Raider", OpponentTier.MINOR, "Moon Palace", 500, 80, 36, 94, Color(0xFF7C3AED)),
@@ -585,6 +592,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Break through Scorpina and Goldar's aerial formation guarding the Power Bow shrine.",
                 recommendedPower = 650,
                 recommendedLevel = 11,
+                customBackdropResId = R.drawable.img_expedition_bg_mountain_canyon,
                 opponents = listOf(
                     CampaignOpponentDef("pk_tengu_guard", "Tengu dive-bomber", OpponentTier.MINOR, "Moon Palace", 600, 90, 44, 96, Color(0xFF6D28D9)),
                     CampaignOpponentDef("pk_scorpina", "Scorpina", OpponentTier.MAJOR, "Moon Palace", 940, 122, 60, 104, Color(0xFFF59E0B)),
@@ -610,6 +618,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Lord Zedd and the Giant Terror Blossom Colossus to unlock base Pink Pterodactyl Ranger!",
                 recommendedPower = 820,
                 recommendedLevel = 17,
+                customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,
                 opponents = listOf(
                     CampaignOpponentDef("pk_tengu_elite", "Tengu Royal Guard", OpponentTier.MINOR, "Moon Palace", 640, 96, 48, 98, Color(0xFF7C3AED)),
                     CampaignOpponentDef("pk_terror_blossom", "Terror Blossom", OpponentTier.MAJOR, "Moon Palace", 1060, 136, 66, 106, Color(0xFFEC4899)),
@@ -715,6 +724,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Repel King Mondo's advance guard of Cogs and Super-Cogs protecting the Golden Sarcophagus.",
                 recommendedPower = 560,
                 recommendedLevel = 7,
+                customBackdropResId = R.drawable.img_expedition_bg_desert_foundry,
                 opponents = listOf(
                     CampaignOpponentDef("au_cog_1", "Cog Vanguard A", OpponentTier.MINOR, "Machine Empire", 520, 78, 36, 88, Color(0xFF94A3B8)),
                     CampaignOpponentDef("au_cog_2", "Cog Vanguard B", OpponentTier.MINOR, "Machine Empire", 540, 82, 38, 92, Color(0xFF64748B)),
@@ -740,6 +750,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Clash with Prince Gasket and Klank across the golden Zeo crystal chambers.",
                 recommendedPower = 720,
                 recommendedLevel = 13,
+                customBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
                 opponents = listOf(
                     CampaignOpponentDef("au_cog_guard", "Machine Centurion", OpponentTier.MINOR, "Machine Empire", 610, 92, 44, 94, Color(0xFF475569)),
                     CampaignOpponentDef("au_klank", "Klank", OpponentTier.MAJOR, "Machine Empire", 980, 126, 62, 100, CyberCyan),
@@ -765,6 +776,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat King Mondo & Giant Cogsman Colossus to awaken and unlock base Auric the Conqueror!",
                 recommendedPower = 900,
                 recommendedLevel = 20,
+                customBackdropResId = R.drawable.img_dungeon_moon_throne_sanctum,
                 opponents = listOf(
                     CampaignOpponentDef("au_elite_cog", "Royal Cog Elite", OpponentTier.MINOR, "Machine Empire", 680, 100, 50, 98, MorphinGold),
                     CampaignOpponentDef("au_mondo", "King Mondo", OpponentTier.BOSS, "Machine Empire", 1520, 166, 84, 112, RangerCrimson),
@@ -869,6 +881,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Repel Scorpius's vanguard Swabbies and Stingwingers encroaching on the ancient obsidian cavern.",
                 recommendedPower = 10_000,
                 recommendedLevel = 95,
+                customBackdropResId = R.drawable.img_expedition_bg_mountain_canyon,
                 opponents = listOf(
                     CampaignOpponentDef("md_swabbie_1", "Stingwinger Shock Trooper", OpponentTier.MINOR, "Scorpion Stinger", 5200, 480, 240, 122, Color(0xFF64748B)),
                     CampaignOpponentDef("md_swabbie_2", "Swabbie Marauder", OpponentTier.MINOR, "Scorpion Stinger", 5400, 490, 245, 124, Color(0xFF475569)),
@@ -894,6 +907,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Break through Furio's stone warriors guarding the buried horned colossus Torozord.",
                 recommendedPower = 10_000,
                 recommendedLevel = 95,
+                customBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
                 opponents = listOf(
                     CampaignOpponentDef("md_sting_elite_2", "Armored Stingwinger", OpponentTier.MINOR, "Scorpion Stinger", 5600, 510, 260, 124, Color(0xFF64748B)),
                     CampaignOpponentDef("md_impostra", "Impostra Saboteur", OpponentTier.MAJOR, "Scorpion Stinger", 7600, 580, 285, 132, Color(0xFF8B5CF6)),
@@ -919,6 +933,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Cross blades with Treacheron and his elite royal Stingwinger phalanx inside Terra Venture's Mountain Dome.",
                 recommendedPower = 10_000,
                 recommendedLevel = 95,
+                customBackdropResId = R.drawable.img_terra_venture_exterior,
                 opponents = listOf(
                     CampaignOpponentDef("md_swabbie_3", "Mountain Dome Stingwinger", OpponentTier.MINOR, "Scorpion Stinger", 5800, 525, 265, 126, Color(0xFF475569)),
                     CampaignOpponentDef("md_brunt", "Brunt Enforcer", OpponentTier.MAJOR, "Scorpion Stinger", 8000, 590, 300, 128, CyberCyan),
@@ -944,6 +959,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Outmaneuver Deviot's relentless cyber-assassins and Villamax's swordsmanship under siege.",
                 recommendedPower = 10_000,
                 recommendedLevel = 95,
+                customBackdropResId = R.drawable.img_expedition_bg_starlight_dunes,
                 opponents = listOf(
                     CampaignOpponentDef("md_keonta", "Keonta Striker", OpponentTier.MAJOR, "Scorpion Stinger", 7900, 610, 290, 134, Color(0xFFEC4899)),
                     CampaignOpponentDef("md_deviot", "Deviot Commander", OpponentTier.BOSS, "Scorpion Stinger", 9600, 665, 325, 136, Color(0xFF7C3AED)),
@@ -969,6 +985,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Storm Scorpius's throne chamber as the colossal bio-titan Mutiny & Barbarax block the final gate.",
                 recommendedPower = 10_000,
                 recommendedLevel = 95,
+                customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
                 opponents = listOf(
                     CampaignOpponentDef("md_barbarax", "Barbarax Ironwarden", OpponentTier.MAJOR, "Scorpion Stinger", 8600, 635, 320, 130, MorphinGold),
                     CampaignOpponentDef("md_captain_mutiny", "Captain Mutiny", OpponentTier.BOSS, "Scorpion Stinger", 10400, 690, 345, 136, Color(0xFFEA580C)),
@@ -994,6 +1011,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Shatter Trakeena's Insectoid Armor & the Giant Titanisaur Dreadnought to unlock Base Magna Defender (Lv. 1) & Torozord!",
                 recommendedPower = 10_000,
                 recommendedLevel = 95,
+                customBackdropResId = R.drawable.img_tower_bg_expert_zedd,
                 opponents = listOf(
                     CampaignOpponentDef("md_royal_sting", "Royal Hive Stingwinger", OpponentTier.MAJOR, "Scorpion Stinger", 8800, 645, 330, 136, Color(0xFF64748B)),
                     CampaignOpponentDef("md_trakeena", "Trakeena (Armored Queen)", OpponentTier.BOSS, "Scorpion Stinger", 12200, 740, 375, 142, RangerCrimson),
@@ -1098,6 +1116,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Clear Tenga Sky-Sentinels guarding the ancient Falcon hangar crest.",
                 recommendedPower = 540,
                 recommendedLevel = 7,
+                customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,
                 opponents = listOf(
                     CampaignOpponentDef("wf_tenga_1", "Tenga Sky Claw", OpponentTier.MINOR, "Tenga Legion", 510, 78, 36, 92, Color(0xFF5B21B6)),
                     CampaignOpponentDef("wf_tenga_2", "Tenga Storm Wing", OpponentTier.MINOR, "Tenga Legion", 530, 82, 38, 96, Color(0xFF6D28D9)),
@@ -1123,6 +1142,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Rito Revolto and the Centiback Sky Commander to unseal the Falconzord Bay.",
                 recommendedPower = 710,
                 recommendedLevel = 13,
+                customBackdropResId = R.drawable.img_expedition_bg_mountain_canyon,
                 opponents = listOf(
                     CampaignOpponentDef("wf_tenga_vanguard", "Tenga Sky Bulwark", OpponentTier.MINOR, "Tenga Legion", 620, 92, 46, 96, Color(0xFF4C1D95)),
                     CampaignOpponentDef("wf_centiback", "Centiback Commander", OpponentTier.MAJOR, "Dark Armada", 960, 124, 62, 102, Color(0xFF0EA5E9)),
@@ -1148,6 +1168,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Master Vile & Giant Globbor Sky-Titan to directly unlock the White Falconzord (Lv. 1 • 1★)!",
                 recommendedPower = 880,
                 recommendedLevel = 19,
+                customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,
                 opponents = listOf(
                     CampaignOpponentDef("wf_tenga_elite", "Tenga Apex Wing", OpponentTier.MINOR, "Tenga Legion", 660, 98, 50, 100, Color(0xFF7C3AED)),
                     CampaignOpponentDef("wf_globbor_core", "Globbor Vanguard", OpponentTier.MAJOR, "Dark Armada", 1090, 140, 68, 106, CyberCyan),
@@ -1227,6 +1248,7 @@ object SpecialCampaignCatalog {
         subtitle = "Unlocked after WF-3! Replay anytime to farm +8 White Falconzord Shards per clear for 5-Star & Prestige upgrades.",
         recommendedPower = 900,
         recommendedLevel = 20,
+        customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,
         opponents = listOf(
             CampaignOpponentDef("wff_tenga_a", "Tenga Sky Sentinel", OpponentTier.MINOR, "Tenga Legion", 640, 96, 48, 100, Color(0xFF6D28D9)),
             CampaignOpponentDef("wff_rito_guard", "Rito Sky Enforcer", OpponentTier.MAJOR, "Moon Palace", 1040, 134, 64, 104, Color(0xFFE2E8F0)),
@@ -1295,6 +1317,8 @@ object SpecialCampaignCatalog {
                 subtitle = "Track the residual Grid Portal signature left behind by the Red Dragon Thunder Zord.",
                 recommendedPower = 620,
                 recommendedLevel = 10,
+                customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+                environmentCue = "EARTH_PRIME_PORTAL_SURGE",
                 opponents = listOf(
                     CampaignOpponentDef("rd_rift_1", "Rift Hound Alpha", OpponentTier.MINOR, "Grid Anomaly Force", 560, 88, 42, 96, Color(0xFF475569)),
                     CampaignOpponentDef("rd_rift_2", "Rift Hound Beta", OpponentTier.MINOR, "Grid Anomaly Force", 580, 90, 44, 98, Color(0xFF64748B)),
@@ -1320,6 +1344,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat the Anomaly Warden trying to sever the Thunder Zord's link to Earth Prime.",
                 recommendedPower = 780,
                 recommendedLevel = 14,
+                customBackdropResId = R.drawable.img_expedition_bg_desert_foundry,
                 opponents = listOf(
                     CampaignOpponentDef("rd_guard_1", "Portal Breaker", OpponentTier.MINOR, "Grid Anomaly Force", 660, 102, 48, 100, Color(0xFF7C3AED)),
                     CampaignOpponentDef("rd_guard_2", "Grid Nullifier", OpponentTier.MAJOR, "Grid Anomaly Force", 980, 128, 60, 104, CyberCyan),
@@ -1345,6 +1370,8 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat the Portal Colossus to permanently unlock the Red Dragon Thunder Zord (Dragon & Warrior Modes)!",
                 recommendedPower = 940,
                 recommendedLevel = 18,
+                customBackdropResId = R.drawable.img_bg_cutscene_earth_prime_ruins,
+                environmentCue = "EARTH_PRIME_PORTAL_SURGE",
                 opponents = listOf(
                     CampaignOpponentDef("rd_elite_1", "Rift Lancer Elite", OpponentTier.MINOR, "Grid Anomaly Force", 700, 106, 52, 102, Color(0xFF475569)),
                     CampaignOpponentDef("rd_elite_2", "Portal Storm Herald", OpponentTier.MAJOR, "Grid Anomaly Force", 1120, 142, 68, 106, MorphinGold),
@@ -1390,6 +1417,7 @@ object SpecialCampaignCatalog {
         subtitle = "Unlocked after RD-3! Replay anytime to earn +8 Red Dragon Thunder Zord Shards per clear.",
         recommendedPower = 960,
         recommendedLevel = 20,
+        customBackdropResId = R.drawable.img_expedition_bg_desert_foundry,
         opponents = listOf(
             CampaignOpponentDef("rdf_guard_1", "Rift Striker", OpponentTier.MINOR, "Grid Anomaly Force", 660, 100, 50, 102, Color(0xFF64748B)),
             CampaignOpponentDef("rdf_guard_2", "Rift Sentinel", OpponentTier.MAJOR, "Grid Anomaly Force", 1060, 138, 66, 106, RangerCrimson),
@@ -1460,6 +1488,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Drive back Scorpius's Stingwing scouts circling the petrified Condor cliffside.",
                 recommendedPower = 680,
                 recommendedLevel = 12,
+                customBackdropResId = R.drawable.img_expedition_bg_coastal_wind_cliffs,
                 opponents = listOf(
                     CampaignOpponentDef("cg_sting_1", "Stingwing Sky Raider", OpponentTier.MINOR, "Scorpion Stinger", 610, 94, 46, 100, Color(0xFF059669)),
                     CampaignOpponentDef("cg_sting_2", "Stingwing Gale Drone", OpponentTier.MINOR, "Scorpion Stinger", 630, 96, 48, 102, Color(0xFF10B981)),
@@ -1485,6 +1514,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Treacheron and Destruxo before they trap the Condor Galactabeast inside the Mountain Dome.",
                 recommendedPower = 840,
                 recommendedLevel = 16,
+                customBackdropResId = R.drawable.img_terra_venture_exterior,
                 opponents = listOf(
                     CampaignOpponentDef("cg_guard_1", "Stingwing Enforcer", OpponentTier.MINOR, "Scorpion Stinger", 710, 108, 52, 102, Color(0xFF047857)),
                     CampaignOpponentDef("cg_destruxo", "Destruxo", OpponentTier.MAJOR, "Scorpion Stinger", 1040, 134, 64, 106, RangerCrimson),
@@ -1510,6 +1540,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Trakeena & Giant Loyax Sky-Colossus to permanently unlock the Condor Galactabeast (Lv. 1 • 1★)!",
                 recommendedPower = 1020,
                 recommendedLevel = 20,
+                customBackdropResId = R.drawable.img_expedition_bg_starlight_dunes,
                 opponents = listOf(
                     CampaignOpponentDef("cg_elite_1", "Royal Stingwing Guard", OpponentTier.MINOR, "Scorpion Stinger", 760, 114, 56, 104, Color(0xFF10B981)),
                     CampaignOpponentDef("cg_villamax", "Villamax Vanguard", OpponentTier.MAJOR, "Scorpion Stinger", 1180, 148, 72, 108, MorphinGold),
@@ -1555,6 +1586,7 @@ object SpecialCampaignCatalog {
         subtitle = "Unlocked after CG-3! Replay up to 3 times per day to earn +8 Condor Galactabeast Shards per clear.",
         recommendedPower = 1040,
         recommendedLevel = 21,
+        customBackdropResId = R.drawable.img_terra_venture_exterior,
         opponents = listOf(
             CampaignOpponentDef("cgf_guard_1", "Stingwing Sky Striker", OpponentTier.MINOR, "Scorpion Stinger", 720, 108, 54, 104, Color(0xFF059669)),
             CampaignOpponentDef("cgf_guard_2", "Deviot Sky Enforcer", OpponentTier.MAJOR, "Scorpion Stinger", 1120, 144, 70, 108, Color(0xFF10B981)),
@@ -1625,6 +1657,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Clear Putty Patrol coastal ambushers and Knasty Knight along the harbor pier.",
                 recommendedPower = 560,
                 recommendedLevel = 8,
+                customBackdropResId = R.drawable.img_expedition_bg_coastal_wind_cliffs,
                 opponents = listOf(
                     CampaignOpponentDef("dz_putty_1", "Harbor Putty Raider", OpponentTier.MINOR, "Moon Palace", 530, 80, 38, 92, Color(0xFF64748B)),
                     CampaignOpponentDef("dz_putty_2", "Tidal Putty Bruiser", OpponentTier.MINOR, "Moon Palace", 550, 84, 40, 94, Color(0xFF475569)),
@@ -1650,6 +1683,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Scorpina and Goldar before they corrupt the Dragon Dagger's acoustic beacon.",
                 recommendedPower = 730,
                 recommendedLevel = 13,
+                customBackdropResId = R.drawable.img_expedition_bg_coastal_wind_cliffs,
                 opponents = listOf(
                     CampaignOpponentDef("dz_super_putty", "Super Putty Sentinel", OpponentTier.MINOR, "Moon Palace", 640, 94, 48, 96, Color(0xFF64748B)),
                     CampaignOpponentDef("dz_scorpina", "Scorpina", OpponentTier.MAJOR, "Moon Palace", 980, 126, 62, 102, MorphinGold),
@@ -1675,6 +1709,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Evil Green Clone & Giant Cyclopsis Dreadnought to directly unlock the Dragonzord (Lv. 1 • 1★)!",
                 recommendedPower = 900,
                 recommendedLevel = 19,
+                customBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
                 opponents = listOf(
                     CampaignOpponentDef("dz_putty_elite", "Z-Putty Vanguard", OpponentTier.MINOR, "Moon Palace", 680, 100, 52, 100, Color(0xFF475569)),
                     CampaignOpponentDef("dz_dramole", "Dramole Commander", OpponentTier.MAJOR, "Moon Palace", 1100, 140, 68, 104, Color(0xFF10B981)),
@@ -1720,6 +1755,7 @@ object SpecialCampaignCatalog {
         subtitle = "Unlocked after DZ-3! Replay up to 3 times per day to farm +8 Dragonzord Shards per clear.",
         recommendedPower = 920,
         recommendedLevel = 20,
+        customBackdropResId = R.drawable.img_expedition_bg_coastal_wind_cliffs,
         opponents = listOf(
             CampaignOpponentDef("dzf_putty", "Tidal Z-Putty", OpponentTier.MINOR, "Moon Palace", 650, 98, 50, 100, Color(0xFF64748B)),
             CampaignOpponentDef("dzf_goldar_lt", "Goldar Harbor Enforcer", OpponentTier.MAJOR, "Moon Palace", 1050, 136, 66, 104, MorphinGold),
@@ -1788,6 +1824,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Intercept Quantron Velocifighter pilots targeting the Mega Winger launch bay.",
                 recommendedPower = 580,
                 recommendedLevel = 9,
+                customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
                 opponents = listOf(
                     CampaignOpponentDef("mw_quantron_1", "Quantron Wing Pilot", OpponentTier.MINOR, "Dark Fortress", 540, 82, 40, 96, Color(0xFF64748B)),
                     CampaignOpponentDef("mw_quantron_2", "Quantron Gunner", OpponentTier.MINOR, "Dark Fortress", 560, 86, 42, 98, Color(0xFF475569)),
@@ -1813,6 +1850,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Break through Elgar and Darkonda's orbital blockade to power the Winger Cannon.",
                 recommendedPower = 750,
                 recommendedLevel = 14,
+                customBackdropResId = R.drawable.img_bg_cutscene_megaship_bridge,
                 opponents = listOf(
                     CampaignOpponentDef("mw_craterite", "Craterite Boarding Pod", OpponentTier.MINOR, "Dark Fortress", 650, 96, 48, 98, Color(0xFF6366F1)),
                     CampaignOpponentDef("mw_elgar", "Elgar Sky Raider", OpponentTier.MAJOR, "Dark Fortress", 990, 128, 62, 102, MorphinGold),
@@ -1838,6 +1876,7 @@ object SpecialCampaignCatalog {
                 subtitle = "Defeat Ecliptor & Giant Darkonda Super-Mutant to directly unlock the Mega Winger (Lv. 1 • 1★)!",
                 recommendedPower = 920,
                 recommendedLevel = 19,
+                customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
                 opponents = listOf(
                     CampaignOpponentDef("mw_quantron_ace", "Quantron Royal Guard", OpponentTier.MINOR, "Dark Fortress", 690, 102, 52, 102, Color(0xFF475569)),
                     CampaignOpponentDef("mw_psycho_silver", "Psycho Silver Echo", OpponentTier.MAJOR, "Dark Fortress", 1120, 142, 70, 108, CyberCyan),
@@ -1883,6 +1922,7 @@ object SpecialCampaignCatalog {
         subtitle = "Unlocked after MW-3! Replay up to 3 times per day to farm +8 Mega Winger Shards per clear.",
         recommendedPower = 940,
         recommendedLevel = 20,
+        customBackdropResId = R.drawable.img_terra_venture_exterior,
         opponents = listOf(
             CampaignOpponentDef("mwf_quantron", "Quantron Interceptor", OpponentTier.MINOR, "Dark Fortress", 660, 100, 50, 102, Color(0xFF64748B)),
             CampaignOpponentDef("mwf_ecliptor_lt", "Dark Fortress Wing Commander", OpponentTier.MAJOR, "Dark Fortress", 1060, 138, 66, 106, CyberCyan),

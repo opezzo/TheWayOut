@@ -26,7 +26,7 @@ internal object HdMmprAndDinoSpritePackages {
                 HdRangerAnimState.DEFEAT to SheetRef(R.drawable.hd_anim_mmpr_red_defeat, "hd_anim_mmpr_red_defeat", "c5e2421017d9aec40dc2f2638125a168", "Defeat"),
                 HdRangerAnimState.ENTRANCE to SheetRef(R.drawable.hd_anim_mmpr_red_entrance, "hd_anim_mmpr_red_entrance", "8a9b6d37c2f86bffe0c4f4a964c9cd71", "Red Beam Teleport Touchdown"),
                 HdRangerAnimState.ROLL_CALL to SheetRef(R.drawable.hd_anim_mmpr_red_roll_call, "hd_anim_mmpr_red_roll_call", "89fffb4bb4c8ca9aec92fbd79a1a0aeb", "Tyrannosaurus! Red Ranger Roll Call"),
-                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mmpr_red_mode_transform, "hd_anim_mmpr_red_mode_transform", "f80e47ca924271a7f2594890838fec60", "Metallic Dragon Armor Ignition"),
+                HdRangerAnimState.MODE_TRANSFORM to SheetRef(R.drawable.hd_anim_mmpr_red_mode_transform, "hd_anim_mmpr_red_mode_transform", "99448404edeb2cc529703e8ec5d85e1f", "Dragon Shield Armor Ignition"),
             ),
         )
     }

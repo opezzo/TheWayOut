@@ -1662,6 +1662,199 @@ object LivingEnvironmentProfileRegistry {
         hazards = emptyList(),
     )
 
+    // 23. Earth Prime Shattered Avenue (Ruined twilight city street with emergency Grid relay)
+    val EARTH_PRIME_RUINS = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.EARTH_PRIME_RUINS.id,
+        displayName = "Earth Prime Shattered Avenue",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.EARTH_PRIME_RIFT_AURORA_AND_SMOKE,
+            description = "Swirling Morphin Grid rift aurora above burning skyscrapers and drifting street embers.",
+            naturalTempoScale = 0.96f,
+            maxParticles = 11,
+            primaryAccent = Color(0xFFF97316),
+            secondaryAccent = CyberCyan,
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.EARTH_PRIME_PORTAL_CRACKLE_SURGE,
+            displayName = "Morphin Grid Rift Crackle",
+            intervalSec = 8.6f,
+            durationSec = 2.4f,
+            targetLayer = 1,
+            accentColor = CyberCyan,
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.RUINS_RUBBLE_AND_EMBER_SURGE,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_env_aftermath_smoke",
+            maxPulseAlpha = 0.22f,
+            accentColor = Color(0xFFF97316),
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF281838),
+            rimAccent = Color(0xFF38BDF8),
+            lightShaftIntensity = 0.15f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_earth_prime_grid_beacon",
+                environmentId = BattlefieldEnvironmentRegistry.EARTH_PRIME_RUINS.id,
+                displayName = "Damaged Grid Beacon Box",
+                category = EnvObjectCategory.CONSOLE_SWITCH,
+                placement = EnvStagePlacement(0.09f, 0.61f, renderLayer = 3, slotKey = "LEFT_RUIN_CURB"),
+                accentColor = CyberCyan,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.GRANT_ACTING_TEAM_EP,
+                    magnitude = 18,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} stabilizes the Earth Prime Grid Beacon (+18 EP to squad)!",
+                ),
+                destructionRule = ScriptedDestructionRule(
+                    authorizedScriptedEventIds = setOf("event_earth_prime_rift_collapse"),
+                ),
+                contextualPrompt = "STABILIZE BEACON",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
+    // 24. Earth Prime Resistance Warehouse (Barricaded refuge interior with wall-mounted comms terminal)
+    val RESISTANCE_WAREHOUSE = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.RESISTANCE_WAREHOUSE.id,
+        displayName = "Earth Prime Resistance Warehouse",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.WAREHOUSE_SKYLIGHT_DUST_AND_MONITORS,
+            description = "Warm sunset skylight shafts, hovering concrete dust motes, and active resistance CRT terminals.",
+            naturalTempoScale = 0.88f,
+            maxParticles = 9,
+            primaryAccent = MorphinGold,
+            secondaryAccent = CyberCyan,
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.WAREHOUSE_COMMS_UPLINK_SCAN,
+            displayName = "Terra Venture Uplink Ping",
+            intervalSec = 9.2f,
+            durationSec = 2.3f,
+            targetLayer = 2,
+            accentColor = CyberCyan,
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.WAREHOUSE_RAFTER_SPARK_SHUDDER,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_env_aftermath_smoke",
+            maxPulseAlpha = 0.20f,
+            accentColor = MorphinGold,
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF1F2430),
+            rimAccent = Color(0xFF22D3EE),
+            lightShaftIntensity = 0.16f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_warehouse_barricade_lock",
+                environmentId = BattlefieldEnvironmentRegistry.RESISTANCE_WAREHOUSE.id,
+                displayName = "Blast Door Lock Switch",
+                category = EnvObjectCategory.DOOR_MACHINERY,
+                placement = EnvStagePlacement(0.10f, 0.59f, renderLayer = 3, slotKey = "LEFT_COMMS_WALL"),
+                accentColor = MorphinGold,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.SHIELD_ACTING_TEAM,
+                    magnitude = 120,
+                    statusEffect = StatusEffectType.SHIELD,
+                    statusTurns = 2,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} engages the Warehouse Blast Barricade — squad shielded!",
+                ),
+                contextualPrompt = "LOCK BARRICADE",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
+    // 25. Terra Venture Orbital Perimeter (Space colony exterior defense stage)
+    val TERRA_VENTURE_ORBIT = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.TERRA_VENTURE_ORBIT.id,
+        displayName = "Terra Venture Orbital Perimeter",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.TERRA_VENTURE_DOME_BEACON_DRIFT,
+            description = "Colony biodome navigation lights, thruster glow, and drifting starlight.",
+            naturalTempoScale = 0.86f,
+            maxParticles = 10,
+            primaryAccent = CyberCyan,
+            secondaryAccent = MorphinGold,
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.TERRA_VENTURE_COLONY_THRUSTER_FLARE,
+            displayName = "Terra Venture Thruster Pulse",
+            intervalSec = 9.8f,
+            durationSec = 2.6f,
+            targetLayer = 1,
+            accentColor = Color(0xFF67E8F9),
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.ORBITAL_SHIELD_REFRACTION_PULSE,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_def_energy_shield",
+            maxPulseAlpha = 0.22f,
+            accentColor = CyberCyan,
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF0B1530),
+            rimAccent = Color(0xFF67E8F9),
+            lightShaftIntensity = 0.14f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_terra_venture_defense_array",
+                environmentId = BattlefieldEnvironmentRegistry.TERRA_VENTURE_ORBIT.id,
+                displayName = "Colony Perimeter Shield Relay",
+                category = EnvObjectCategory.FORCE_FIELD_SECURITY,
+                placement = EnvStagePlacement(0.11f, 0.58f, renderLayer = 3, slotKey = "LEFT_ORBITAL_NODE"),
+                accentColor = CyberCyan,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.SHIELD_ACTING_TEAM,
+                    magnitude = 130,
+                    statusEffect = StatusEffectType.SHIELD,
+                    statusTurns = 2,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} boosts the Terra Venture Perimeter Shield Relay!",
+                ),
+                contextualPrompt = "DOME SHIELD",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
     val allProfiles: List<LivingEnvironmentProfile> = listOf(
         ANGEL_GROVE_CITYSCAPE,
         TOWER_STANDARD_SPIRE,
@@ -1685,6 +1878,9 @@ object LivingEnvironmentProfileRegistry {
         ACT3_DEEP_SPACE_TRANSIT,
         ACT3_ASTRO_MEGASHIP_INTERIOR,
         ACT3_CIVILIAN_SHUTTLE_INTERIOR,
+        EARTH_PRIME_RUINS,
+        RESISTANCE_WAREHOUSE,
+        TERRA_VENTURE_ORBIT,
     )
 
     private val byEnvironmentId: Map<String, LivingEnvironmentProfile> =

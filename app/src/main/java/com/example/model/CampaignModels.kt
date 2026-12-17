@@ -87,6 +87,8 @@ data class CampaignMissionDef(
     val firstThreeStarCrystals: Int = 25,
     val firstThreeStarShards: Int = 4,
     val recommendedLevel: Int = ((recommendedPower - 360).coerceAtLeast(0) / 24 + 1).coerceIn(1, 100),
+    @param:androidx.annotation.DrawableRes val customBackdropResId: Int? = null,
+    val environmentCue: String? = null,
 ) {
     val allDisplayedOpponents: List<CampaignOpponentDef>
         get() = if (giantBoss != null) opponents + giantBoss else opponents
@@ -120,6 +122,8 @@ data class CampaignMissionDef(
         secondaryRewardShardTargetId = secondaryRewardShardTargetId,
         secondaryRewardShardAmount = secondaryRewardShardAmount,
         secondaryIsZordShardReward = secondaryIsZordShardReward,
+        customBackdropResId = customBackdropResId,
+        environmentCue = environmentCue,
     )
 }
 

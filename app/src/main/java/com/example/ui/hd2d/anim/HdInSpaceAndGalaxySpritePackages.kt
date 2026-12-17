@@ -1133,24 +1133,222 @@ object HdInSpaceAndGalaxySpritePackages {
             ultimateAbilityName = "Magna Blaster: Nova Judgment!",
             victoryName = "Magna Defender Sovereign Victory",
             standardIdleRes = R.drawable.hd_anim_lost_galaxy_magna_defender_standard_idle,
-            standardIdleMd5 = "611c47aec6739d601816936ed2b988b4",
+            standardIdleMd5 = "c8a03c162865c9b703d1f4c0cabe7d68",
             battleIdleRes = R.drawable.hd_anim_lost_galaxy_magna_defender_battle_idle,
-            battleIdleMd5 = "0ceb7822f115ecf73c707d1ee0040299",
+            battleIdleMd5 = "2a8569f22dcfa8cb7257ea48d276f479",
             basicAttackRes = R.drawable.hd_anim_lost_galaxy_magna_defender_basic_grid_attack,
-            basicAttackMd5 = "fd421c5041d4016fc720a6c1c336f0ed",
+            basicAttackMd5 = "803d10361b18a6141994d966f0ab6b1e",
             weaponAttackRes = R.drawable.hd_anim_lost_galaxy_magna_defender_weapon_attack,
-            weaponAttackMd5 = "284da0f2612a15461bcaed96dfbfe74e",
+            weaponAttackMd5 = "2e5a5b2bc110be739be2cbe244b66402",
             uniqueAbilityRes = R.drawable.hd_anim_lost_galaxy_magna_defender_unique_ability,
-            uniqueAbilityMd5 = "1b877b88c2986d02875473b5babaad6b",
+            uniqueAbilityMd5 = "7532487c3fef33ed542046ade2ea4e05",
             ultimateAbilityRes = R.drawable.hd_anim_lost_galaxy_magna_defender_ultimate_ability,
-            ultimateAbilityMd5 = "f73214f55e6e2afd6a62fd70a2c8ddfa",
+            ultimateAbilityMd5 = "0c1b82fa51fb73b790f16ba30df71dc4",
             hitReactionRes = R.drawable.hd_anim_lost_galaxy_magna_defender_hit_reaction,
-            hitReactionMd5 = "d81b02eb72ba836023bb1a4790164d96",
+            hitReactionMd5 = "1279013085d19fc2c715057e2f5b031b",
             victoryRes = R.drawable.hd_anim_lost_galaxy_magna_defender_victory,
-            victoryMd5 = "d4053ec5377c5a1a48e37ec045ac2e50",
+            victoryMd5 = "769082927455d61b203a4a60ca88a725",
             defeatRes = R.drawable.hd_anim_lost_galaxy_magna_defender_defeat,
-            defeatMd5 = "3ccead24359667655b27596bcef19f6b",
+            defeatMd5 = "b1e37084cea941ce3d53d7e131488c9f",
         ).toMutableMap()
+
+        // Batch 11A: Bespoke per-frame 5-stage choreography, readable 1x/2x/3x timing,
+        // and exact measured Sword-blade / Blaster-muzzle VFX anchors (decoupled from sprite pixels).
+        fun applyMeasuredFrames(
+            state: HdRangerAnimState,
+            nominalFps: Float,
+            anchors: List<Pair<Float, Float>>,
+            frameBuilder: (idx: Int, ax: Float, ay: Float) -> HdAnimFrameMeta,
+        ) {
+            val existing = baseSeqs.getValue(state.stateKey)
+            baseSeqs[state.stateKey] = existing.copy(
+                nominalFps = nominalFps,
+                frames = anchors.mapIndexed { idx, (ax, ay) -> frameBuilder(idx, ax, ay) },
+            )
+        }
+
+        // 1. STANDARD_IDLE (8f): pure articulated breathing & cape billow, zero VFX clutter
+        applyMeasuredFrames(
+            state = HdRangerAnimState.STANDARD_IDLE,
+            nominalFps = 10f,
+            anchors = List(8) { 0.548f to 0.579f },
+        ) { idx, ax, ay ->
+            HdAnimFrameMeta(idx, durationMs = 100, vfxCue = HdVfxCueType.NONE, vfxAnchorX = ax, vfxAnchorY = ay, vfxIntensity = 0f)
+        }
+
+        // 2. BATTLE_IDLE (8f): Magna Sword poised at ready, subtle blade glint on frame 3 only
+        val btlAnchors = listOf(
+            0.9448f to 0.6130f, 0.9442f to 0.6177f, 0.9436f to 0.6292f, 0.9456f to 0.6378f,
+            0.9444f to 0.6396f, 0.9456f to 0.6378f, 0.9436f to 0.6292f, 0.9442f to 0.6177f,
+        )
+        applyMeasuredFrames(HdRangerAnimState.BATTLE_IDLE, nominalFps = 12f, anchors = btlAnchors) { idx, ax, ay ->
+            HdAnimFrameMeta(
+                frameIndex = idx,
+                durationMs = 84,
+                vfxCue = if (idx == 3) HdVfxCueType.RANGER_GRID_SPARK else HdVfxCueType.NONE,
+                vfxAnchorX = ax,
+                vfxAnchorY = ay,
+                vfxIntensity = if (idx == 3) 0.28f else 0f,
+            )
+        }
+
+        // 3. BASIC_GRID_ATTACK (12f, Sword Mode): Prep (0-2) -> Swing (3-4) -> Contact (5-6) -> Follow-Through (7-8) -> Recovery (9-11)
+        val basicAnchors = listOf(
+            0.9448f to 0.6130f, 0.7329f to 0.2198f, 0.5102f to 0.2141f, 0.9093f to 0.3461f,
+            0.9439f to 0.5575f, 0.9456f to 0.7436f, 0.9446f to 0.7940f, 0.9454f to 0.8250f,
+            0.9458f to 0.7697f, 0.9444f to 0.6814f, 0.9447f to 0.6218f, 0.9448f to 0.6130f,
+        )
+        val basicDurations = listOf(62, 74, 80, 46, 44, 58, 60, 56, 56, 58, 60, 66)
+        applyMeasuredFrames(HdRangerAnimState.BASIC_GRID_ATTACK, nominalFps = 16f, anchors = basicAnchors) { idx, ax, ay ->
+            val cue = when (idx) {
+                3, 4 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                5 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                6 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                7 -> HdVfxCueType.RANGER_GRID_SPARK
+                else -> HdVfxCueType.NONE
+            }
+            val intensity = when (idx) {
+                3 -> 0.52f; 4 -> 0.76f; 5 -> 0.88f; 6 -> 0.82f; 7 -> 0.44f; else -> 0f
+            }
+            HdAnimFrameMeta(idx, basicDurations[idx], cue, ax, ay, intensity, isImpactFrame = idx == 5 || idx == 6)
+        }
+
+        // 4. WEAPON_ATTACK (14f, 2-Hit Sword Combo): Coil (0-2) -> Rising Cut (3-5) -> Overhead Re-Cock (6-7) -> Lunge Cleave (8-9) -> Follow/Recover (10-13)
+        val weaponAnchors = listOf(
+            0.9448f to 0.6130f, 0.9487f to 0.7904f, 0.9441f to 0.8484f, 0.9433f to 0.5745f,
+            0.9449f to 0.4477f, 0.8669f to 0.2912f, 0.4458f to 0.2360f, 0.8786f to 0.3354f,
+            0.9438f to 0.7544f, 0.9477f to 0.8206f, 0.9462f to 0.8461f, 0.9462f to 0.7531f,
+            0.9434f to 0.6454f, 0.9448f to 0.6130f,
+        )
+        val weaponDurations = listOf(58, 66, 72, 46, 54, 56, 72, 46, 58, 60, 56, 56, 58, 64)
+        applyMeasuredFrames(HdRangerAnimState.WEAPON_ATTACK, nominalFps = 16f, anchors = weaponAnchors) { idx, ax, ay ->
+            val cue = when (idx) {
+                3, 4 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                5 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                6 -> HdVfxCueType.RANGER_GRID_SPARK
+                7 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                8 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                9 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                10 -> HdVfxCueType.RANGER_GRID_SPARK
+                else -> HdVfxCueType.NONE
+            }
+            val intensity = when (idx) {
+                3 -> 0.58f; 4 -> 0.82f; 5 -> 0.78f; 6 -> 0.42f; 7 -> 0.64f; 8 -> 0.90f; 9 -> 0.84f; 10 -> 0.42f; else -> 0f
+            }
+            HdAnimFrameMeta(idx, weaponDurations[idx], cue, ax, ay, intensity, isImpactFrame = idx == 4 || idx == 5 || idx == 8 || idx == 9)
+        }
+
+        // 5. UNIQUE_ABILITY (16f, Blaster Mode — Defender Grid Cannon): Draw (0-2) -> Charge (3-5) -> Twin Discharge (6-9) -> Recoil (10-12) -> Recover (13-15)
+        val uniqueAnchors = listOf(
+            0.9476f to 0.5330f, 0.9489f to 0.5564f, 0.9492f to 0.5692f, 0.9500f to 0.5751f,
+            0.9483f to 0.5750f, 0.9500f to 0.5751f, 0.9493f to 0.4589f, 0.9500f to 0.5484f,
+            0.9491f to 0.3999f, 0.9500f to 0.4265f, 0.9500f to 0.4924f, 0.9497f to 0.5539f,
+            0.9492f to 0.5692f, 0.9489f to 0.5564f, 0.9479f to 0.5392f, 0.9476f to 0.5330f,
+        )
+        val uniqueDurations = listOf(62, 62, 64, 66, 68, 56, 58, 54, 58, 62, 56, 56, 56, 58, 60, 64)
+        applyMeasuredFrames(HdRangerAnimState.UNIQUE_ABILITY, nominalFps = 16f, anchors = uniqueAnchors) { idx, ax, ay ->
+            val cue = when (idx) {
+                3, 4, 5 -> HdVfxCueType.RANGER_GRID_SPARK
+                6, 8 -> HdVfxCueType.RANGER_LASER_BOLT
+                7 -> HdVfxCueType.RANGER_GRID_SPARK
+                9 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                10 -> HdVfxCueType.RANGER_GRID_SPARK
+                else -> HdVfxCueType.NONE
+            }
+            val intensity = when (idx) {
+                3 -> 0.42f; 4 -> 0.58f; 5 -> 0.72f; 6 -> 0.88f; 7 -> 0.48f; 8 -> 0.90f; 9 -> 0.86f; 10 -> 0.44f; else -> 0f
+            }
+            HdAnimFrameMeta(idx, uniqueDurations[idx], cue, ax, ay, intensity, isImpactFrame = idx == 6 || idx == 8 || idx == 9)
+        }
+
+        // 6. ULTIMATE_ABILITY (22f, Blaster Mode — Magna Blaster: Nova Judgment!): Brace (0-3) -> Convergence (4-8) -> Sustained Nova Discharge (9-14) -> Recoil (15-17) -> Recovery (18-21)
+        val ultAnchors = listOf(
+            0.9476f to 0.5330f, 0.9490f to 0.5586f, 0.9492f to 0.5692f, 0.9490f to 0.5844f,
+            0.9484f to 0.5911f, 0.9500f to 0.5888f, 0.9483f to 0.5899f, 0.9479f to 0.5902f,
+            0.9499f to 0.5116f, 0.9477f to 0.4308f, 0.9500f to 0.3604f, 0.9488f to 0.3978f,
+            0.9377f to 0.3216f, 0.9454f to 0.3361f, 0.9485f to 0.4361f, 0.9491f to 0.5690f,
+            0.9484f to 0.5911f, 0.9492f to 0.5802f, 0.9492f to 0.5692f, 0.9489f to 0.5564f,
+            0.9479f to 0.5392f, 0.9476f to 0.5330f,
+        )
+        val ultDurations = listOf(
+            62, 62, 64, 68, 66, 66, 68, 70, 62, 54, 56, 56, 56, 62, 58, 56, 56, 56, 58, 60, 62, 66,
+        )
+        applyMeasuredFrames(HdRangerAnimState.ULTIMATE_ABILITY, nominalFps = 16f, anchors = ultAnchors) { idx, ax, ay ->
+            val cue = when (idx) {
+                4, 5, 6, 7, 8 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                9, 10, 11, 12 -> HdVfxCueType.RANGER_LASER_BOLT
+                13 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                14 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                15, 16 -> HdVfxCueType.RANGER_GRID_SPARK
+                else -> HdVfxCueType.NONE
+            }
+            val intensity = when (idx) {
+                4 -> 0.42f; 5 -> 0.54f; 6 -> 0.66f; 7 -> 0.76f; 8 -> 0.84f
+                9 -> 0.86f; 10 -> 0.92f; 11 -> 0.90f; 12 -> 0.92f; 13 -> 0.95f
+                14 -> 0.78f; 15 -> 0.52f; 16 -> 0.36f
+                else -> 0f
+            }
+            HdAnimFrameMeta(idx, ultDurations[idx], cue, ax, ay, intensity, isImpactFrame = idx in 10..13)
+        }
+
+        // 7. HIT_REACTION (8f): crisp chest impact flash on frames 0-1, clean grounded defensive stagger & recovery
+        val hitAnchors = listOf(
+            0.5423f to 0.5790f, 0.5075f to 0.5685f, 0.4916f to 0.5648f, 0.5018f to 0.5685f,
+            0.5150f to 0.5728f, 0.5266f to 0.5738f, 0.5395f to 0.5786f, 0.5423f to 0.5790f,
+        )
+        val hitDurations = listOf(48, 56, 72, 68, 62, 58, 56, 60)
+        applyMeasuredFrames(HdRangerAnimState.HIT_REACTION, nominalFps = 16f, anchors = hitAnchors) { idx, ax, ay ->
+            HdAnimFrameMeta(
+                frameIndex = idx,
+                durationMs = hitDurations[idx],
+                vfxCue = if (idx <= 1) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
+                vfxAnchorX = ax,
+                vfxAnchorY = ay,
+                vfxIntensity = if (idx == 0) 0.78f else if (idx == 1) 0.48f else 0f,
+                isImpactFrame = idx == 0,
+            )
+        }
+
+        // 8. VICTORY (14f): Sword flourish -> Sovereign Knight Salute with victory shine on raised Magna Sword blade
+        val vicAnchors = listOf(
+            0.9448f to 0.6130f, 0.9500f to 0.8028f, 0.9183f to 0.8567f, 0.9452f to 0.5745f,
+            0.9478f to 0.4058f, 0.8292f to 0.2482f, 0.7879f to 0.2219f, 0.7708f to 0.2031f,
+            0.7794f to 0.2139f, 0.7879f to 0.2219f, 0.7708f to 0.2031f, 0.7794f to 0.2139f,
+            0.7879f to 0.2219f, 0.7708f to 0.2031f,
+        )
+        applyMeasuredFrames(HdRangerAnimState.VICTORY, nominalFps = 14f, anchors = vicAnchors) { idx, ax, ay ->
+            val cue = when {
+                idx in 6..12 -> HdVfxCueType.RANGER_VICTORY_SHINE
+                idx == 4 || idx == 5 -> HdVfxCueType.RANGER_GRID_SPARK
+                else -> HdVfxCueType.NONE
+            }
+            val intensity = when {
+                idx in 6..10 -> 0.72f
+                idx == 11 || idx == 12 -> 0.52f
+                idx == 4 || idx == 5 -> 0.42f
+                else -> 0f
+            }
+            HdAnimFrameMeta(idx, durationMs = if (idx >= 6) 82 else 68, vfxCue = cue, vfxAnchorX = ax, vfxAnchorY = ay, vfxIntensity = intensity)
+        }
+
+        // 9. DEFEAT (14f): Heavy stagger -> Grounded drop to one knee -> Exhausted bowed hold
+        val defAnchors = listOf(
+            0.5423f to 0.5790f, 0.5219f to 0.5731f, 0.5181f to 0.5697f, 0.5525f to 0.5871f,
+            0.5757f to 0.6103f, 0.5696f to 0.6273f, 0.5765f to 0.6539f, 0.5851f to 0.6579f,
+            0.5916f to 0.6613f, 0.5871f to 0.6599f, 0.5851f to 0.6579f, 0.5916f to 0.6613f,
+            0.5868f to 0.6596f, 0.5916f to 0.6613f,
+        )
+        applyMeasuredFrames(HdRangerAnimState.DEFEAT, nominalFps = 12f, anchors = defAnchors) { idx, ax, ay ->
+            HdAnimFrameMeta(
+                frameIndex = idx,
+                durationMs = if (idx >= 8) 96 else 74,
+                vfxCue = if (idx == 0) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
+                vfxAnchorX = ax,
+                vfxAnchorY = ay,
+                vfxIntensity = if (idx == 0) 0.62f else 0f,
+            )
+        }
+
         val battleIdleSeq = baseSeqs.getValue(HdRangerAnimState.BATTLE_IDLE.stateKey)
         val weaponSeq = baseSeqs.getValue(HdRangerAnimState.WEAPON_ATTACK.stateKey)
         val victorySeq = baseSeqs.getValue(HdRangerAnimState.VICTORY.stateKey)
@@ -1163,9 +1361,9 @@ object HdInSpaceAndGalaxySpritePackages {
                 f.copy(
                     durationMs = 64,
                     vfxCue = HdVfxCueType.RANGER_AEGIS_BARRIER,
-                    vfxAnchorX = 0.56f,
-                    vfxAnchorY = 0.48f,
-                    vfxIntensity = if (idx in 2..5) 0.90f else 0.55f,
+                    vfxAnchorX = 0.64f,
+                    vfxAnchorY = 0.52f,
+                    vfxIntensity = if (idx in 2..5) 0.85f else 0.48f,
                     isImpactFrame = idx == 3 || idx == 4,
                 )
             },

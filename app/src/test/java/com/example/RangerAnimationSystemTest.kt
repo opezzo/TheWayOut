@@ -396,7 +396,7 @@ class RangerAnimationSystemTest {
         val metallicDragonSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red", "suit_mmpr_red_dragon_shield")
         assertNotNull("Metallic Dragon Armor should resolve to locked Option B PNG", metallicDragonSuit)
         assertEquals("gallery/suits/suit_mmpr_red_dragon_shield/option_b.png", metallicDragonSuit!!.sourceArtifactFile)
-        assertEquals("c6d1f0766c984e2749e9ff52176b7e73", metallicDragonSuit.sourceMd5)
+        assertEquals("bc44cb16bb14c8671bb4c427b9416e88", metallicDragonSuit.sourceMd5)
 
         // Approved Phase 2 MMPR Green alternate suit forms resolve to their bespoke locked Option B PNGs
         val metallicGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_metallic")

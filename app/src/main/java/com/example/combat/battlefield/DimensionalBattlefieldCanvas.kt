@@ -37,6 +37,7 @@ import kotlin.math.sin
 object DimensionalBattlefieldCanvas {
 
     private val scratchBeamPath = Path()
+    private val scratchLandmarkPath = Path()
 
     /**
      * Draws Layers 1–4 underneath combatant sprites and behind PixelVfxEngine background passes.
@@ -413,6 +414,7 @@ object DimensionalBattlefieldCanvas {
             glowColor = environment.horizonGlowColor,
             stageClockSec = stageClockSec,
             parallaxX = camera.parallaxOffsetXPx * 1.45f,
+            ambientThrottle = ambientThrottle,
         )
 
         // Pooled combat-reactive environmental lighting echoes (throttled during intense combat)
@@ -533,6 +535,138 @@ object DimensionalBattlefieldCanvas {
         val px = camera.parallaxOffsetXPx * 0.65f
         val pulse = 0.55f + 0.45f * sin(stageClockSec * 2.1f)
 
+        // Distinct architectural silhouettes for Machine Moon Base Floors 2–5 so each floor
+        // communicates its unique mechanical bay rather than reading as a recolored copy.
+        when (environment.id) {
+            "env_moon_f2_power_workshop" -> {
+                // Twin brass dynamo stator coils + overhead amber power busbar conduits
+                val coilXs = listOf(w * 0.14f + px, w * 0.86f + px)
+                coilXs.forEach { cx ->
+                    val cw = w * 0.095f
+                    val ch = h * 0.24f
+                    drawRect(
+                        color = Color(0xFF241B0D).copy(alpha = 0.78f),
+                        topLeft = Offset(cx - cw * 0.5f, horizonY - ch),
+                        size = Size(cw, ch),
+                    )
+                    for (ring in 0..3) {
+                        val ry = horizonY - ch * (0.20f + ring * 0.20f)
+                        drawLine(
+                            color = MorphinGold.copy(alpha = 0.42f + pulse * 0.30f),
+                            start = Offset(cx - cw * 0.58f, ry),
+                            end = Offset(cx + cw * 0.58f, ry),
+                            strokeWidth = 3.2f,
+                        )
+                    }
+                }
+                drawLine(
+                    color = MorphinGold.copy(alpha = 0.28f + pulse * 0.24f),
+                    start = Offset(w * 0.14f + px, horizonY - h * 0.21f),
+                    end = Offset(w * 0.86f + px, horizonY - h * 0.21f),
+                    strokeWidth = 2.4f,
+                )
+                return
+            }
+            "env_moon_f3_targeting_gallery" -> {
+                // Cobalt tactical rangefinder towers & slow optical radar dish sweep
+                val towerXs = listOf(w * 0.13f + px, w * 0.87f + px)
+                towerXs.forEachIndexed { idx, tx ->
+                    val tw = w * 0.062f
+                    val th = h * 0.29f
+                    drawRect(
+                        color = Color(0xFF0E1B30).copy(alpha = 0.78f),
+                        topLeft = Offset(tx - tw * 0.5f, horizonY - th),
+                        size = Size(tw, th),
+                    )
+                    val dishY = horizonY - th * 0.82f
+                    val sweep = sin(stageClockSec * 1.2f + idx * 1.6f) * w * 0.10f
+                    drawLine(
+                        color = Color(0xFF38BDF8).copy(alpha = 0.18f + pulse * 0.14f),
+                        start = Offset(tx, dishY),
+                        end = Offset(w * 0.50f + sweep, horizonY - h * 0.06f),
+                        strokeWidth = 2.0f,
+                    )
+                    drawCircle(
+                        color = Color(0xFF60A5FA).copy(alpha = 0.45f + pulse * 0.28f),
+                        radius = w * 0.026f,
+                        center = Offset(tx, dishY),
+                        style = Stroke(width = 1.8f),
+                    )
+                }
+                // Central optical reticle ring projected behind horizon
+                drawCircle(
+                    color = Color(0xFF38BDF8).copy(alpha = 0.20f + pulse * 0.14f),
+                    radius = w * 0.095f,
+                    center = Offset(w * 0.50f + px * 0.5f, horizonY - h * 0.13f),
+                    style = Stroke(width = 1.5f),
+                )
+                return
+            }
+            "env_moon_f4_voltage_arena" -> {
+                // Twin emerald Tesla capacitor spires with stacked ceramic insulator rings & corona
+                val teslaXs = listOf(w * 0.15f + px, w * 0.85f + px)
+                teslaXs.forEachIndexed { idx, tx ->
+                    val th = h * 0.30f
+                    val topY = horizonY - th
+                    drawRect(
+                        color = Color(0xFF092119).copy(alpha = 0.80f),
+                        topLeft = Offset(tx - w * 0.026f, topY),
+                        size = Size(w * 0.052f, th),
+                    )
+                    for (disc in 0..4) {
+                        val dy = topY + th * (0.16f + disc * 0.16f)
+                        drawLine(
+                            color = DragonEmerald.copy(alpha = 0.46f + pulse * 0.26f),
+                            start = Offset(tx - w * 0.044f, dy),
+                            end = Offset(tx + w * 0.044f, dy),
+                            strokeWidth = 2.6f,
+                        )
+                    }
+                    val coronaAlpha = (0.30f + 0.52f * sin(stageClockSec * 5.2f + idx * 1.9f).coerceAtLeast(0f))
+                    drawCircle(
+                        color = Color(0xFF34D399).copy(alpha = coronaAlpha.coerceIn(0.12f, 0.85f)),
+                        radius = 6.5f + animPhase * 2.5f,
+                        center = Offset(tx, topY),
+                    )
+                }
+                return
+            }
+            "env_moon_f5_optical_spire" -> {
+                // Faceted crimson optical crystal monoliths & diagonal prism refraction beams
+                val prismXs = listOf(w * 0.16f + px, w * 0.50f + px * 0.5f, w * 0.84f + px)
+                prismXs.forEachIndexed { idx, pxPos ->
+                    val ph = if (idx == 1) h * 0.27f else h * 0.23f
+                    val halfW = if (idx == 1) w * 0.042f else w * 0.032f
+                    scratchLandmarkPath.reset()
+                    scratchLandmarkPath.moveTo(pxPos - halfW, horizonY)
+                    scratchLandmarkPath.lineTo(pxPos - halfW * 0.6f, horizonY - ph * 0.80f)
+                    scratchLandmarkPath.lineTo(pxPos, horizonY - ph)
+                    scratchLandmarkPath.lineTo(pxPos + halfW * 0.6f, horizonY - ph * 0.80f)
+                    scratchLandmarkPath.lineTo(pxPos + halfW, horizonY)
+                    scratchLandmarkPath.close()
+                    drawPath(scratchLandmarkPath, color = Color(0xFF240914).copy(alpha = 0.78f))
+                    drawPath(
+                        scratchLandmarkPath,
+                        color = RangerCrimson.copy(alpha = 0.44f + pulse * 0.26f),
+                        style = Stroke(width = 1.6f),
+                    )
+                }
+                drawLine(
+                    color = Color(0xFFFCA5A5).copy(alpha = 0.22f + pulse * 0.18f),
+                    start = Offset(w * 0.16f + px, horizonY - h * 0.21f),
+                    end = Offset(w * 0.50f + px * 0.5f, horizonY - h * 0.25f),
+                    strokeWidth = 2.0f,
+                )
+                drawLine(
+                    color = Color(0xFFFCA5A5).copy(alpha = 0.22f + pulse * 0.18f),
+                    start = Offset(w * 0.84f + px, horizonY - h * 0.21f),
+                    end = Offset(w * 0.50f + px * 0.5f, horizonY - h * 0.25f),
+                    strokeWidth = 2.0f,
+                )
+                return
+            }
+        }
+
         when (environment.landmarkKind) {
             MidgroundLandmarkKind.CITY_SKYLINE_BEACONS -> {
                 // Upright Angel Grove plaza streetlamps, skyline silhouettes & animated searchlights
@@ -602,13 +736,12 @@ object DimensionalBattlefieldCanvas {
                 val spireXs = listOf(w * 0.14f + px, w * 0.86f + px)
                 spireXs.forEachIndexed { idx, sx ->
                     val spireH = h * 0.28f
-                    val path = Path().apply {
-                        moveTo(sx - w * 0.036f, horizonY)
-                        lineTo(sx, horizonY - spireH)
-                        lineTo(sx + w * 0.036f, horizonY)
-                        close()
-                    }
-                    drawPath(path, color = Color(0xFF1A070F).copy(alpha = 0.78f))
+                    scratchLandmarkPath.reset()
+                    scratchLandmarkPath.moveTo(sx - w * 0.036f, horizonY)
+                    scratchLandmarkPath.lineTo(sx, horizonY - spireH)
+                    scratchLandmarkPath.lineTo(sx + w * 0.036f, horizonY)
+                    scratchLandmarkPath.close()
+                    drawPath(scratchLandmarkPath, color = Color(0xFF1A070F).copy(alpha = 0.78f))
                     val arcAlpha = (0.30f + 0.45f * sin(stageClockSec * 4.5f + idx * 2.1f).coerceAtLeast(0f)) + combatFlash * 0.3f
                     drawCircle(
                         color = RangerCrimson.copy(alpha = arcAlpha.coerceIn(0f, 0.85f)),
@@ -707,18 +840,17 @@ object DimensionalBattlefieldCanvas {
 
             MidgroundLandmarkKind.CANYON_MESAS -> {
                 // Straight-on layered quarry cliff wall & rocky mesa silhouette behind the fighting plateau
-                val ridgePath = Path().apply {
-                    moveTo(0f, horizonY)
-                    lineTo(w * 0.12f + px, horizonY - h * 0.11f)
-                    lineTo(w * 0.28f + px, horizonY - h * 0.09f)
-                    lineTo(w * 0.40f + px, horizonY - h * 0.04f)
-                    lineTo(w * 0.62f + px, horizonY - h * 0.05f)
-                    lineTo(w * 0.76f + px, horizonY - h * 0.12f)
-                    lineTo(w * 0.90f + px, horizonY - h * 0.09f)
-                    lineTo(w, horizonY)
-                    close()
-                }
-                drawPath(ridgePath, color = Color(0xFF241612).copy(alpha = 0.56f))
+                scratchLandmarkPath.reset()
+                scratchLandmarkPath.moveTo(0f, horizonY)
+                scratchLandmarkPath.lineTo(w * 0.12f + px, horizonY - h * 0.11f)
+                scratchLandmarkPath.lineTo(w * 0.28f + px, horizonY - h * 0.09f)
+                scratchLandmarkPath.lineTo(w * 0.40f + px, horizonY - h * 0.04f)
+                scratchLandmarkPath.lineTo(w * 0.62f + px, horizonY - h * 0.05f)
+                scratchLandmarkPath.lineTo(w * 0.76f + px, horizonY - h * 0.12f)
+                scratchLandmarkPath.lineTo(w * 0.90f + px, horizonY - h * 0.09f)
+                scratchLandmarkPath.lineTo(w, horizonY)
+                scratchLandmarkPath.close()
+                drawPath(scratchLandmarkPath, color = Color(0xFF241612).copy(alpha = 0.56f))
             }
 
             MidgroundLandmarkKind.COSMIC_STARS_RINGS -> {
@@ -784,6 +916,95 @@ object DimensionalBattlefieldCanvas {
                     center = Offset(w * 0.50f + px, horizonY - h * 0.09f),
                     style = Stroke(width = 1.6f),
                 )
+            }
+
+            MidgroundLandmarkKind.EARTH_PRIME_RUINED_SKYLINE -> {
+                // Shattered metropolitan ruins, ember-cracked concrete silhouettes & twilight rift glow
+                val ruinXs = floatArrayOf(0.11f, 0.34f, 0.68f, 0.89f)
+                val ruinHs = floatArrayOf(0.19f, 0.13f, 0.15f, 0.21f)
+                for (i in ruinXs.indices) {
+                    val rx = w * ruinXs[i] + px
+                    val rw = w * 0.095f
+                    val rh = h * ruinHs[i]
+                    val topY = horizonY - rh
+                    scratchLandmarkPath.reset()
+                    scratchLandmarkPath.moveTo(rx - rw * 0.5f, horizonY)
+                    scratchLandmarkPath.lineTo(rx - rw * 0.5f, topY + rh * 0.16f)
+                    scratchLandmarkPath.lineTo(rx - rw * 0.12f, topY)
+                    scratchLandmarkPath.lineTo(rx + rw * 0.18f, topY + rh * 0.24f)
+                    scratchLandmarkPath.lineTo(rx + rw * 0.5f, topY + rh * 0.08f)
+                    scratchLandmarkPath.lineTo(rx + rw * 0.5f, horizonY)
+                    scratchLandmarkPath.close()
+                    drawPath(scratchLandmarkPath, color = Color(0xFF15121B).copy(alpha = 0.62f))
+                    // Subtle smoldering orange ember flicker inside shattered windows
+                    drawRect(
+                        color = environment.horizonGlowColor.copy(alpha = 0.22f + pulse * 0.20f + combatFlash * 0.22f),
+                        topLeft = Offset(rx - rw * 0.16f, topY + rh * 0.44f),
+                        size = Size(rw * 0.32f, rh * 0.12f),
+                    )
+                }
+            }
+
+            MidgroundLandmarkKind.RESISTANCE_WAREHOUSE_BAYS -> {
+                // Steel overhead skylight rafters, rear security door mullions & amber emergency beacons
+                val bayXs = floatArrayOf(0.14f, 0.50f, 0.86f)
+                for (i in bayXs.indices) {
+                    val bx = w * bayXs[i] + px * 0.55f
+                    val colW = w * 0.042f
+                    val colH = h * 0.28f
+                    drawRect(
+                        color = Color(0xFF131922).copy(alpha = 0.64f),
+                        topLeft = Offset(bx - colW * 0.5f, horizonY - colH),
+                        size = Size(colW, colH),
+                    )
+                    // Amber/emerald emergency bulkhead lamp
+                    val beaconColor = if (i == 1) DragonEmerald else MorphinGold
+                    drawCircle(
+                        color = beaconColor.copy(alpha = 0.42f + pulse * 0.32f),
+                        radius = 3.0f,
+                        center = Offset(bx, horizonY - colH + 8f),
+                    )
+                }
+                // Horizontal warehouse gantry beam tying columns cleanly above fighters
+                drawLine(
+                    color = Color(0xFF1E293B).copy(alpha = 0.68f),
+                    start = Offset(0f, horizonY - h * 0.25f),
+                    end = Offset(w, horizonY - h * 0.25f),
+                    strokeWidth = 3.5f,
+                )
+            }
+
+            MidgroundLandmarkKind.TERRA_VENTURE_ORBITAL_DOME -> {
+                // Sweeping geodesic space-colony dome ribs & navigation beacons across orbital starfield
+                val domeTop = horizonY - h * 0.30f
+                drawArc(
+                    color = environment.rimLightColor.copy(alpha = 0.26f + pulse * 0.16f),
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.08f + px * 0.45f, domeTop),
+                    size = Size(w * 0.84f, h * 0.44f),
+                    style = Stroke(width = 2.0f),
+                )
+                drawArc(
+                    color = environment.horizonGlowColor.copy(alpha = 0.18f + pulse * 0.12f),
+                    startAngle = 202f,
+                    sweepAngle = 136f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.18f + px * 0.45f, domeTop + h * 0.05f),
+                    size = Size(w * 0.64f, h * 0.34f),
+                    style = Stroke(width = 1.4f),
+                )
+                for (b in 0..3) {
+                    val bx = w * (0.20f + b * 0.20f) + px * 0.45f
+                    val by = horizonY - h * (0.15f + (if (b == 1 || b == 2) 0.08f else 0.02f))
+                    val blink = 0.32f + 0.58f * sin(stageClockSec * 2.8f + b * 1.1f).coerceAtLeast(0f)
+                    drawCircle(
+                        color = (if (b % 2 == 0) CyberCyan else DragonEmerald).copy(alpha = blink),
+                        radius = 2.4f,
+                        center = Offset(bx, by),
+                    )
+                }
             }
         }
     }
@@ -1224,23 +1445,37 @@ object DimensionalBattlefieldCanvas {
         glowColor: Color,
         stageClockSec: Float,
         parallaxX: Float,
+        ambientThrottle: Float = 1.0f,
     ) {
         val w = size.width
         val h = size.height
         val count = 12
+        val throttleScale = ambientThrottle.coerceIn(0.35f, 1.0f)
         for (i in 0 until count) {
             val seed = (i * 0.6180339f) % 1f
-            val speed = 0.08f + (i % 4) * 0.035f
+            val speed = when (kind) {
+                AtmosphereParticleKind.COASTAL_RAIN -> 0.46f + (i % 4) * 0.09f
+                AtmosphereParticleKind.ASH_SMOKE -> 0.065f + (i % 4) * 0.025f
+                else -> 0.08f + (i % 4) * 0.035f
+            }
             val cycle = (stageClockSec * speed + seed) % 1f
             val x = when (kind) {
                 AtmosphereParticleKind.DUST_DRIFT, AtmosphereParticleKind.SEA_MIST ->
                     ((seed + stageClockSec * (0.04f + (i % 3) * 0.015f)) % 1f) * w + parallaxX
+                AtmosphereParticleKind.COASTAL_RAIN ->
+                    ((seed + cycle * 0.14f) % 1f) * w + parallaxX
+                AtmosphereParticleKind.ASH_SMOKE ->
+                    ((seed + stageClockSec * 0.025f) % 1f) * w + sin(stageClockSec * 0.9f + i * 1.4f) * 12f + parallaxX
                 else ->
                     (seed * w + sin(stageClockSec * 1.1f + i * 1.7f) * 14f + parallaxX)
             }.let { ((it % w) + w) % w }
             val y = when (kind) {
                 AtmosphereParticleKind.SPARK_EMBER, AtmosphereParticleKind.STEAM_PLUME, AtmosphereParticleKind.NEON_MOTE ->
                     h * (1f - cycle * 0.82f)
+                AtmosphereParticleKind.ASH_SMOKE ->
+                    h * (0.94f - cycle * 0.76f)
+                AtmosphereParticleKind.COASTAL_RAIN ->
+                    h * (cycle * 0.96f)
                 AtmosphereParticleKind.STAR_SHIMMER ->
                     h * (0.08f + seed * 0.42f)
                 AtmosphereParticleKind.ENERGY_STATIC ->
@@ -1249,24 +1484,38 @@ object DimensionalBattlefieldCanvas {
                     h * (0.28f + seed * 0.64f) + sin(stageClockSec * 1.3f + i) * 6f
             }
             val fade = sin(cycle * PI.toFloat()).coerceIn(0f, 1f)
+            if (kind == AtmosphereParticleKind.COASTAL_RAIN) {
+                val streakLen = 10f + (i % 3) * 4f
+                drawLine(
+                    color = rimColor.copy(alpha = (fade * 0.34f * throttleScale).coerceIn(0f, 0.42f)),
+                    start = Offset(x, y),
+                    end = Offset(x - streakLen * 0.30f, y + streakLen),
+                    strokeWidth = 1.3f,
+                    cap = StrokeCap.Round,
+                )
+                continue
+            }
             val particleColor = when (kind) {
                 AtmosphereParticleKind.SPARK_EMBER -> if (i % 2 == 0) glowColor else MorphinGold
+                AtmosphereParticleKind.ASH_SMOKE -> if (i % 3 == 0) glowColor else Color(0xFFD1D5DB)
                 AtmosphereParticleKind.STAR_SHIMMER -> Color.White
                 AtmosphereParticleKind.SEA_MIST, AtmosphereParticleKind.STEAM_PLUME -> rimColor
                 else -> if (i % 2 == 0) rimColor else glowColor
             }
             val radius = when (kind) {
                 AtmosphereParticleKind.SEA_MIST, AtmosphereParticleKind.STEAM_PLUME -> 5.5f + (i % 3) * 2.5f
+                AtmosphereParticleKind.ASH_SMOKE -> if (i % 3 == 0) 2.2f else 4.2f + (i % 2) * 2.0f
                 AtmosphereParticleKind.SPARK_EMBER -> 1.8f + (i % 2) * 1.1f
                 else -> 1.6f + (i % 3) * 0.9f
             }
             val alpha = when (kind) {
                 AtmosphereParticleKind.SEA_MIST, AtmosphereParticleKind.STEAM_PLUME -> fade * 0.14f
+                AtmosphereParticleKind.ASH_SMOKE -> if (i % 3 == 0) fade * 0.46f else fade * 0.15f
                 AtmosphereParticleKind.STAR_SHIMMER -> (0.22f + 0.50f * fade)
                 else -> fade * 0.44f
-            }
+            } * throttleScale
             drawCircle(
-                color = particleColor.copy(alpha = alpha),
+                color = particleColor.copy(alpha = alpha.coerceIn(0f, 0.85f)),
                 radius = radius,
                 center = Offset(x, y),
             )
@@ -1289,7 +1538,8 @@ object DimensionalBattlefieldCanvas {
         val isMechanicalStage = environment.surfaceMaterial == GroundSurfaceMaterial.FOUNDRY_GRATE ||
             environment.surfaceMaterial == GroundSurfaceMaterial.METAL_DECK ||
             environment.surfaceMaterial == GroundSurfaceMaterial.CITADEL_OBSIDIAN ||
-            environment.surfaceMaterial == GroundSurfaceMaterial.VAULT_CONDUIT
+            environment.surfaceMaterial == GroundSurfaceMaterial.VAULT_CONDUIT ||
+            environment.id == "env_resistance_warehouse"
         if (!isMechanicalStage) return
 
         val w = size.width
@@ -1461,6 +1711,32 @@ object DimensionalBattlefieldCanvas {
                 rimColor = accent.copy(alpha = 0.34f + animPhase * 0.12f),
                 outlineColor = outlineInk,
             )
+        } else {
+            // Peripheral foreground diorama silhouettes for urban / ruins / canyon / coastal stages
+            // (strictly outer 10% bottom corners & top-edge cable droop; zero central combatant overlap)
+            val cornerBaseW = w * 0.095f
+            val cornerBaseH = h * 0.068f
+            for (side in -1..1 step 2) {
+                val isLeft = side < 0
+                val edgeX = if (isLeft) fgShift * 0.28f else w + fgShift * 0.28f
+                val innerX = if (isLeft) edgeX + cornerBaseW else edgeX - cornerBaseW
+                val midX = if (isLeft) edgeX + cornerBaseW * 0.48f else edgeX - cornerBaseW * 0.48f
+                scratchBeamPath.reset()
+                scratchBeamPath.moveTo(edgeX, h)
+                scratchBeamPath.lineTo(edgeX, h - cornerBaseH)
+                scratchBeamPath.lineTo(midX, h - cornerBaseH * 0.62f)
+                scratchBeamPath.lineTo(innerX, h)
+                scratchBeamPath.close()
+                drawPath(path = scratchBeamPath, color = fgDark.copy(alpha = 0.84f))
+                drawPath(path = scratchBeamPath, color = accent.copy(alpha = 0.26f), style = Stroke(width = 1.4f))
+            }
+            if (environment.surfaceMaterial == GroundSurfaceMaterial.ASPHALT_GRID) {
+                val sway = sin(stageClockSec * 1.05f) * 2.8f
+                scratchBeamPath.reset()
+                scratchBeamPath.moveTo(w * 0.01f + fgShift * 0.18f, 0f)
+                scratchBeamPath.quadraticBezierTo(w * 0.065f + fgShift * 0.18f + sway, h * 0.062f, w * 0.12f + fgShift * 0.18f, 0f)
+                drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.68f), style = Stroke(width = 2.6f, cap = StrokeCap.Round))
+            }
         }
     }
 
@@ -1653,6 +1929,61 @@ object DimensionalBattlefieldCanvas {
                         cap = StrokeCap.Round,
                     )
                 }
+            }
+            "EARTH_PRIME_PORTAL_SURGE" -> {
+                // Overhead cyan-and-gold Morphin Grid anomaly rift crackling above devastated Earth Prime
+                val riftCenter = Offset(w * 0.56f, horizonY * 0.28f)
+                val breathe = 1f + 0.09f * sin(stageClockSec * 3.1f)
+                val outerR = w * 0.15f * breathe
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            CyberCyan.copy(alpha = 0.36f),
+                            MorphinGold.copy(alpha = 0.22f),
+                            Color.Transparent,
+                        ),
+                        center = riftCenter,
+                        radius = outerR,
+                    ),
+                    radius = outerR,
+                    center = riftCenter,
+                )
+                drawCircle(
+                    color = CyberCyan.copy(alpha = 0.52f),
+                    radius = outerR * 0.54f,
+                    center = riftCenter,
+                    style = Stroke(width = 2.2f),
+                )
+                for (i in 0..1) {
+                    val jitter = sin(stageClockSec * 10.5f + i * 2.4f) * w * 0.025f
+                    drawLine(
+                        color = (if (i == 0) CyberCyan else MorphinGold).copy(alpha = 0.54f),
+                        start = riftCenter,
+                        end = Offset(riftCenter.x + (if (i == 0) -w * 0.05f else w * 0.05f) + jitter, horizonY * 0.96f),
+                        strokeWidth = 1.8f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            "ACT2_LIGHTS_OF_ORION" -> {
+                // Golden Lights of Orion starlight column descending through the warehouse skylight
+                val colX = w * 0.38f
+                val pulse = 0.65f + 0.35f * sin(stageClockSec * 3.6f)
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            MorphinGold.copy(alpha = 0.18f * pulse),
+                            Color(0xFFFEF08A).copy(alpha = 0.24f * pulse),
+                            MorphinGold.copy(alpha = 0.18f * pulse),
+                            Color.Transparent,
+                        ),
+                        startX = colX - w * 0.12f,
+                        endX = colX + w * 0.12f,
+                    ),
+                    topLeft = Offset(colX - w * 0.12f, 0f),
+                    size = Size(w * 0.24f, horizonY * 1.06f),
+                )
             }
         }
     }

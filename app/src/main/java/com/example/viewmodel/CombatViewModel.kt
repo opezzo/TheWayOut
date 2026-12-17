@@ -1229,6 +1229,8 @@ class CombatViewModel : ViewModel() {
                 availableCombos = emptyList(),
                 availableZordCombos = resolveUsableZordCombos(zordBundle.units, null),
                 actedAllyIndicesThisRound = emptySet(),
+                customBackdropResId = operation.customBackdropResId,
+                environmentCue = operation.environmentCue,
                 combatSpeedMultiplier = persistedCombatSpeedMultiplier,
                 combatLog = blackTigerLog + listOf(
                     "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label})$debuffBanner • $deployedNames intercepts ${if (enemyUnits.size > 1) "${enemyUnits.size} Giant Foes" else boss.name}!",
@@ -1282,6 +1284,8 @@ class CombatViewModel : ViewModel() {
             equippedZordAuras = profile.equippedZordAuras,
             storyDifficulty = mappedStoryDiff,
             knownCodexDiscoveries = profile.codexDiscoveries,
+            customBackdropResId = operation.customBackdropResId,
+            environmentCue = operation.environmentCue,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf(
                 "SPECIAL OPS DEPLOYED! ${operation.codeName} (${difficulty.label}) • Hazard: ${operation.hazardTitle}",
