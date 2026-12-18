@@ -2815,7 +2815,13 @@ object PixelVfxAssetCompositionResolver {
         val id = inst.identity
         val pattern = inst.spec.pattern
         val kind = id.vfxKind
-        val moveName = "${inst.spec.id} ${inst.spec.displayName} ${inst.spec.associatedEventOrAbility}".lowercase()
+        val moveName = "${id.abilityName.orEmpty()} ${inst.spec.id} ${inst.spec.displayName} ${inst.spec.associatedEventOrAbility}".lowercase()
+        val isClassicDragonKickFlurry =
+            !isMetallicMode &&
+                id.unitId == "mmpr_green" &&
+                id.suitFormId.isNullOrBlank() &&
+                (moveName.contains("dragon kick flurry") || moveName.contains("dragon_kick_flurry")) &&
+                (kind == VfxKind.MELEE || kind == VfxKind.PHYSICAL || kind == null)
         val layers = mutableListOf<PixelVfxCompositeLayerSpec>()
         val scale = if (isMetallicMode) 1.16f else 1.0f
         val modeTag = if (isMetallicMode) "metallic" else "base"
@@ -2915,8 +2921,9 @@ object PixelVfxAssetCompositionResolver {
             }
 
             // 2. DRAGON DAGGER MELODY (Musical Sparkles at Dagger + Green Particles Drifting Down Before Sleep Applies)
-            moveName.contains("melody") || moveName.contains("flute") ||
-                inst.spec.statusGlyph == com.example.combat.vfx.VfxStatusGlyph.SLEEP_Z_MOTES -> {
+            (moveName.contains("melody") ||
+                (moveName.contains("flute") && !(kind == VfxKind.WEAPON_ABILITY && moveName.contains("ambush"))) ||
+                inst.spec.statusGlyph == com.example.combat.vfx.VfxStatusGlyph.SLEEP_Z_MOTES) -> {
                 moveTag = "dragon_dagger_melody"
                 useHolyLight = isMetallicMode
                 // Bright musical sparkles right at the Dragon Dagger mouthpiece
@@ -3089,6 +3096,82 @@ object PixelVfxAssetCompositionResolver {
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.86f,
                         paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+            }
+
+            // 3B. CLASSIC MMPR GREEN — DRAGON KICK FLURRY (Dedicated Unarmed Martial-Impact Composition)
+            // Strictly unarmed: foot-impact burst + ground shockwave + kinetic sparks + emerald/gold Dragon motes.
+            // Zero sword/dagger slashes, zero weapon-tip sparkle, zero slash scratches, zero tech beams.
+            isClassicDragonKickFlurry -> {
+                moveTag = "dragon_kick_flurry"
+                useFlashCue = true
+                // Ground-directed shockwave ring at target feet synced to kick contact
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_CIRCLE_RING,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.TARGET_FEET,
+                        startProgress = 0.24f,
+                        endProgress = 0.78f,
+                        scaleX = 1.46f,
+                        scaleY = 0.56f,
+                        alpha = 0.90f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.90f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                // Sharp unarmed martial foot-impact burst at target center
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GA_ANIME_IMPACT,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.28f,
+                        endProgress = 0.74f,
+                        scaleX = 1.44f,
+                        scaleY = 1.44f,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.92f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                // Compact kinetic hit-sparks burst (gold Dragon Shield accent)
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.HIT_SPARKS,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.30f,
+                        endProgress = 0.80f,
+                        scaleX = 1.32f,
+                        scaleY = 1.32f,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.86f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                // Subtle emerald Dragon energy motes dissipating after impact
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_FIREFLIES,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.34f,
+                        endProgress = 0.90f,
+                        scaleX = 1.26f,
+                        scaleY = 1.26f,
+                        alpha = 0.88f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.92f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )

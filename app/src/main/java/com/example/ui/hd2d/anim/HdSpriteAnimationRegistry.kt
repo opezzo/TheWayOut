@@ -660,6 +660,7 @@ object HdSpriteAnimationRegistry {
         abilityName: String? = null,
         isBlockingOrParrying: Boolean = false,
         rangerId: String? = null,
+        suitFormId: String? = null,
     ): HdRangerAnimState {
         if (category == RangerAnimCategory.DEFEAT || pose == Hd2dRangerAnimPose.DEFEAT) {
             return HdRangerAnimState.DEFEAT
@@ -671,11 +672,18 @@ object HdSpriteAnimationRegistry {
             return HdRangerAnimState.MODE_TRANSFORM
         }
         val lowerName = abilityName?.lowercase().orEmpty()
+        val isClassicMmprGreen = rangerId == "mmpr_green" && suitFormId.isNullOrBlank()
+        val isClassicMmprGreenOffensiveCounterChord =
+            isClassicMmprGreen &&
+                !isBlockingOrParrying &&
+                category != RangerAnimCategory.DEFENSIVE_REACTION &&
+                pose != Hd2dRangerAnimPose.ATTACK_SUPPORT &&
+                lowerName.contains("counter-chord")
         if (isBlockingOrParrying ||
             category == RangerAnimCategory.DEFENSIVE_REACTION ||
             pose == Hd2dRangerAnimPose.ATTACK_SUPPORT ||
             lowerName.contains("mystic seal") ||
-            lowerName.contains("counter-chord") ||
+            (lowerName.contains("counter-chord") && !isClassicMmprGreenOffensiveCounterChord) ||
             lowerName.contains("matrix shield") ||
             lowerName.contains("containment shield") ||
             lowerName.contains("hermes shield") ||
@@ -717,6 +725,13 @@ object HdSpriteAnimationRegistry {
                         HdRangerAnimState.UNIQUE_ABILITY // Blaster Mode ranged cannon volley
                     else -> HdRangerAnimState.BASIC_GRID_ATTACK // Sword Mode horizontal/diagonal knight cleave
                 }
+            }
+            if (isClassicMmprGreen) {
+                return resolveClassicMmprGreenAttackState(
+                    vfxKind = vfxKind,
+                    lowerName = lowerName,
+                    category = category,
+                )
             }
             if (rangerId == "mmpr_green") {
                 return when {
@@ -835,11 +850,60 @@ object HdSpriteAnimationRegistry {
         if (category == RangerAnimCategory.MOVEMENT ||
             category == RangerAnimCategory.SELECTION ||
             isActing ||
-            inCombat
+            inCombat ||
+            isClassicMmprGreen
         ) {
             return HdRangerAnimState.BATTLE_IDLE
         }
         return HdRangerAnimState.STANDARD_IDLE
+    }
+
+    /**
+     * Explicit, prioritized action-routing table for Classic MMPR Green (`mmpr_green`, no suit override).
+     * Eliminates global keyword collisions so:
+     * - Dragon Kick Flurry (`VfxKind.MELEE`) always routes to [HdRangerAnimState.BASIC_GRID_ATTACK] (Unarmed Kick).
+     * - Dragon Dagger Melody (`VfxKind.PHYSICAL`) and Emerald Dragon Resonance (`VfxKind.GRID_POWER`) route to
+     *   [HdRangerAnimState.UNIQUE_ABILITY] (never Ultimate).
+     * - Dragon Dagger Counter-Chord and Shadow Flute Ambush (`VfxKind.WEAPON_ABILITY`) route to
+     *   [HdRangerAnimState.WEAPON_ATTACK] (Dragon Dagger, never Block or Unique).
+     * - Mechanized Flute Sonic Saw (`VfxKind.WEAPON_ABILITY`) preserves its existing [HdRangerAnimState.UNIQUE_ABILITY]
+     *   routing as deferred pending a dedicated weapon-specific presentation decision.
+     * - Ultimates (`VfxKind.ULTIMATE`), Team Combos (`VfxKind.COMBO`), and Mode Changes retain canonical states.
+     */
+    private fun resolveClassicMmprGreenAttackState(
+        vfxKind: VfxKind?,
+        lowerName: String,
+        category: RangerAnimCategory,
+    ): HdRangerAnimState = when {
+        vfxKind == VfxKind.COMBO -> HdRangerAnimState.COMBO_SEQUENCE
+        vfxKind == VfxKind.ULTIMATE ||
+            lowerName.contains("symphony finale") ||
+            lowerName.contains("orbital bombardment") ||
+            lowerName.contains("nightmare dragon resonance") -> HdRangerAnimState.ULTIMATE_ABILITY
+        // Deferred weapon-specific decision: preserve Mechanized Flute Sonic Saw's existing UNIQUE_ABILITY routing.
+        lowerName.contains("mechanized flute sonic saw") -> HdRangerAnimState.UNIQUE_ABILITY
+        // Unarmed martial move: Dragon Kick Flurry (emits VfxKind.MELEE in live CombatViewModel).
+        lowerName.contains("dragon kick flurry") -> HdRangerAnimState.BASIC_GRID_ATTACK
+        // Offensive weapon abilities: Dragon Dagger Counter-Chord & Shadow Flute Ambush.
+        lowerName.contains("dragon dagger counter-chord") ||
+            lowerName.contains("shadow flute ambush") -> HdRangerAnimState.WEAPON_ATTACK
+        // Signature / Grid Power moves: Dragon Dagger Melody & Emerald Dragon Resonance.
+        lowerName.contains("dragon dagger melody") ||
+            lowerName.contains("emerald dragon resonance") -> HdRangerAnimState.UNIQUE_ABILITY
+        vfxKind == VfxKind.GRID_POWER ||
+            vfxKind == VfxKind.SPECIAL ||
+            category == RangerAnimCategory.SIGNATURE_ATTACK ||
+            lowerName.contains("melody") ||
+            lowerName.contains("flute") ||
+            lowerName.contains("flare") -> HdRangerAnimState.UNIQUE_ABILITY
+        vfxKind == VfxKind.WEAPON_ABILITY ||
+            category == RangerAnimCategory.WEAPON_ATTACK ||
+            lowerName.contains("dagger") -> HdRangerAnimState.WEAPON_ATTACK
+        vfxKind == VfxKind.MELEE ||
+            vfxKind == VfxKind.PHYSICAL ||
+            lowerName.contains("kick") ||
+            lowerName.contains("flurry") -> HdRangerAnimState.BASIC_GRID_ATTACK
+        else -> HdRangerAnimState.BASIC_GRID_ATTACK
     }
 
     /**

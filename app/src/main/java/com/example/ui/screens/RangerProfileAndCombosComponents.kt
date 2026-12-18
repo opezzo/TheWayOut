@@ -101,18 +101,42 @@ internal val SHOWCASE_ANIMATION_CATEGORIES: List<RangerAnimCategory> = listOf(
     RangerAnimCategory.DEFEAT,
 )
 
+/**
+ * Returns the Profile Sprite Showcase category list for a Ranger.
+ * For Classic MMPR Green (`mmpr_green` without a suit form override), omits [RangerAnimCategory.MOVEMENT]
+ * and [RangerAnimCategory.SELECTION] because all three resolve to the exact same approved
+ * [com.example.ui.hd2d.anim.HdRangerAnimState.BATTLE_IDLE] sequence. Metallic Green and all other
+ * Rangers preserve [SHOWCASE_ANIMATION_CATEGORIES] unchanged.
+ */
+internal fun showcaseAnimationCategoriesFor(
+    rangerId: String,
+    suitFormId: String?,
+): List<RangerAnimCategory> {
+    if (rangerId == "mmpr_green" && suitFormId.isNullOrBlank()) {
+        return SHOWCASE_ANIMATION_CATEGORIES.filterNot {
+            it == RangerAnimCategory.MOVEMENT || it == RangerAnimCategory.SELECTION
+        }
+    }
+    return SHOWCASE_ANIMATION_CATEGORIES
+}
+
 @Composable
 internal fun RangerProfileBiographyAndShowcaseBlade(
     def: RangerDef,
     suitFormId: String?,
+    equippedAlternateWeaponId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val bio = remember(def.id) { RangerBiographyCatalog.biographyFor(def) }
-    var animIndex by remember(def.id) { mutableIntStateOf(0) }
-    var playNonce by remember(def.id) { mutableIntStateOf(0) }
+    val showcaseCategories = remember(def.id, suitFormId) {
+        showcaseAnimationCategoriesFor(def.id, suitFormId)
+    }
+    var animIndex by remember(def.id, suitFormId) { mutableIntStateOf(0) }
+    var playNonce by remember(def.id, suitFormId) { mutableIntStateOf(0) }
     var screenshotViewerOpen by remember(def.id) { mutableStateOf(false) }
 
-    val selectedAnim = SHOWCASE_ANIMATION_CATEGORIES[animIndex.coerceIn(0, SHOWCASE_ANIMATION_CATEGORIES.lastIndex)]
+    val safeIndex = animIndex.coerceIn(0, showcaseCategories.lastIndex)
+    val selectedAnim = showcaseCategories[safeIndex]
 
     Column(
         modifier = modifier,
@@ -221,6 +245,7 @@ internal fun RangerProfileBiographyAndShowcaseBlade(
                             suitFormId = suitFormId,
                             animCategory = selectedAnim,
                             interactiveTapFlourish = false,
+                            equippedAlternateWeaponId = equippedAlternateWeaponId,
                             modifier = Modifier
                                 .size(196.dp)
                                 .testTag("profile_showcase_sprite_${def.id}"),
@@ -236,7 +261,7 @@ internal fun RangerProfileBiographyAndShowcaseBlade(
                 ) {
                     Surface(
                         onClick = {
-                            animIndex = if (animIndex <= 0) SHOWCASE_ANIMATION_CATEGORIES.lastIndex else animIndex - 1
+                            animIndex = if (safeIndex <= 0) showcaseCategories.lastIndex else safeIndex - 1
                             playNonce++
                         },
                         color = CommandDeck,
@@ -278,7 +303,7 @@ internal fun RangerProfileBiographyAndShowcaseBlade(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "${selectedAnim.displayLabel.uppercase()} (${animIndex + 1}/${SHOWCASE_ANIMATION_CATEGORIES.size})",
+                                text = "${selectedAnim.displayLabel.uppercase()} (${safeIndex + 1}/${showcaseCategories.size})",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary,
@@ -290,7 +315,7 @@ internal fun RangerProfileBiographyAndShowcaseBlade(
 
                     Surface(
                         onClick = {
-                            animIndex = (animIndex + 1) % SHOWCASE_ANIMATION_CATEGORIES.size
+                            animIndex = (safeIndex + 1) % showcaseCategories.size
                             playNonce++
                         },
                         color = CommandDeck,
@@ -316,8 +341,8 @@ internal fun RangerProfileBiographyAndShowcaseBlade(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    SHOWCASE_ANIMATION_CATEGORIES.forEachIndexed { idx, cat ->
-                        val isSelected = idx == animIndex
+                    showcaseCategories.forEachIndexed { idx, cat ->
+                        val isSelected = idx == safeIndex
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -396,7 +421,9 @@ internal fun RangerProfileBiographyAndShowcaseBlade(
         CleanScreenshotShowcaseDialog(
             def = def,
             suitFormId = suitFormId,
-            initialAnimIndex = animIndex,
+            equippedAlternateWeaponId = equippedAlternateWeaponId,
+            showcaseCategories = showcaseCategories,
+            initialAnimIndex = safeIndex,
             onDismiss = { finalIdx ->
                 animIndex = finalIdx
                 screenshotViewerOpen = false
@@ -436,23 +463,26 @@ private fun BiographyFactRow(
 private fun CleanScreenshotShowcaseDialog(
     def: RangerDef,
     suitFormId: String?,
+    equippedAlternateWeaponId: String?,
+    showcaseCategories: List<RangerAnimCategory>,
     initialAnimIndex: Int,
     onDismiss: (Int) -> Unit,
 ) {
-    var animIdx by remember { mutableIntStateOf(initialAnimIndex) }
+    var animIdx by remember(def.id, suitFormId) { mutableIntStateOf(initialAnimIndex.coerceIn(0, showcaseCategories.lastIndex)) }
     var playNonce by remember { mutableIntStateOf(0) }
     var hideChrome by remember { mutableStateOf(false) }
-    val anim = SHOWCASE_ANIMATION_CATEGORIES[animIdx.coerceIn(0, SHOWCASE_ANIMATION_CATEGORIES.lastIndex)]
+    val safeIdx = animIdx.coerceIn(0, showcaseCategories.lastIndex)
+    val anim = showcaseCategories[safeIdx]
 
     Dialog(
-        onDismissRequest = { onDismiss(animIdx) },
+        onDismissRequest = { onDismiss(safeIdx) },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         BackHandler {
             if (hideChrome) {
                 hideChrome = false
             } else {
-                onDismiss(animIdx)
+                onDismiss(safeIdx)
             }
         }
         Box(
@@ -484,6 +514,7 @@ private fun CleanScreenshotShowcaseDialog(
                         suitFormId = suitFormId,
                         animCategory = anim,
                         interactiveTapFlourish = false,
+                        equippedAlternateWeaponId = equippedAlternateWeaponId,
                         modifier = Modifier
                             .size(310.dp)
                             .testTag("profile_screenshot_sprite_${def.id}"),
@@ -526,7 +557,7 @@ private fun CleanScreenshotShowcaseDialog(
                     }
 
                     Surface(
-                        onClick = { onDismiss(animIdx) },
+                        onClick = { onDismiss(safeIdx) },
                         color = ObsidianVoid.copy(alpha = 0.85f),
                         border = BorderStroke(1.dp, MorphinGold),
                         shape = RoundedCornerShape(10.dp),
@@ -554,7 +585,7 @@ private fun CleanScreenshotShowcaseDialog(
                 ) {
                     Surface(
                         onClick = {
-                            animIdx = if (animIdx <= 0) SHOWCASE_ANIMATION_CATEGORIES.lastIndex else animIdx - 1
+                            animIdx = if (safeIdx <= 0) showcaseCategories.lastIndex else safeIdx - 1
                             playNonce++
                         },
                         color = ObsidianVoid.copy(alpha = 0.85f),
@@ -595,7 +626,7 @@ private fun CleanScreenshotShowcaseDialog(
 
                     Surface(
                         onClick = {
-                            animIdx = (animIdx + 1) % SHOWCASE_ANIMATION_CATEGORIES.size
+                            animIdx = (safeIdx + 1) % showcaseCategories.size
                             playNonce++
                         },
                         color = ObsidianVoid.copy(alpha = 0.85f),

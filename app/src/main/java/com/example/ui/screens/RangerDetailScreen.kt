@@ -607,6 +607,7 @@ fun RangerDetailScreen(
                         RangerProfileBiographyAndShowcaseBlade(
                             def = def,
                             suitFormId = equippedSuit?.id,
+                            equippedAlternateWeaponId = equippedAlternateWeaponId.ifBlank { null },
                         )
                     }
                 }

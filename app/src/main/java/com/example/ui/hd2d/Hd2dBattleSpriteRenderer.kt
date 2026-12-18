@@ -153,6 +153,7 @@ internal fun resolveRangerBattleRenderPlan(
         abilityName = abilityName,
         isBlockingOrParrying = isBlockingOrParrying,
         rangerId = rangerId,
+        suitFormId = suitFormId,
     )
     val hdSequence = hdStateKeyOverride
         ?.takeIf { it.isNotBlank() }
@@ -741,6 +742,7 @@ fun Hd2dRangerSpritePreview(
             isHit = animCategory == RangerAnimCategory.DAMAGE_REACTION,
             isBlockingOrParrying = animCategory == RangerAnimCategory.DEFENSIVE_REACTION,
             rangerId = rangerId,
+            suitFormId = suitFormId,
         )
         if (hdPkg != null) {
             hdPkg.sequenceFor(mappedState).totalDurationMs.coerceIn(550, 2200)
@@ -809,20 +811,11 @@ fun Hd2dRangerSpritePreview(
             indication = null,
             onClick = {
                 scope.launch {
-                    val cycle = buildList {
-                        add(HdRangerAnimState.BASIC_GRID_ATTACK)
-                        add(HdRangerAnimState.WEAPON_ATTACK)
-                        add(HdRangerAnimState.UNIQUE_ABILITY)
-                        add(HdRangerAnimState.ULTIMATE_ABILITY)
-                        add(HdRangerAnimState.BLOCK_REACTION)
-                        add(HdRangerAnimState.COMBO_SEQUENCE)
-                        if (hasModeChange) {
-                            add(HdRangerAnimState.MODE_TRANSFORM)
-                        }
-                        add(HdRangerAnimState.ENTRANCE)
-                        add(HdRangerAnimState.ROLL_CALL)
-                        add(HdRangerAnimState.VICTORY)
-                    }
+                    val cycle = previewTapFlourishStates(
+                        rangerId = rangerId,
+                        suitFormId = suitFormId,
+                        hasModeChange = hasModeChange,
+                    )
                     val chosenState = cycle[flourishCycleIdx % cycle.size]
                     flourishCycleIdx++
                     activeFlourishHdState = chosenState
@@ -917,3 +910,38 @@ fun Hd2dRangerSpritePreview(
         )
     }
 }
+
+/**
+ * Authoritative tap-to-flourish cycle for [Hd2dRangerSpritePreview].
+ * For Classic MMPR Green (`mmpr_green` without a suit form override), limits hero-banner tap
+ * flourishes strictly to approved Phase 3C illustrated attack states so tapping the banner never
+ * falls back to unsupported legacy animation sheets. Metallic Green and all other Rangers retain
+ * their full existing cycle.
+ */
+internal fun previewTapFlourishStates(
+    rangerId: String,
+    suitFormId: String?,
+    hasModeChange: Boolean,
+): List<HdRangerAnimState> {
+    if (rangerId == "mmpr_green" && suitFormId.isNullOrBlank()) {
+        return listOf(
+            HdRangerAnimState.BASIC_GRID_ATTACK,
+            HdRangerAnimState.WEAPON_ATTACK,
+        )
+    }
+    return buildList {
+        add(HdRangerAnimState.BASIC_GRID_ATTACK)
+        add(HdRangerAnimState.WEAPON_ATTACK)
+        add(HdRangerAnimState.UNIQUE_ABILITY)
+        add(HdRangerAnimState.ULTIMATE_ABILITY)
+        add(HdRangerAnimState.BLOCK_REACTION)
+        add(HdRangerAnimState.COMBO_SEQUENCE)
+        if (hasModeChange) {
+            add(HdRangerAnimState.MODE_TRANSFORM)
+        }
+        add(HdRangerAnimState.ENTRANCE)
+        add(HdRangerAnimState.ROLL_CALL)
+        add(HdRangerAnimState.VICTORY)
+    }
+}
+

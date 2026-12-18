@@ -3370,10 +3370,109 @@ object HdPixelVfxCanvasRenderer {
     }
 
     /**
+     * Resolves the canonical [com.example.ui.hd2d.anim.HdRangerAnimState] for a live VFX instance
+     * by delegating to [com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState] with
+     * the caster's `rangerId`, `suitFormId`, `vfxKind`, and `abilityName` — ensuring VFX anchor
+     * sampling always agrees with live sprite playback.
+     */
+    internal fun resolveCanonicalRangerAnimStateForVfx(
+        inst: ActiveVfxInstance,
+    ): com.example.ui.hd2d.anim.HdRangerAnimState {
+        val id = inst.identity
+        val pattern = inst.spec.pattern
+        val abilityName = id.abilityName
+            ?.takeIf { it.isNotBlank() }
+            ?: inst.spec.associatedEventOrAbility.takeIf { it.isNotBlank() }
+            ?: inst.spec.displayName.takeIf { it.isNotBlank() }
+
+        if (pattern == VfxRenderPattern.VICTORY_CELEBRATION_BURST) {
+            return com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState(
+                category = com.example.ui.hd2d.RangerAnimCategory.VICTORY,
+                pose = com.example.ui.hd2d.Hd2dRangerAnimPose.VICTORY,
+                isActing = false,
+                isAttacking = false,
+                isHit = false,
+                inCombat = true,
+                vfxKind = id.vfxKind,
+                abilityName = abilityName,
+                rangerId = id.unitId,
+                suitFormId = id.suitFormId,
+            )
+        }
+        if (pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
+            pattern == VfxRenderPattern.SHIELD_IMPACT_RIPPLE
+        ) {
+            return com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState(
+                category = com.example.ui.hd2d.RangerAnimCategory.DEFENSIVE_REACTION,
+                pose = com.example.ui.hd2d.Hd2dRangerAnimPose.ATTACK_SUPPORT,
+                isActing = false,
+                isAttacking = false,
+                isHit = false,
+                inCombat = true,
+                vfxKind = id.vfxKind,
+                abilityName = abilityName,
+                isBlockingOrParrying = true,
+                rangerId = id.unitId,
+                suitFormId = id.suitFormId,
+            )
+        }
+        val effectiveVfxKind = when {
+            id.vfxKind == com.example.combat.VfxKind.MODE_CHANGE ||
+                pattern == VfxRenderPattern.POWER_ACTIVATION_PILLAR -> com.example.combat.VfxKind.MODE_CHANGE
+            id.vfxKind == com.example.combat.VfxKind.COMBO ||
+                id.comboStyle != null -> com.example.combat.VfxKind.COMBO
+            id.vfxKind == com.example.combat.VfxKind.ULTIMATE ||
+                pattern == VfxRenderPattern.ULTIMATE_FINISHER_NOVA -> com.example.combat.VfxKind.ULTIMATE
+            id.vfxKind != null -> id.vfxKind
+            pattern == VfxRenderPattern.ELEMENTAL_SIGNATURE_BURST ||
+                pattern == VfxRenderPattern.ENERGY_BLAST_BOLT ||
+                pattern == VfxRenderPattern.ENERGY_BEAM_CANNON ||
+                pattern == VfxRenderPattern.ENERGY_SPHERE_DETONATION ||
+                pattern == VfxRenderPattern.ENERGY_WAVE_SWEEP ||
+                pattern == VfxRenderPattern.GRID_POWER_SURGE -> com.example.combat.VfxKind.SPECIAL
+            pattern == VfxRenderPattern.SWORD_ARC_SLASH ||
+                pattern == VfxRenderPattern.AXE_HEAVY_CLEAVE ||
+                pattern == VfxRenderPattern.STAFF_SHOCK_SWING ||
+                pattern == VfxRenderPattern.WEAPON_ATTACHED_TRAIL -> com.example.combat.VfxKind.WEAPON_ABILITY
+            else -> null
+        }
+        val category = when (effectiveVfxKind) {
+            com.example.combat.VfxKind.WEAPON_ABILITY -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
+            com.example.combat.VfxKind.SPECIAL,
+            com.example.combat.VfxKind.ULTIMATE,
+            com.example.combat.VfxKind.COMBO,
+            -> com.example.ui.hd2d.RangerAnimCategory.SIGNATURE_ATTACK
+            else -> com.example.ui.hd2d.RangerAnimCategory.BASIC_ATTACK
+        }
+        val pose = when (effectiveVfxKind) {
+            com.example.combat.VfxKind.SPECIAL,
+            com.example.combat.VfxKind.GRID_POWER,
+            com.example.combat.VfxKind.WEAPON_ABILITY,
+            com.example.combat.VfxKind.ULTIMATE,
+            com.example.combat.VfxKind.COMBO,
+            -> com.example.ui.hd2d.Hd2dRangerAnimPose.ATTACK_SPECIAL
+            com.example.combat.VfxKind.PHYSICAL -> com.example.ui.hd2d.Hd2dRangerAnimPose.ATTACK_RANGED
+            else -> com.example.ui.hd2d.Hd2dRangerAnimPose.ATTACK_MELEE
+        }
+        return com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState(
+            category = category,
+            pose = pose,
+            isActing = true,
+            isAttacking = true,
+            isHit = false,
+            inCombat = true,
+            vfxKind = effectiveVfxKind,
+            abilityName = abilityName,
+            rangerId = id.unitId,
+            suitFormId = id.suitFormId,
+        )
+    }
+
+    /**
      * Resolves the live battlefield VFX emission point (weapon tip, casting hand, or shield guard)
      * directly from the caster's active HD sprite-sheet animation frame ([com.example.ui.hd2d.anim.HdAnimFrameMeta]),
-     * eliminating hardcoded static offsets when character poses move dynamically across windup,
-     * contact, follow-through, and recovery frames.
+     * using canonical [com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState] routing and
+     * authored `durationMs`-weighted frame sampling via [com.example.ui.hd2d.anim.HdSpriteAnimController.sampleNormalized].
      *
      * Gracefully falls back to the default directional weapon-tip offset for units without an HD package.
      */
@@ -3387,39 +3486,7 @@ object HdPixelVfxCanvasRenderer {
         stageWidth: Float,
         stageHeight: Float,
     ): Offset {
-        val animState = when {
-            inst.identity.vfxKind == com.example.combat.VfxKind.MODE_CHANGE ||
-                inst.spec.pattern == VfxRenderPattern.POWER_ACTIVATION_PILLAR ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.MODE_TRANSFORM
-            inst.spec.pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
-                inst.spec.pattern == VfxRenderPattern.SHIELD_IMPACT_RIPPLE ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.BLOCK_REACTION
-            inst.spec.pattern == VfxRenderPattern.VICTORY_CELEBRATION_BURST ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.VICTORY
-            inst.identity.vfxKind == com.example.combat.VfxKind.COMBO ||
-                inst.identity.comboStyle != null ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.COMBO_SEQUENCE
-            inst.identity.vfxKind == com.example.combat.VfxKind.ULTIMATE ||
-                inst.spec.pattern == VfxRenderPattern.ULTIMATE_FINISHER_NOVA ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.ULTIMATE_ABILITY
-            inst.identity.vfxKind == com.example.combat.VfxKind.SPECIAL ||
-                inst.identity.vfxKind == com.example.combat.VfxKind.GRID_POWER ||
-                inst.spec.pattern == VfxRenderPattern.ELEMENTAL_SIGNATURE_BURST ||
-                inst.spec.pattern == VfxRenderPattern.ENERGY_BLAST_BOLT ||
-                inst.spec.pattern == VfxRenderPattern.ENERGY_BEAM_CANNON ||
-                inst.spec.pattern == VfxRenderPattern.ENERGY_SPHERE_DETONATION ||
-                inst.spec.pattern == VfxRenderPattern.ENERGY_WAVE_SWEEP ||
-                inst.spec.pattern == VfxRenderPattern.GRID_POWER_SURGE ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.UNIQUE_ABILITY
-            inst.identity.vfxKind == com.example.combat.VfxKind.WEAPON_ABILITY ||
-                inst.spec.pattern == VfxRenderPattern.SWORD_ARC_SLASH ||
-                inst.spec.pattern == VfxRenderPattern.AXE_HEAVY_CLEAVE ||
-                inst.spec.pattern == VfxRenderPattern.STAFF_SHOCK_SWING ||
-                inst.spec.pattern == VfxRenderPattern.WEAPON_ATTACHED_TRAIL ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.WEAPON_ATTACK
-            else ->
-                com.example.ui.hd2d.anim.HdRangerAnimState.BASIC_GRID_ATTACK
-        }
+        val animState = resolveCanonicalRangerAnimStateForVfx(inst)
         val spritePhase = when (animState) {
             com.example.ui.hd2d.anim.HdRangerAnimState.MODE_TRANSFORM,
             com.example.ui.hd2d.anim.HdRangerAnimState.BLOCK_REACTION,
@@ -3435,10 +3502,9 @@ object HdPixelVfxCanvasRenderer {
         if (pkg != null) {
             val seq = pkg.sequenceFor(animState)
             if (seq.frames.isNotEmpty()) {
-                val frameIdx = (spritePhase * seq.frames.size)
-                    .toInt()
-                    .coerceIn(0, seq.frames.lastIndex)
-                val frameMeta = seq.frames[frameIdx]
+                val frameMeta = com.example.ui.hd2d.anim.HdSpriteAnimController
+                    .sampleNormalized(seq, spritePhase)
+                    .frameMeta
                 val cellSpanPx = metrics.baseUnitSpanPx * 0.72f * casterScale
                 val dx = facingSign * (frameMeta.vfxAnchorX - pkg.pivot.normalizedX) * cellSpanPx
                 val dy = (frameMeta.vfxAnchorY - 0.56f) * cellSpanPx

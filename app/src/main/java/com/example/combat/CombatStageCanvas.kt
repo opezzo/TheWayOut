@@ -1358,6 +1358,7 @@ fun CombatStageCanvas(
                             vfxKind = if (isAttacking) vfx.kind else null,
                             abilityName = if (isAttacking) (vfx.abilityName ?: vfx.bannerTitle) else null,
                             rangerId = unit.id,
+                            suitFormId = unit.suitFormId,
                         )
                     } else {
                         null
@@ -1381,6 +1382,7 @@ fun CombatStageCanvas(
                             vfxKind = vfx.kind,
                             abilityName = vfx.abilityName ?: vfx.bannerTitle,
                             rangerId = unit.id,
+                            suitFormId = unit.suitFormId,
                         ).stateKey
                     } else {
                         null

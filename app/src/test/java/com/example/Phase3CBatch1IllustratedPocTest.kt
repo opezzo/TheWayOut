@@ -262,23 +262,8 @@ class Phase3CBatch1IllustratedPocTest {
         assertEquals(HdRangerAnimState.BATTLE_IDLE, greenIdleState)
         assertEquals("hd_anim_poc_mmpr_green_battle_idle", greenPkg.sequenceFor(greenIdleState).atlas.resourceName)
 
-        // 2. Classic MMPR Green Move 0 ("Dragon Kick Flurry", VfxKind.PHYSICAL) -> Unarmed Kick (illustrated)
+        // 2. Classic MMPR Green Move 0 ("Dragon Kick Flurry", live emitted VfxKind.MELEE) -> Unarmed Kick (illustrated)
         val kickState = HdSpriteAnimationRegistry.resolveRangerState(
-            category = RangerAnimCategory.BASIC_ATTACK,
-            pose = Hd2dRangerAnimPose.ATTACK_RANGED,
-            isActing = true,
-            isAttacking = true,
-            isHit = false,
-            inCombat = true,
-            vfxKind = VfxKind.PHYSICAL,
-            abilityName = "Dragon Kick Flurry",
-            rangerId = "mmpr_green",
-        )
-        assertEquals(HdRangerAnimState.BASIC_GRID_ATTACK, kickState)
-        assertEquals("hd_anim_poc_mmpr_green_unarmed_kick_attack", greenPkg.sequenceFor(kickState).atlas.resourceName)
-
-        // 3. Classic MMPR Green Move 1 ("Dragon Dagger Melody", VfxKind.MELEE) & Weapon Ability -> Dragon Dagger Attack (illustrated)
-        val daggerMelodyState = HdSpriteAnimationRegistry.resolveRangerState(
             category = RangerAnimCategory.BASIC_ATTACK,
             pose = Hd2dRangerAnimPose.ATTACK_MELEE,
             isActing = true,
@@ -286,12 +271,27 @@ class Phase3CBatch1IllustratedPocTest {
             isHit = false,
             inCombat = true,
             vfxKind = VfxKind.MELEE,
+            abilityName = "Dragon Kick Flurry",
+            rangerId = "mmpr_green",
+        )
+        assertEquals(HdRangerAnimState.BASIC_GRID_ATTACK, kickState)
+        assertEquals("hd_anim_poc_mmpr_green_unarmed_kick_attack", greenPkg.sequenceFor(kickState).atlas.resourceName)
+
+        // 3. Classic MMPR Green Move 1 ("Dragon Dagger Melody", live emitted VfxKind.PHYSICAL) -> Unique Ability
+        val daggerMelodyState = HdSpriteAnimationRegistry.resolveRangerState(
+            category = RangerAnimCategory.BASIC_ATTACK,
+            pose = Hd2dRangerAnimPose.ATTACK_RANGED,
+            isActing = true,
+            isAttacking = true,
+            isHit = false,
+            inCombat = true,
+            vfxKind = VfxKind.PHYSICAL,
             abilityName = "Dragon Dagger Melody",
             rangerId = "mmpr_green",
         )
-        assertEquals(HdRangerAnimState.WEAPON_ATTACK, daggerMelodyState)
-        assertEquals("hd_anim_poc_mmpr_green_dragon_dagger_attack", greenPkg.sequenceFor(daggerMelodyState).atlas.resourceName)
+        assertEquals(HdRangerAnimState.UNIQUE_ABILITY, daggerMelodyState)
 
+        // 3b. Classic MMPR Green offensive weapon abilities -> Dragon Dagger Attack (illustrated)
         val weaponAbilityState = HdSpriteAnimationRegistry.resolveRangerState(
             category = RangerAnimCategory.WEAPON_ATTACK,
             pose = Hd2dRangerAnimPose.ATTACK_SPECIAL,
@@ -300,15 +300,16 @@ class Phase3CBatch1IllustratedPocTest {
             isHit = false,
             inCombat = true,
             vfxKind = VfxKind.WEAPON_ABILITY,
-            abilityName = "Machine Dragon Dagger",
+            abilityName = "Dragon Dagger Counter-Chord",
             rangerId = "mmpr_green",
         )
         assertEquals(HdRangerAnimState.WEAPON_ATTACK, weaponAbilityState)
+        assertEquals("hd_anim_poc_mmpr_green_dragon_dagger_attack", greenPkg.sequenceFor(weaponAbilityState).atlas.resourceName)
 
-        // 4. Post-attack recovery window (0.78f..<1.0f) plays ATTACK_RECOVERY, then clears cleanly at >=1.0f
+        // 4. Post-attack recovery window (0.78f..<1.0f) plays ATTACK_RECOVERY after WEAPON_ATTACK, then clears cleanly at >=1.0f
         val activeRecoveryKey = HdSpriteAnimationRegistry.resolvePostAttackRecoveryStateKey(
             pkg = greenPkg,
-            completedAttackStateKey = daggerMelodyState.stateKey,
+            completedAttackStateKey = weaponAbilityState.stateKey,
             isAttacker = true,
             isAttacking = false,
             isHit = false,
@@ -348,7 +349,7 @@ class Phase3CBatch1IllustratedPocTest {
         assertNull(
             HdSpriteAnimationRegistry.resolvePostAttackRecoveryStateKey(
                 pkg = greenPkg,
-                completedAttackStateKey = daggerMelodyState.stateKey,
+                completedAttackStateKey = weaponAbilityState.stateKey,
                 isAttacker = true,
                 isAttacking = false,
                 isHit = false,

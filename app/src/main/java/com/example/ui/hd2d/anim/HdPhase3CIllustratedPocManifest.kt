@@ -124,28 +124,35 @@ object HdPhase3CIllustratedPocManifest {
         ),
         nominalFps = 12.0f,
         frames = listOf(
-            HdAnimFrameMeta(frameIndex = 0, durationMs = 65),
-            HdAnimFrameMeta(frameIndex = 1, durationMs = 75),
-            HdAnimFrameMeta(frameIndex = 2, durationMs = 115),
+            // F0: Dagger held upright on left — blade tip (41, 50)
+            HdAnimFrameMeta(frameIndex = 0, durationMs = 65, vfxAnchorX = 0.16f, vfxAnchorY = 0.20f),
+            // F1: Dagger drawn diagonally across chest — blade tip (159, 175)
+            HdAnimFrameMeta(frameIndex = 1, durationMs = 75, vfxAnchorX = 0.62f, vfxAnchorY = 0.68f),
+            // F2: Overhead windup behind shoulder — blade tip (30, 105)
+            HdAnimFrameMeta(frameIndex = 2, durationMs = 115, vfxAnchorX = 0.12f, vfxAnchorY = 0.41f),
+            // F3: Full forward dagger thrust impact peak — blade tip (244, 117)
             HdAnimFrameMeta(
                 frameIndex = 3,
                 durationMs = 95,
                 vfxCue = HdVfxCueType.RANGER_WEAPON_SLASH,
-                vfxAnchorX = 0.84f,
-                vfxAnchorY = 0.56f,
+                vfxAnchorX = 0.95f,
+                vfxAnchorY = 0.46f,
                 vfxIntensity = 1.0f,
                 isImpactFrame = true,
             ),
+            // F4: Sweeping low follow-through — blade tip (96, 203)
             HdAnimFrameMeta(
                 frameIndex = 4,
                 durationMs = 85,
                 vfxCue = HdVfxCueType.RANGER_IMPACT_FLASH,
-                vfxAnchorX = 0.72f,
-                vfxAnchorY = 0.72f,
+                vfxAnchorX = 0.38f,
+                vfxAnchorY = 0.79f,
                 vfxIntensity = 0.65f,
             ),
-            HdAnimFrameMeta(frameIndex = 5, durationMs = 80),
-            HdAnimFrameMeta(frameIndex = 6, durationMs = 75),
+            // F5: Low-left recovery draw — blade tip (35, 206)
+            HdAnimFrameMeta(frameIndex = 5, durationMs = 80, vfxAnchorX = 0.14f, vfxAnchorY = 0.80f),
+            // F6: Horizontal recovery settle — blade tip (11, 178)
+            HdAnimFrameMeta(frameIndex = 6, durationMs = 75, vfxAnchorX = 0.05f, vfxAnchorY = 0.70f),
         ),
         looping = false,
         nextStateKey = STATE_KEY_ATTACK_RECOVERY,
