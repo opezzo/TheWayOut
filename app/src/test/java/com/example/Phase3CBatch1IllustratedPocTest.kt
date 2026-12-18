@@ -10,6 +10,7 @@ import com.example.ui.hd2d.anim.HdPocArtisticApprovalStatus
 import com.example.ui.hd2d.anim.HdRangerAnimState
 import com.example.ui.hd2d.anim.HdSpriteAnimController
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
+import com.example.ui.hd2d.anim.HdVfxCueType
 import com.example.ui.hd2d.anim.HdZordAnimState
 import com.example.ui.hd2d.resolveRangerBattleRenderPlan
 import org.junit.Assert.assertEquals
@@ -497,5 +498,51 @@ class Phase3CBatch1IllustratedPocTest {
         assertEquals("dcdddb4a2d1972d99c8654679defeb2e", md5Hex(drawableFile("hd_anim_zord_dragonzord_battle_stance")))
         assertEquals("4ab9cf539b2c9a2f5f7b6772be2cebbd", md5Hex(drawableFile("hd_anim_zord_dragonzord_drill_attack")))
         assertEquals("f448a3f3b1b457c71606e5d59d4c6c44", md5Hex(drawableFile("hd_anim_zord_dragonzord_hit")))
+    }
+
+    @Test
+    fun classicMmprGreenUnarmedKickHasMovingFootAnchoredVfxTrajectoryAndPreservesCues() {
+        val kickSeq = HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(HdRangerAnimState.BASIC_GRID_ATTACK)
+        assertEquals(7, kickSeq.frameCount)
+        assertEquals(7, kickSeq.frames.size)
+
+        val expectedAnchors = listOf(
+            0.70f to 0.85f, // F0: planted ready stance
+            0.69f to 0.86f, // F1: coil / weight shift
+            0.69f to 0.74f, // F2: chambered knee lift
+            0.86f to 0.50f, // F3: full extended kick impact
+            0.84f to 0.47f, // F4: elevated follow-through
+            0.63f to 0.79f, // F5: retracting chamber
+            0.69f to 0.85f, // F6: planted recovery
+        )
+        kickSeq.frames.forEachIndexed { idx, frame ->
+            val (expX, expY) = expectedAnchors[idx]
+            assertEquals("Frame $idx vfxAnchorX mismatch", expX, frame.vfxAnchorX, 0.001f)
+            assertEquals("Frame $idx vfxAnchorY mismatch", expY, frame.vfxAnchorY, 0.001f)
+        }
+
+        // At least 3 distinct anchor positions (7 distinct foot poses) matching vertical lift & horizontal thrust
+        val distinctAnchors = kickSeq.frames.map { "${it.vfxAnchorX},${it.vfxAnchorY}" }.toSet()
+        assertTrue("Expected >= 3 distinct kicking-foot VFX anchors, got ${distinctAnchors.size}", distinctAnchors.size >= 3)
+        assertEquals(7, distinctAnchors.size)
+        assertTrue("Impact frame F3 must thrust forward of ready stance F0", kickSeq.frames[3].vfxAnchorX > kickSeq.frames[0].vfxAnchorX + 0.10f)
+        assertTrue("Impact frame F3 must rise above chambered knee F2", kickSeq.frames[3].vfxAnchorY < kickSeq.frames[2].vfxAnchorY - 0.15f)
+        assertTrue("Follow-through frame F4 must sit higher than impact peak F3", kickSeq.frames[4].vfxAnchorY < kickSeq.frames[3].vfxAnchorY)
+        assertTrue("Landing frame F6 must return to ground level", kickSeq.frames[6].vfxAnchorY >= 0.84f)
+
+        // Preserve frame 3 impact flash, frame 4 Grid Spark, and zero weapon slash cues
+        assertEquals(HdVfxCueType.RANGER_IMPACT_FLASH, kickSeq.frames[3].vfxCue)
+        assertTrue(kickSeq.frames[3].isImpactFrame)
+        assertEquals(1.0f, kickSeq.frames[3].vfxIntensity, 0.001f)
+
+        assertEquals(HdVfxCueType.RANGER_GRID_SPARK, kickSeq.frames[4].vfxCue)
+        assertFalse(kickSeq.frames[4].isImpactFrame)
+        assertEquals(0.55f, kickSeq.frames[4].vfxIntensity, 0.001f)
+
+        listOf(0, 1, 2, 5, 6).forEach { idx ->
+            assertEquals("Frame $idx should have no active VFX cue", HdVfxCueType.NONE, kickSeq.frames[idx].vfxCue)
+            assertFalse("Frame $idx should not be an impact frame", kickSeq.frames[idx].isImpactFrame)
+        }
+        assertTrue(kickSeq.frames.none { it.vfxCue == HdVfxCueType.RANGER_WEAPON_SLASH })
     }
 }

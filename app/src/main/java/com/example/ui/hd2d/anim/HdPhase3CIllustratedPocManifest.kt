@@ -176,28 +176,35 @@ object HdPhase3CIllustratedPocManifest {
         ),
         nominalFps = 12.5f,
         frames = listOf(
-            HdAnimFrameMeta(frameIndex = 0, durationMs = 60),
-            HdAnimFrameMeta(frameIndex = 1, durationMs = 65),
-            HdAnimFrameMeta(frameIndex = 2, durationMs = 95),
+            // F0: Martial ready stance — kicking foot planted forward-right (boot bbox 158..197, 202..229)
+            HdAnimFrameMeta(frameIndex = 0, durationMs = 60, vfxAnchorX = 0.70f, vfxAnchorY = 0.85f),
+            // F1: Weight shift & coil — kicking foot loads before lift (boot bbox 164..193, 201..228)
+            HdAnimFrameMeta(frameIndex = 1, durationMs = 65, vfxAnchorX = 0.69f, vfxAnchorY = 0.86f),
+            // F2: Chambered knee lift — kicking boot tucked mid-air (boot bbox 166..186, 169..202)
+            HdAnimFrameMeta(frameIndex = 2, durationMs = 95, vfxAnchorX = 0.69f, vfxAnchorY = 0.74f),
+            // F3: Full extended kick impact peak — striking face of extended boot (boot bbox 197..224, 111..143)
             HdAnimFrameMeta(
                 frameIndex = 3,
                 durationMs = 85,
                 vfxCue = HdVfxCueType.RANGER_IMPACT_FLASH,
-                vfxAnchorX = 0.82f,
-                vfxAnchorY = 0.55f,
+                vfxAnchorX = 0.86f,
+                vfxAnchorY = 0.50f,
                 vfxIntensity = 1.0f,
                 isImpactFrame = true,
             ),
+            // F4: Elevated kick follow-through — kicking boot rises higher (boot bbox 193..222, 101..136)
             HdAnimFrameMeta(
                 frameIndex = 4,
                 durationMs = 95,
                 vfxCue = HdVfxCueType.RANGER_GRID_SPARK,
-                vfxAnchorX = 0.82f,
-                vfxAnchorY = 0.55f,
+                vfxAnchorX = 0.84f,
+                vfxAnchorY = 0.47f,
                 vfxIntensity = 0.55f,
             ),
-            HdAnimFrameMeta(frameIndex = 5, durationMs = 75),
-            HdAnimFrameMeta(frameIndex = 6, durationMs = 85),
+            // F5: Retracting chamber — kicking boot folds back under knee (boot bbox 151..172, 180..214)
+            HdAnimFrameMeta(frameIndex = 5, durationMs = 75, vfxAnchorX = 0.63f, vfxAnchorY = 0.79f),
+            // F6: Landing & planted recovery — kicking foot returns to floor (boot bbox 158..195, 202..227)
+            HdAnimFrameMeta(frameIndex = 6, durationMs = 85, vfxAnchorX = 0.69f, vfxAnchorY = 0.85f),
         ),
         looping = false,
         nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
