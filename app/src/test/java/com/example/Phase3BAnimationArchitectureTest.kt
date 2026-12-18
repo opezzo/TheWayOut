@@ -89,7 +89,7 @@ class Phase3BAnimationArchitectureTest {
         val manifestClassic = HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenBasePackage
         val manifestMetallic = HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenMetallicPackage
 
-        assertEquals(14, manifestClassic.sequences.size)
+        assertEquals(15, manifestClassic.sequences.size)
         assertEquals(14, manifestMetallic.sequences.size)
         assertTrue(manifestClassic.synthesizedSequences.isEmpty())
         assertTrue(manifestMetallic.synthesizedSequences.isEmpty())
@@ -158,9 +158,9 @@ class Phase3BAnimationArchitectureTest {
 
     @Test
     fun phase3BPreservesExistingFrameCountsWhileDocumentingPhase3CTargets() {
-        assertEquals(300, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(262, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
         assertEquals(280, HdSpriteAnimationRegistry.mmprGreenMetallicPackage.sequences.values.sumOf { it.frameCount })
-        assertEquals(212, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(178, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
 
         val greenTargets = ArtBibleStandardRegistry.phase3CAnimationTargets("mmpr_green")
         val comboTarget = greenTargets.firstOrNull { it.stateKey == HdRangerAnimState.COMBO_SEQUENCE.stateKey }

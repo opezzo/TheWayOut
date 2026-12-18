@@ -1,15 +1,21 @@
 package com.example
 
+import com.example.combat.VfxKind
+import com.example.model.ZordAttackType
+import com.example.ui.hd2d.Hd2dRangerAnimPose
+import com.example.ui.hd2d.RangerAnimCategory
+import com.example.ui.hd2d.RangerBattleRenderMode
 import com.example.ui.hd2d.anim.HdPhase3CIllustratedPocManifest
 import com.example.ui.hd2d.anim.HdPocArtisticApprovalStatus
 import com.example.ui.hd2d.anim.HdRangerAnimState
 import com.example.ui.hd2d.anim.HdSpriteAnimController
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
 import com.example.ui.hd2d.anim.HdZordAnimState
+import com.example.ui.hd2d.resolveRangerBattleRenderPlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -17,17 +23,22 @@ import java.security.MessageDigest
 import javax.imageio.ImageIO
 
 /**
- * Gate 1 Technical Validation suite for Phase 3C Batch 1 — Individually Illustrated Animation PoC
- * (Classic MMPR Green + Dragonzord).
+ * Production Integration & Technical Validation suite for Phase 3C Batch 1 —
+ * Individually Illustrated Animations (Classic MMPR Green + Dragonzord).
  *
  * Verifies:
- * 1. All 7 PoC PNG sheets exist, match exact MD5 hashes, exact 256x256-cell atlas dimensions,
- *    RGBA alpha channel, binary alpha (0 semi-transparent pixels), transparent corners,
- *    zero clipping inside [4..251], and 100% unique frames (zero duplicate frames).
- * 2. Playback stability through [HdSpriteAnimController] at 1x, 2x, and 3x speed, including
- *    DRAGON_DAGGER_ATTACK -> ATTACK_RECOVERY -> BATTLE_IDLE seamless state chaining.
- * 3. Protected approved character masters and legacy animations remain untouched byte-for-byte.
- * 4. Artistic approval gate remains explicitly PENDING_USER_IN_GAME_INSPECTION.
+ * 1. All 7 illustrated PNG sheets exist, match exact MD5 hashes, exact 256x256-cell atlas
+ *    dimensions, RGBA alpha, crisp binary alpha (0 semi-transparent pixels), transparent corners,
+ *    zero clipping inside [4..251], and 100% unique frames.
+ * 2. All 7 sequences are integrated directly into the production Classic MMPR Green (`mmpr_green`)
+ *    and Dragonzord (`zord_dragonzord`) animation packages with zero duplicate preview packages.
+ * 3. Normal gameplay combat routing reaches all 7 illustrated sequences (Battle Idle, Dragon Dagger
+ *    Attack, Unarmed Kick, Post-Attack Recovery -> Battle Idle, Dragonzord Battle Stance,
+ *    Signature Drill Tail Attack, and Hit Reaction) and never gets stuck.
+ * 4. Playback stability through [HdSpriteAnimController] at 1x, 2x, and 3x speed.
+ * 5. Uncovered states preserve working legacy fallbacks; Metallic Green, protected masters, and
+ *    legacy PNG files on disk remain untouched byte-for-byte.
+ * 6. Artistic approval status remains explicitly PENDING_USER_IN_GAME_INSPECTION.
  */
 class Phase3CBatch1IllustratedPocTest {
 
@@ -46,9 +57,9 @@ class Phase3CBatch1IllustratedPocTest {
     }
 
     @Test
-    fun pocCatalogContainsAllSevenIndependentlyAddressableSequencesPendingArtisticApproval() {
+    fun batch1CatalogContainsAllSevenProductionSequencesPendingArtisticApproval() {
         val entries = HdPhase3CIllustratedPocManifest.allPocEntries
-        assertEquals("Expected exactly 7 Batch 1 PoC sequences", 7, entries.size)
+        assertEquals("Expected exactly 7 Batch 1 illustrated sequences", 7, entries.size)
         assertEquals(7, entries.map { it.pocId }.toSet().size)
 
         val expectedIds = setOf(
@@ -70,14 +81,14 @@ class Phase3CBatch1IllustratedPocTest {
                 entry.artisticApprovalStatus,
             )
             assertTrue(
-                "Choreographic PoC frame count must be compact (5..12), not bloated 32-frame quota",
+                "Choreographic illustrated frame count must be compact (5..12)",
                 entry.sequence.frameCount in 5..12,
             )
         }
     }
 
     @Test
-    fun allSevenPocSpriteSheetsPassGate1TechnicalPixelAndIntegrityChecks() {
+    fun allSevenIllustratedSpriteSheetsPassGate1TechnicalPixelAndIntegrityChecks() {
         for (entry in HdPhase3CIllustratedPocManifest.allPocEntries) {
             val atlas = entry.sequence.atlas
             val file = drawableFile(atlas.resourceName)
@@ -158,8 +169,223 @@ class Phase3CBatch1IllustratedPocTest {
     }
 
     @Test
-    fun classicMmprGreenPocChainsDragonDaggerAttackThroughRecoveryIntoBattleIdleAt1x2x3x() {
-        val pkg = HdPhase3CIllustratedPocManifest.classicMmprGreenPocPackage
+    fun allSevenIllustratedSequencesAreLiveInProductionPackagesAndUncoveredFallbacksRemainActive() {
+        val greenPkg = HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green")
+        assertNotNull("Production Classic MMPR Green package must resolve", greenPkg)
+        greenPkg!!
+
+        // 4 Classic MMPR Green illustrated sequences directly active in production
+        assertEquals(HdRangerAnimState.BATTLE_IDLE.stateKey, greenPkg.defaultIdleStateKey)
+        assertEquals(HdRangerAnimState.BATTLE_IDLE.stateKey, greenPkg.defaultCombatIdleStateKey)
+        assertEquals(
+            "hd_anim_poc_mmpr_green_battle_idle",
+            greenPkg.sequenceFor(HdRangerAnimState.BATTLE_IDLE).atlas.resourceName,
+        )
+        assertEquals(
+            "hd_anim_poc_mmpr_green_dragon_dagger_attack",
+            greenPkg.sequenceFor(HdRangerAnimState.WEAPON_ATTACK).atlas.resourceName,
+        )
+        assertEquals(
+            "hd_anim_poc_mmpr_green_unarmed_kick_attack",
+            greenPkg.sequenceFor(HdRangerAnimState.BASIC_GRID_ATTACK).atlas.resourceName,
+        )
+        assertEquals(
+            "hd_anim_poc_mmpr_green_attack_recovery",
+            greenPkg.sequenceFor(HdPhase3CIllustratedPocManifest.STATE_KEY_ATTACK_RECOVERY).atlas.resourceName,
+        )
+
+        // Uncovered Classic MMPR Green states keep working legacy fallbacks
+        assertEquals("hd_anim_mmpr_green_idle", greenPkg.sequenceFor(HdRangerAnimState.STANDARD_IDLE).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_unique_ability", greenPkg.sequenceFor(HdRangerAnimState.UNIQUE_ABILITY).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_ultimate", greenPkg.sequenceFor(HdRangerAnimState.ULTIMATE_ABILITY).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_hit", greenPkg.sequenceFor(HdRangerAnimState.HIT_REACTION).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_block_reaction", greenPkg.sequenceFor(HdRangerAnimState.BLOCK_REACTION).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_combo_sequence", greenPkg.sequenceFor(HdRangerAnimState.COMBO_SEQUENCE).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_victory", greenPkg.sequenceFor(HdRangerAnimState.VICTORY).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_defeat", greenPkg.sequenceFor(HdRangerAnimState.DEFEAT).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_mode_transform", greenPkg.sequenceFor(HdRangerAnimState.MODE_TRANSFORM).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_entrance", greenPkg.sequenceFor(HdRangerAnimState.ENTRANCE).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_roll_call", greenPkg.sequenceFor(HdRangerAnimState.ROLL_CALL).atlas.resourceName)
+
+        // Metallic MMPR Green remains strictly untouched (out of Batch 1 scope)
+        val metallicPkg = HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "suit_mmpr_green_metallic")
+        assertNotNull(metallicPkg)
+        metallicPkg!!
+        assertEquals("hd_anim_mmpr_green_metallic_battle_idle", metallicPkg.sequenceFor(HdRangerAnimState.BATTLE_IDLE).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_metallic_weapon_attack", metallicPkg.sequenceFor(HdRangerAnimState.WEAPON_ATTACK).atlas.resourceName)
+        assertEquals("hd_anim_mmpr_green_metallic_basic_attack", metallicPkg.sequenceFor(HdRangerAnimState.BASIC_GRID_ATTACK).atlas.resourceName)
+        assertFalse(metallicPkg.sequences.containsKey(HdPhase3CIllustratedPocManifest.STATE_KEY_ATTACK_RECOVERY))
+
+        // 3 Dragonzord illustrated sequences directly active in production
+        val zordPkg = HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord")
+        assertNotNull("Production Dragonzord package must resolve", zordPkg)
+        zordPkg!!
+        assertEquals(
+            "hd_anim_poc_dragonzord_battle_stance",
+            zordPkg.sequenceFor(HdZordAnimState.BATTLE_STANCE).atlas.resourceName,
+        )
+        assertEquals(
+            "hd_anim_poc_dragonzord_signature_attack",
+            zordPkg.sequenceFor(HdZordAnimState.DRILL_ATTACK).atlas.resourceName,
+        )
+        assertEquals(
+            "hd_anim_poc_dragonzord_hit_reaction",
+            zordPkg.sequenceFor(HdZordAnimState.HIT_REACTION).atlas.resourceName,
+        )
+
+        // Uncovered Dragonzord states keep working legacy fallbacks
+        assertEquals("hd_anim_zord_dragonzord_idle", zordPkg.sequenceFor(HdZordAnimState.IDLE_MECHANICAL).atlas.resourceName)
+        assertEquals("hd_anim_zord_dragonzord_walk", zordPkg.sequenceFor(HdZordAnimState.MOVEMENT_WALK).atlas.resourceName)
+        assertEquals("hd_anim_zord_dragonzord_basic_attack", zordPkg.sequenceFor(HdZordAnimState.BASIC_ATTACK).atlas.resourceName)
+        assertEquals("hd_anim_zord_dragonzord_tail_attack", zordPkg.sequenceFor(HdZordAnimState.TAIL_ATTACK).atlas.resourceName)
+        assertEquals("hd_anim_zord_dragonzord_special_attack", zordPkg.sequenceFor(HdZordAnimState.SPECIAL_ATTACK).atlas.resourceName)
+        assertEquals("hd_anim_zord_dragonzord_victory", zordPkg.sequenceFor(HdZordAnimState.VICTORY).atlas.resourceName)
+        assertEquals("hd_anim_zord_dragonzord_defeat", zordPkg.sequenceFor(HdZordAnimState.DEFEAT_SHUTDOWN).atlas.resourceName)
+    }
+
+    @Test
+    fun normalGameplayCombatRoutingReachesAllSevenIllustratedSequencesAndReturnsCleanlyToIdle() {
+        val greenPkg = HdSpriteAnimationRegistry.mmprGreenPackage
+        val zordPkg = HdSpriteAnimationRegistry.dragonzordPackage
+
+        // 1. Classic MMPR Green default combat idle -> Battle Idle (illustrated)
+        val greenIdleState = HdSpriteAnimationRegistry.resolveRangerState(
+            category = RangerAnimCategory.IDLE,
+            pose = Hd2dRangerAnimPose.IDLE,
+            isActing = false,
+            isAttacking = false,
+            isHit = false,
+            inCombat = true,
+            rangerId = "mmpr_green",
+        )
+        assertEquals(HdRangerAnimState.BATTLE_IDLE, greenIdleState)
+        assertEquals("hd_anim_poc_mmpr_green_battle_idle", greenPkg.sequenceFor(greenIdleState).atlas.resourceName)
+
+        // 2. Classic MMPR Green Move 0 ("Dragon Kick Flurry", VfxKind.PHYSICAL) -> Unarmed Kick (illustrated)
+        val kickState = HdSpriteAnimationRegistry.resolveRangerState(
+            category = RangerAnimCategory.BASIC_ATTACK,
+            pose = Hd2dRangerAnimPose.ATTACK_RANGED,
+            isActing = true,
+            isAttacking = true,
+            isHit = false,
+            inCombat = true,
+            vfxKind = VfxKind.PHYSICAL,
+            abilityName = "Dragon Kick Flurry",
+            rangerId = "mmpr_green",
+        )
+        assertEquals(HdRangerAnimState.BASIC_GRID_ATTACK, kickState)
+        assertEquals("hd_anim_poc_mmpr_green_unarmed_kick_attack", greenPkg.sequenceFor(kickState).atlas.resourceName)
+
+        // 3. Classic MMPR Green Move 1 ("Dragon Dagger Melody", VfxKind.MELEE) & Weapon Ability -> Dragon Dagger Attack (illustrated)
+        val daggerMelodyState = HdSpriteAnimationRegistry.resolveRangerState(
+            category = RangerAnimCategory.BASIC_ATTACK,
+            pose = Hd2dRangerAnimPose.ATTACK_MELEE,
+            isActing = true,
+            isAttacking = true,
+            isHit = false,
+            inCombat = true,
+            vfxKind = VfxKind.MELEE,
+            abilityName = "Dragon Dagger Melody",
+            rangerId = "mmpr_green",
+        )
+        assertEquals(HdRangerAnimState.WEAPON_ATTACK, daggerMelodyState)
+        assertEquals("hd_anim_poc_mmpr_green_dragon_dagger_attack", greenPkg.sequenceFor(daggerMelodyState).atlas.resourceName)
+
+        val weaponAbilityState = HdSpriteAnimationRegistry.resolveRangerState(
+            category = RangerAnimCategory.WEAPON_ATTACK,
+            pose = Hd2dRangerAnimPose.ATTACK_SPECIAL,
+            isActing = true,
+            isAttacking = true,
+            isHit = false,
+            inCombat = true,
+            vfxKind = VfxKind.WEAPON_ABILITY,
+            abilityName = "Machine Dragon Dagger",
+            rangerId = "mmpr_green",
+        )
+        assertEquals(HdRangerAnimState.WEAPON_ATTACK, weaponAbilityState)
+
+        // 4. Post-attack recovery window (0.78f..<1.0f) plays ATTACK_RECOVERY, then clears cleanly at >=1.0f
+        val activeRecoveryKey = HdSpriteAnimationRegistry.resolvePostAttackRecoveryStateKey(
+            pkg = greenPkg,
+            completedAttackStateKey = daggerMelodyState.stateKey,
+            isAttacker = true,
+            isAttacking = false,
+            isHit = false,
+            isAlive = true,
+            vfxProgress = 0.85f,
+        )
+        assertEquals(HdPhase3CIllustratedPocManifest.STATE_KEY_ATTACK_RECOVERY, activeRecoveryKey)
+
+        val recoveryPhase = HdSpriteAnimationRegistry.resolveCombatSpritePhase(
+            isAttacking = false,
+            isHit = false,
+            vfxProgress = 0.89f,
+            hdLoopPhase = 0.25f,
+            proceduralLoopPhase = 0.25f,
+            hasHdPackage = true,
+            isRecoveringFromAttack = true,
+        )
+        assertEquals(0.5f, recoveryPhase, 0.02f)
+
+        val recoveryRenderPlan = resolveRangerBattleRenderPlan(
+            rangerId = "mmpr_green",
+            resolvedCategory = RangerAnimCategory.IDLE,
+            resolvedPose = Hd2dRangerAnimPose.IDLE,
+            inCombatScene = true,
+            hdRangerAnimState = HdRangerAnimState.BATTLE_IDLE,
+            hdStateKeyOverride = activeRecoveryKey,
+            idleWave = recoveryPhase,
+            atlasAvailableChecker = { true },
+        )
+        assertEquals(RangerBattleRenderMode.HD_SPRITE_SHEET, recoveryRenderPlan.mode)
+        assertEquals(
+            "hd_anim_poc_mmpr_green_attack_recovery",
+            recoveryRenderPlan.hdSequence?.atlas?.resourceName,
+        )
+
+        // Recovery exits cleanly once VFX completes (never stuck)
+        assertNull(
+            HdSpriteAnimationRegistry.resolvePostAttackRecoveryStateKey(
+                pkg = greenPkg,
+                completedAttackStateKey = daggerMelodyState.stateKey,
+                isAttacker = true,
+                isAttacking = false,
+                isHit = false,
+                isAlive = true,
+                vfxProgress = 1.0f,
+            ),
+        )
+
+        // 5. Dragonzord combat stance, signature Drill Tail Slam, and Hit Reaction
+        val zordStance = HdSpriteAnimationRegistry.resolveZordState(
+            inCombat = true,
+            zordId = "zord_dragonzord",
+        )
+        assertEquals(HdZordAnimState.BATTLE_STANCE, zordStance)
+        assertEquals("hd_anim_poc_dragonzord_battle_stance", zordPkg.sequenceFor(zordStance).atlas.resourceName)
+
+        val zordSignature = HdSpriteAnimationRegistry.resolveZordState(
+            isAttacking = true,
+            inCombat = true,
+            zordAttackType = ZordAttackType.PHYSICAL_STRIKE,
+            abilityName = "Drill Tail Slam",
+            zordId = "zord_dragonzord",
+        )
+        assertEquals(HdZordAnimState.DRILL_ATTACK, zordSignature)
+        assertEquals("hd_anim_poc_dragonzord_signature_attack", zordPkg.sequenceFor(zordSignature).atlas.resourceName)
+
+        val zordHit = HdSpriteAnimationRegistry.resolveZordState(
+            isHit = true,
+            inCombat = true,
+            zordId = "zord_dragonzord",
+        )
+        assertEquals(HdZordAnimState.HIT_REACTION, zordHit)
+        assertEquals("hd_anim_poc_dragonzord_hit_reaction", zordPkg.sequenceFor(zordHit).atlas.resourceName)
+    }
+
+    @Test
+    fun classicMmprGreenProductionPackageChainsDragonDaggerAttackThroughRecoveryIntoBattleIdleAt1x2x3x() {
+        val pkg = HdSpriteAnimationRegistry.mmprGreenPackage
         for (speed in listOf(1.0f, 2.0f, 3.0f)) {
             val controller = HdSpriteAnimController(pkg, HdRangerAnimState.WEAPON_ATTACK.stateKey)
             controller.setPlaybackSpeed(speed)
@@ -169,7 +395,6 @@ class Phase3CBatch1IllustratedPocTest {
             var returnedToIdle = false
             val seenFrames = mutableSetOf<Pair<String, Int>>()
 
-            // Step in 16ms frames for up to 2.5 simulated seconds
             for (step in 0 until 160) {
                 val sample = controller.advance(16f)
                 seenFrames.add(sample.sequence.stateKey to sample.frameIndex)
@@ -189,14 +414,31 @@ class Phase3CBatch1IllustratedPocTest {
             assertTrue("Expected transition into ATTACK_RECOVERY at ${speed}x", sawRecovery)
             assertTrue("Expected ATTACK_RECOVERY to return smoothly into BATTLE_IDLE at ${speed}x", returnedToIdle)
             assertTrue("Expected multiple unique frames sampled at ${speed}x", seenFrames.size >= 8)
+
+            // Also verify Unarmed Kick returns cleanly to BATTLE_IDLE without getting stuck
+            val kickCtrl = HdSpriteAnimController(pkg, HdRangerAnimState.BASIC_GRID_ATTACK.stateKey)
+            kickCtrl.setPlaybackSpeed(speed)
+            var kickImpact = false
+            var kickReturned = false
+            for (step in 0 until 120) {
+                val sample = kickCtrl.advance(16f)
+                if (sample.sequence.stateKey == HdRangerAnimState.BASIC_GRID_ATTACK.stateKey && sample.frameMeta.isImpactFrame) {
+                    kickImpact = true
+                }
+                if (sample.sequence.stateKey == HdRangerAnimState.BATTLE_IDLE.stateKey) {
+                    kickReturned = true
+                    break
+                }
+            }
+            assertTrue("Expected Unarmed Kick impact frame at ${speed}x", kickImpact)
+            assertTrue("Expected Unarmed Kick to return to BATTLE_IDLE at ${speed}x", kickReturned)
         }
     }
 
     @Test
-    fun dragonzordPocPlaysSignatureAttackAndHitReactionCleanlyAt1x2x3x() {
-        val pkg = HdPhase3CIllustratedPocManifest.dragonzordPocPackage
+    fun dragonzordProductionPackagePlaysSignatureAttackAndHitReactionCleanlyAt1x2x3x() {
+        val pkg = HdSpriteAnimationRegistry.dragonzordPackage
         for (speed in listOf(1.0f, 2.0f, 3.0f)) {
-            // Signature Drill Tail Attack -> Battle Stance
             val attackCtrl = HdSpriteAnimController(pkg, HdZordAnimState.DRILL_ATTACK.stateKey)
             attackCtrl.setPlaybackSpeed(speed)
             var sawDrillImpact = false
@@ -214,7 +456,6 @@ class Phase3CBatch1IllustratedPocTest {
             assertTrue("Expected Dragonzord drill impact at ${speed}x", sawDrillImpact)
             assertTrue("Expected Dragonzord signature attack to return to BATTLE_STANCE at ${speed}x", returnedToStance)
 
-            // Hit Reaction -> Battle Stance
             val hitCtrl = HdSpriteAnimController(pkg, HdZordAnimState.HIT_REACTION.stateKey)
             hitCtrl.setPlaybackSpeed(speed)
             var hitReturned = false
@@ -230,7 +471,7 @@ class Phase3CBatch1IllustratedPocTest {
     }
 
     @Test
-    fun protectedMastersAndLegacyProductionPackagesRemainUntouched() {
+    fun protectedMastersAndLegacyDiskAssetsRemainUntouchedByteForByte() {
         // Protected approved master images must remain byte-for-byte identical
         assertEquals(
             "15550c14859787ddd4579216ab8f7634",
@@ -249,34 +490,12 @@ class Phase3CBatch1IllustratedPocTest {
             md5Hex(drawableFile("img_suit_suit_mmpr_green_metallic_option_b")),
         )
 
-        // Default registry packages must still point to legacy assets until Gate 2 user approval
-        val defaultGreenIdle = HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(HdRangerAnimState.BATTLE_IDLE)
-        assertEquals("hd_anim_mmpr_green_battle_idle", defaultGreenIdle.atlas.resourceName)
-        assertNotEquals(
-            HdPhase3CIllustratedPocManifest.mmprGreenBattleIdleSequence.atlas.resourceName,
-            defaultGreenIdle.atlas.resourceName,
-        )
-
-        val defaultZordStance = HdSpriteAnimationRegistry.dragonzordPackage.sequenceFor(HdZordAnimState.BATTLE_STANCE)
-        assertEquals("hd_anim_zord_dragonzord_battle_stance", defaultZordStance.atlas.resourceName)
-
-        // Opt-in preview overlay keeps all non-PoC states working while swapping in PoC states
-        val greenPreview = HdPhase3CIllustratedPocManifest.createClassicMmprGreenPreviewOverlay()
-        assertEquals(
-            "hd_anim_poc_mmpr_green_battle_idle",
-            greenPreview.sequenceFor(HdRangerAnimState.BATTLE_IDLE).atlas.resourceName,
-        )
-        assertEquals(
-            "hd_anim_poc_mmpr_green_attack_recovery",
-            greenPreview.sequenceFor(HdPhase3CIllustratedPocManifest.STATE_KEY_ATTACK_RECOVERY).atlas.resourceName,
-        )
-        assertFalse(greenPreview.sequences[HdRangerAnimState.VICTORY.stateKey]?.atlas?.resourceName.isNullOrBlank())
-
-        val zordPreview = HdPhase3CIllustratedPocManifest.createDragonzordPreviewOverlay()
-        assertEquals(
-            "hd_anim_poc_dragonzord_signature_attack",
-            zordPreview.sequenceFor(HdZordAnimState.DRILL_ATTACK).atlas.resourceName,
-        )
-        assertFalse(zordPreview.sequences[HdZordAnimState.VICTORY.stateKey]?.atlas?.resourceName.isNullOrBlank())
+        // Replaced legacy PNG sheets remain preserved on disk (non-destructive rollback safety)
+        assertEquals("01a94bb0a54600176361ef32af12cb8f", md5Hex(drawableFile("hd_anim_mmpr_green_battle_idle")))
+        assertEquals("d09fd03e0c4212b2c81208a477d71b86", md5Hex(drawableFile("hd_anim_mmpr_green_basic_attack")))
+        assertEquals("065e2db41df61f74e744565e83286a08", md5Hex(drawableFile("hd_anim_mmpr_green_weapon_attack")))
+        assertEquals("dcdddb4a2d1972d99c8654679defeb2e", md5Hex(drawableFile("hd_anim_zord_dragonzord_battle_stance")))
+        assertEquals("4ab9cf539b2c9a2f5f7b6772be2cebbd", md5Hex(drawableFile("hd_anim_zord_dragonzord_drill_attack")))
+        assertEquals("f448a3f3b1b457c71606e5d59d4c6c44", md5Hex(drawableFile("hd_anim_zord_dragonzord_hit")))
     }
 }

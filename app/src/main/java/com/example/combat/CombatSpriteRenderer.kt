@@ -444,6 +444,7 @@ fun DrawScope.drawArticulatedCombatUnit(
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
     attackProgress: Float = idleWave,
+    hdStateKeyOverride: String? = null,
 ) {
     val archetype = resolveSpriteArchetype(unit)
     val isColossal = archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU
@@ -482,6 +483,7 @@ fun DrawScope.drawArticulatedCombatUnit(
                 isDodgingOrEvading = isDodgingOrEvading,
                 attackProgress = attackProgress,
                 equippedAlternateWeaponId = unit.equippedAlternateWeaponId.ifBlank { null },
+                hdStateKeyOverride = hdStateKeyOverride,
             )
             val altWeaponId = unit.equippedAlternateWeaponId
             if (altWeaponId.isNotBlank()) {

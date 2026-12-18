@@ -5,9 +5,9 @@ import com.example.R
 /**
  * Explicit artistic sign-off gate status for Phase 3C individually illustrated animation assets.
  *
- * Technical validation (Gate 1) never grants artistic approval (Gate 2); artistic approval
- * remains [PENDING_USER_IN_GAME_INSPECTION] until the user inspects actual in-game playback
- * at 1x, 2x, and 3x speeds.
+ * Technical validation (Gate 1) and production gameplay integration never grant final artistic
+ * approval (Gate 2); artistic approval remains [PENDING_USER_IN_GAME_INSPECTION] until the user
+ * inspects actual in-game playback at 1x, 2x, and 3x speeds.
  */
 enum class HdPocArtisticApprovalStatus {
     PENDING_USER_IN_GAME_INSPECTION,
@@ -16,7 +16,8 @@ enum class HdPocArtisticApprovalStatus {
 }
 
 /**
- * Self-contained metadata record for one Phase 3C Batch 1 individually illustrated PoC sequence.
+ * Self-contained metadata record for one Phase 3C Batch 1 individually illustrated sequence
+ * integrated into production gameplay.
  */
 data class HdIllustratedPocEntry(
     val pocId: String,
@@ -24,27 +25,30 @@ data class HdIllustratedPocEntry(
     val canonicalStateKey: String,
     val sequence: HdAnimSequenceMeta,
     val sourceMasterResource: String,
+    val replacedLegacyResource: String?,
     val technicalValidationPassed: Boolean = true,
     val artisticApprovalStatus: HdPocArtisticApprovalStatus = HdPocArtisticApprovalStatus.PENDING_USER_IN_GAME_INSPECTION,
 )
 
 /**
- * Phase 3C Batch 1 — Individually Illustrated Animation Proof of Concept Manifest
+ * Phase 3C Batch 1 — Individually Illustrated Production Animation Definitions
  * (Classic MMPR Green + Dragonzord).
  *
+ * Single source of truth consumed directly by [HdMmprGreenAndDragonzordFullBodyManifest] and
+ * [HdSpriteAnimationRegistry] so normal gameplay uses these seven sequences with zero duplicate
+ * packages, zero preview-only overlays, and zero parallel animation systems.
+ *
  * Architectural guarantees:
- * - Strictly additive & independently addressable: does NOT mutate, delete, or overwrite
- *   protected character masters or legacy Phase 3B / Batch 1 sprite sheets.
+ * - Preserves protected character masters and legacy fallback PNGs untouched on disk.
  * - Uses the existing uniform 256x256-cell row-major transparent RGBA PNG contract
  *   ([HdAtlasSheetMeta] / [HdAnimSequenceMeta] / [HdCharacterAnimPackage] / [HdSpriteAnimController])
  *   with zero Batch 2 runtime or loader changes.
  * - Frame counts are choreographically determined (5-8 unique individually illustrated frames
  *   per sequence; zero arbitrary 32-frame quotas and zero duplicate frames).
- * - Artistic approval is explicitly marked [HdPocArtisticApprovalStatus.PENDING_USER_IN_GAME_INSPECTION].
+ * - Artistic approval remains explicitly [HdPocArtisticApprovalStatus.PENDING_USER_IN_GAME_INSPECTION].
  */
 object HdPhase3CIllustratedPocManifest {
 
-    const val POC_VARIANT_ID = "phase3c_batch1_illustrated_poc"
     const val STATE_KEY_ATTACK_RECOVERY = "ranger_attack_recovery"
 
     const val POC_ID_MMPR_GREEN_BATTLE_IDLE = "poc_mmpr_green_battle_idle"
@@ -58,25 +62,25 @@ object HdPhase3CIllustratedPocManifest {
 
     val classicMmprGreenPivot: HdPivotPoint = HdPivotPoint(
         normalizedX = 0.50f,
-        normalizedY = 0.922f,
-        groundAlignY = 0.922f,
+        normalizedY = 236f / 256f,
+        groundAlignY = 236f / 256f,
         referenceScale = 1.0f,
     )
 
     val dragonzordPivot: HdPivotPoint = HdPivotPoint(
         normalizedX = 0.50f,
-        normalizedY = 0.930f,
-        groundAlignY = 0.930f,
+        normalizedY = 238f / 256f,
+        groundAlignY = 238f / 256f,
         referenceScale = 1.0f,
     )
 
     // -------------------------------------------------------------------------
-    // Group 1 — Classic MMPR Green (4 Individually Illustrated PoC Sequences)
+    // Group 1 — Classic MMPR Green (4 Individually Illustrated Production Sequences)
     // -------------------------------------------------------------------------
 
     val mmprGreenBattleIdleSequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-        displayName = "PoC Battle Idle (Illustrated)",
+        displayName = "Dragon Martial Stance (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_mmpr_green_battle_idle,
             resourceName = "hd_anim_poc_mmpr_green_battle_idle",
@@ -105,7 +109,7 @@ object HdPhase3CIllustratedPocManifest {
 
     val mmprGreenDragonDaggerAttackSequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
-        displayName = "PoC Dragon Dagger Attack (Illustrated)",
+        displayName = "Dragon Dagger Crescent Slash (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_mmpr_green_dragon_dagger_attack,
             resourceName = "hd_anim_poc_mmpr_green_dragon_dagger_attack",
@@ -157,7 +161,7 @@ object HdPhase3CIllustratedPocManifest {
 
     val mmprGreenUnarmedKickAttackSequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
-        displayName = "PoC Unarmed Kick Attack (Illustrated)",
+        displayName = "Dragon Kick Flurry (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_mmpr_green_unarmed_kick_attack,
             resourceName = "hd_anim_poc_mmpr_green_unarmed_kick_attack",
@@ -202,7 +206,7 @@ object HdPhase3CIllustratedPocManifest {
 
     val mmprGreenAttackRecoverySequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = STATE_KEY_ATTACK_RECOVERY,
-        displayName = "PoC Attack Recovery (Illustrated)",
+        displayName = "Dragon Guard Attack Recovery (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_mmpr_green_attack_recovery,
             resourceName = "hd_anim_poc_mmpr_green_attack_recovery",
@@ -229,12 +233,12 @@ object HdPhase3CIllustratedPocManifest {
     )
 
     // -------------------------------------------------------------------------
-    // Group 2 — Dragonzord (3 Individually Illustrated PoC Sequences)
+    // Group 2 — Dragonzord (3 Individually Illustrated Production Sequences)
     // -------------------------------------------------------------------------
 
     val dragonzordBattleStanceSequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
-        displayName = "PoC Dragonzord Battle Stance (Illustrated)",
+        displayName = "Combat Ready & Chest Core Pulse (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_dragonzord_battle_stance,
             resourceName = "hd_anim_poc_dragonzord_battle_stance",
@@ -264,7 +268,7 @@ object HdPhase3CIllustratedPocManifest {
 
     val dragonzordSignatureAttackSequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = HdZordAnimState.DRILL_ATTACK.stateKey,
-        displayName = "PoC Dragonzord Drill Tail Signature Attack (Illustrated)",
+        displayName = "Spinning Drill Tail Thrust (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_dragonzord_signature_attack,
             resourceName = "hd_anim_poc_dragonzord_signature_attack",
@@ -324,7 +328,7 @@ object HdPhase3CIllustratedPocManifest {
 
     val dragonzordHitReactionSequence: HdAnimSequenceMeta = HdAnimSequenceMeta(
         stateKey = HdZordAnimState.HIT_REACTION.stateKey,
-        displayName = "PoC Dragonzord Hit Reaction (Illustrated)",
+        displayName = "Armored Chassis Recoil (Illustrated)",
         atlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_poc_dragonzord_hit_reaction,
             resourceName = "hd_anim_poc_dragonzord_hit_reaction",
@@ -346,7 +350,7 @@ object HdPhase3CIllustratedPocManifest {
                 vfxAnchorX = 0.58f,
                 vfxAnchorY = 0.44f,
                 vfxIntensity = 0.85f,
-                isImpactFrame = true,
+                isImpactFrame = false,
             ),
             HdAnimFrameMeta(frameIndex = 1, durationMs = 135),
             HdAnimFrameMeta(frameIndex = 2, durationMs = 120),
@@ -360,7 +364,7 @@ object HdPhase3CIllustratedPocManifest {
     )
 
     // -------------------------------------------------------------------------
-    // Independently Addressable Catalog & Compatible Packages
+    // Authoritative Batch 1 Inventory (Integrated into Production Packages)
     // -------------------------------------------------------------------------
 
     val allPocEntries: List<HdIllustratedPocEntry> = listOf(
@@ -370,6 +374,7 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
             sequence = mmprGreenBattleIdleSequence,
             sourceMasterResource = "img_ranger_mmpr_green_option_b",
+            replacedLegacyResource = "hd_anim_mmpr_green_battle_idle",
         ),
         HdIllustratedPocEntry(
             pocId = POC_ID_MMPR_GREEN_DRAGON_DAGGER_ATTACK,
@@ -377,6 +382,7 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
             sequence = mmprGreenDragonDaggerAttackSequence,
             sourceMasterResource = "img_ranger_mmpr_green_option_b",
+            replacedLegacyResource = "hd_anim_mmpr_green_weapon_attack",
         ),
         HdIllustratedPocEntry(
             pocId = POC_ID_MMPR_GREEN_UNARMED_KICK_ATTACK,
@@ -384,6 +390,7 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
             sequence = mmprGreenUnarmedKickAttackSequence,
             sourceMasterResource = "img_ranger_mmpr_green_option_b",
+            replacedLegacyResource = "hd_anim_mmpr_green_basic_attack",
         ),
         HdIllustratedPocEntry(
             pocId = POC_ID_MMPR_GREEN_ATTACK_RECOVERY,
@@ -391,6 +398,7 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = STATE_KEY_ATTACK_RECOVERY,
             sequence = mmprGreenAttackRecoverySequence,
             sourceMasterResource = "img_ranger_mmpr_green_option_b",
+            replacedLegacyResource = null,
         ),
         HdIllustratedPocEntry(
             pocId = POC_ID_DRAGONZORD_BATTLE_STANCE,
@@ -398,6 +406,7 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
             sequence = dragonzordBattleStanceSequence,
             sourceMasterResource = "img_zord_zord_dragonzord_option_b",
+            replacedLegacyResource = "hd_anim_zord_dragonzord_battle_stance",
         ),
         HdIllustratedPocEntry(
             pocId = POC_ID_DRAGONZORD_SIGNATURE_ATTACK,
@@ -405,6 +414,7 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = HdZordAnimState.DRILL_ATTACK.stateKey,
             sequence = dragonzordSignatureAttackSequence,
             sourceMasterResource = "img_zord_zord_dragonzord_option_b",
+            replacedLegacyResource = "hd_anim_zord_dragonzord_drill_attack",
         ),
         HdIllustratedPocEntry(
             pocId = POC_ID_DRAGONZORD_HIT_REACTION,
@@ -412,75 +422,11 @@ object HdPhase3CIllustratedPocManifest {
             canonicalStateKey = HdZordAnimState.HIT_REACTION.stateKey,
             sequence = dragonzordHitReactionSequence,
             sourceMasterResource = "img_zord_zord_dragonzord_option_b",
+            replacedLegacyResource = "hd_anim_zord_dragonzord_hit",
         ),
     )
 
     val entriesByPocId: Map<String, HdIllustratedPocEntry> = allPocEntries.associateBy { it.pocId }
 
     fun entryFor(pocId: String): HdIllustratedPocEntry? = entriesByPocId[pocId]
-
-    /**
-     * Standalone PoC package for Classic MMPR Green exposing all 4 individually illustrated sequences.
-     */
-    val classicMmprGreenPocPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
-        entityId = HdSpriteAnimationRegistry.PROTOTYPE_RANGER_ID,
-        entityClass = HdEntityClass.RANGER,
-        variantId = POC_VARIANT_ID,
-        displayName = "MMPR Green Ranger (Phase 3C Illustrated PoC)",
-        pivot = classicMmprGreenPivot,
-        defaultIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-        defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-        sequences = linkedMapOf(
-            HdRangerAnimState.BATTLE_IDLE.stateKey to mmprGreenBattleIdleSequence,
-            HdRangerAnimState.WEAPON_ATTACK.stateKey to mmprGreenDragonDaggerAttackSequence,
-            HdRangerAnimState.BASIC_GRID_ATTACK.stateKey to mmprGreenUnarmedKickAttackSequence,
-            STATE_KEY_ATTACK_RECOVERY to mmprGreenAttackRecoverySequence,
-        ),
-        sourceMastersDirectory = "app/src/main/res/drawable-nodpi/img_ranger_mmpr_green_option_b.png",
-    )
-
-    /**
-     * Standalone PoC package for Dragonzord exposing all 3 individually illustrated sequences.
-     */
-    val dragonzordPocPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
-        entityId = HdSpriteAnimationRegistry.PROTOTYPE_ZORD_ID,
-        entityClass = HdEntityClass.ZORD,
-        variantId = POC_VARIANT_ID,
-        displayName = "Dragonzord (Phase 3C Illustrated PoC)",
-        pivot = dragonzordPivot,
-        defaultIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
-        defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
-        sequences = linkedMapOf(
-            HdZordAnimState.BATTLE_STANCE.stateKey to dragonzordBattleStanceSequence,
-            HdZordAnimState.DRILL_ATTACK.stateKey to dragonzordSignatureAttackSequence,
-            HdZordAnimState.HIT_REACTION.stateKey to dragonzordHitReactionSequence,
-        ),
-        sourceMastersDirectory = "app/src/main/res/drawable-nodpi/img_zord_zord_dragonzord_option_b.png",
-    )
-
-    /**
-     * Non-destructive overlay helper for opt-in in-game inspection via
-     * [HdSpriteAnimationRegistry.registerRuntimeOverride] while keeping all remaining legacy
-     * states functional and leaving default production packages unchanged until Gate 2 approval.
-     */
-    fun createClassicMmprGreenPreviewOverlay(
-        basePackage: HdCharacterAnimPackage = HdSpriteAnimationRegistry.mmprGreenPackage,
-    ): HdCharacterAnimPackage = basePackage.copy(
-        variantId = POC_VARIANT_ID,
-        sequences = LinkedHashMap(basePackage.sequences).apply {
-            putAll(classicMmprGreenPocPackage.sequences)
-        },
-    )
-
-    /**
-     * Non-destructive overlay helper for opt-in in-game inspection of Dragonzord PoC sequences.
-     */
-    fun createDragonzordPreviewOverlay(
-        basePackage: HdCharacterAnimPackage = HdSpriteAnimationRegistry.dragonzordPackage,
-    ): HdCharacterAnimPackage = basePackage.copy(
-        variantId = POC_VARIANT_ID,
-        sequences = LinkedHashMap(basePackage.sequences).apply {
-            putAll(dragonzordPocPackage.sequences)
-        },
-    )
 }

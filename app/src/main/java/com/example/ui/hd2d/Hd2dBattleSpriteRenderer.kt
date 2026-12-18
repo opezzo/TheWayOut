@@ -130,6 +130,7 @@ internal fun resolveRangerBattleRenderPlan(
     abilityName: String? = null,
     isBlockingOrParrying: Boolean = false,
     hdRangerAnimState: HdRangerAnimState? = null,
+    hdStateKeyOverride: String? = null,
     idleWave: Float = 0f,
     atlasAvailableChecker: (Int) -> Boolean,
     legacySheetProvider: (String) -> RangerSpriteSheetSpec = RangerAnimationCatalog::spriteSheetFor,
@@ -153,7 +154,10 @@ internal fun resolveRangerBattleRenderPlan(
         isBlockingOrParrying = isBlockingOrParrying,
         rangerId = rangerId,
     )
-    val hdSequence = hdAnimPkg?.sequenceFor(hdResolvedState)
+    val hdSequence = hdStateKeyOverride
+        ?.takeIf { it.isNotBlank() }
+        ?.let { hdAnimPkg?.sequenceFor(it) }
+        ?: hdAnimPkg?.sequenceFor(hdResolvedState)
     val hasAvailableAtlas = hdSequence != null && atlasAvailableChecker(hdSequence.atlas.drawableRes)
     if (hdAnimPkg != null && hdSequence != null && hasAvailableAtlas) {
         return RangerBattleRenderPlan(
@@ -206,6 +210,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     equippedAlternateWeaponId: String? = null,
     vfxKind: com.example.combat.VfxKind? = null,
     abilityName: String? = null,
+    hdStateKeyOverride: String? = null,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val basePalette = spec.palette
@@ -272,6 +277,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         abilityName = abilityName,
         isBlockingOrParrying = effectiveGuard,
         hdRangerAnimState = hdRangerAnimState,
+        hdStateKeyOverride = hdStateKeyOverride,
         idleWave = idleWave,
         atlasAvailableChecker = { drawableRes ->
             HdSpriteAtlasStore.loadAtlas(drawableRes)?.also { loadedHdAtlasBitmap = it } != null
@@ -340,7 +346,13 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         hdSequence != null &&
         hdAtlasBitmap != null
     ) {
-        val samplePhase = if (hdRangerAnimState != null) idleWave else if (effectiveAttacking) kinematicSample.mappedSheetPhase else idleWave
+        val samplePhase = if (!hdStateKeyOverride.isNullOrBlank() || hdRangerAnimState != null) {
+            idleWave
+        } else if (effectiveAttacking) {
+            kinematicSample.mappedSheetPhase
+        } else {
+            idleWave
+        }
         val sample = HdSpriteAnimController.sampleNormalized(hdSequence, samplePhase)
         val (hdScaleX, hdScaleY) = HdSpriteAnimationRegistry.resolveRangerDrawScale(hdAnimPkg)
         val hdDrawWidthPx = spriteSizePx * hdScaleX

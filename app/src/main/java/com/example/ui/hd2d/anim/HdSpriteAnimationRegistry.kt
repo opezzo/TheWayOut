@@ -718,6 +718,27 @@ object HdSpriteAnimationRegistry {
                     else -> HdRangerAnimState.BASIC_GRID_ATTACK // Sword Mode horizontal/diagonal knight cleave
                 }
             }
+            if (rangerId == "mmpr_green") {
+                return when {
+                    vfxKind == VfxKind.COMBO -> HdRangerAnimState.COMBO_SEQUENCE
+                    vfxKind == VfxKind.ULTIMATE ||
+                        lowerName.contains("resonance") ||
+                        lowerName.contains("symphony finale") -> HdRangerAnimState.ULTIMATE_ABILITY
+                    vfxKind == VfxKind.SPECIAL ||
+                        vfxKind == VfxKind.GRID_POWER ||
+                        category == RangerAnimCategory.SIGNATURE_ATTACK ||
+                        lowerName.contains("flute") ||
+                        lowerName.contains("flare") -> HdRangerAnimState.UNIQUE_ABILITY
+                    vfxKind == VfxKind.WEAPON_ABILITY ||
+                        category == RangerAnimCategory.WEAPON_ATTACK ||
+                        vfxKind == VfxKind.MELEE ||
+                        lowerName.contains("dagger") -> HdRangerAnimState.WEAPON_ATTACK
+                    vfxKind == VfxKind.PHYSICAL ||
+                        lowerName.contains("kick") ||
+                        lowerName.contains("flurry") -> HdRangerAnimState.BASIC_GRID_ATTACK
+                    else -> HdRangerAnimState.BASIC_GRID_ATTACK
+                }
+            }
             val isExplicitNonUltimateVfx = vfxKind == VfxKind.GRID_POWER ||
                 vfxKind == VfxKind.SPECIAL ||
                 vfxKind == VfxKind.WEAPON_ABILITY
@@ -909,9 +930,34 @@ object HdSpriteAnimationRegistry {
     }
 
     /**
-     * Remaps active battle VFX timelines (`0f..0.78f` attack window, `0.22f..0.76f` hit window)
-     * into full `0f..1f` normalized animation phases so one-shot attack and hit sprite sheets play
-     * all frames without early truncation, while looping HD idles wrap forward cleanly.
+     * Resolves an authored post-attack recovery state (such as Classic MMPR Green's
+     * [HdPhase3CIllustratedPocManifest.STATE_KEY_ATTACK_RECOVERY]) during the `0.78f..<1.0f`
+     * return-to-stance window of a completed attack VFX. Returns `null` once `vfxProgress >= 1.0f`
+     * or when no attack VFX is active so units always return cleanly to Battle Idle.
+     */
+    fun resolvePostAttackRecoveryStateKey(
+        pkg: HdCharacterAnimPackage?,
+        completedAttackStateKey: String?,
+        isAttacker: Boolean,
+        isAttacking: Boolean,
+        isHit: Boolean,
+        isAlive: Boolean,
+        vfxProgress: Float,
+    ): String? {
+        if (pkg == null || completedAttackStateKey.isNullOrBlank()) return null
+        if (!isAttacker || isAttacking || isHit || !isAlive) return null
+        if (vfxProgress < 0.78f || vfxProgress >= 1.0f) return null
+        val completedSeq = pkg.sequences[completedAttackStateKey] ?: return null
+        val nextKey = completedSeq.nextStateKey ?: return null
+        if (nextKey == pkg.defaultIdleStateKey || nextKey == pkg.defaultCombatIdleStateKey) return null
+        return if (pkg.sequences.containsKey(nextKey)) nextKey else null
+    }
+
+    /**
+     * Remaps active battle VFX timelines (`0f..0.78f` attack window, `0.78f..1.0f` post-attack
+     * recovery window, `0.22f..0.76f` hit window) into full `0f..1f` normalized animation phases
+     * so one-shot attack, recovery, and hit sprite sheets play all frames without early truncation,
+     * while looping HD idles wrap forward cleanly.
      */
     fun resolveCombatSpritePhase(
         isAttacking: Boolean,
@@ -920,8 +966,10 @@ object HdSpriteAnimationRegistry {
         hdLoopPhase: Float,
         proceduralLoopPhase: Float,
         hasHdPackage: Boolean,
+        isRecoveringFromAttack: Boolean = false,
     ): Float = when {
         isAttacking -> (vfxProgress / 0.78f).coerceIn(0f, 1f)
+        isRecoveringFromAttack -> ((vfxProgress - 0.78f) / 0.22f).coerceIn(0f, 1f)
         isHit -> ((vfxProgress - 0.22f) / 0.54f).coerceIn(0f, 1f)
         hasHdPackage -> ((hdLoopPhase % 1f) + 1f) % 1f
         else -> proceduralLoopPhase

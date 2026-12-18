@@ -1299,9 +1299,13 @@ fun CombatStageCanvas(
                 if (entry.isAlly) {
                     val isActing = !isExplorationMode && unit.id == actingUnitId && state.isPlayerTurn
                     val isSelfUtility = vfx != null && vfx.attackerId == unit.id && unit.id in vfx.targetIds
-                    val isHelpfulVfx = vfx?.abilityEffectType == AbilityEffectType.HEAL ||
-                        vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
-                        isSelfUtility
+                    val isSupportOnlyVfx = vfx != null && (
+                        isSelfUtility || (
+                            (vfx.abilityEffectType == AbilityEffectType.HEAL || vfx.abilityEffectType == AbilityEffectType.SHIELD) &&
+                                vfx.damageNumbers.isEmpty()
+                            )
+                        )
+                    val isHelpfulVfx = isSupportOnlyVfx
                     val isAttacking = vfx != null && vfx.attackerId == unit.id &&
                         (vfx.kind == VfxKind.MODE_CHANGE || p < 0.78f) &&
                         !(unit.isZord && isSelfUtility)
@@ -1314,8 +1318,7 @@ fun CombatStageCanvas(
                     val rangerPose = when {
                         isHit -> Hd2dRangerAnimPose.HIT
                         isAttacking -> when {
-                            vfx.abilityEffectType == AbilityEffectType.SHIELD ||
-                                vfx.abilityEffectType == AbilityEffectType.HEAL -> Hd2dRangerAnimPose.ATTACK_SUPPORT
+                            isSupportOnlyVfx -> Hd2dRangerAnimPose.ATTACK_SUPPORT
                             vfx.kind == VfxKind.SPECIAL || vfx.kind == VfxKind.GRID_POWER ||
                                 vfx.kind == VfxKind.WEAPON_ABILITY || vfx.kind == VfxKind.ULTIMATE ||
                                 vfx.kind == VfxKind.COMBO -> Hd2dRangerAnimPose.ATTACK_SPECIAL
@@ -1329,8 +1332,7 @@ fun CombatStageCanvas(
                         isHit -> com.example.ui.hd2d.RangerAnimCategory.DAMAGE_REACTION
                         isMoving -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
                         isAttacking -> when {
-                            vfx.abilityEffectType == AbilityEffectType.SHIELD ||
-                                vfx.abilityEffectType == AbilityEffectType.HEAL -> com.example.ui.hd2d.RangerAnimCategory.DEFENSIVE_REACTION
+                            isSupportOnlyVfx -> com.example.ui.hd2d.RangerAnimCategory.DEFENSIVE_REACTION
                             vfx.kind == VfxKind.WEAPON_ABILITY -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
                             vfx.kind == VfxKind.SPECIAL || vfx.kind == VfxKind.ULTIMATE ||
                                 vfx.kind == VfxKind.COMBO -> com.example.ui.hd2d.RangerAnimCategory.SIGNATURE_ATTACK
@@ -1360,6 +1362,42 @@ fun CombatStageCanvas(
                     } else {
                         null
                     }
+                    val completedAttackStateKey = if (!unit.isZord && vfx != null && vfx.attackerId == unit.id && !isAttacking && p in 0.78f..<1.0f && !isSupportOnlyVfx) {
+                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState(
+                            category = when (vfx.kind) {
+                                VfxKind.WEAPON_ABILITY -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
+                                VfxKind.SPECIAL, VfxKind.ULTIMATE, VfxKind.COMBO -> com.example.ui.hd2d.RangerAnimCategory.SIGNATURE_ATTACK
+                                else -> com.example.ui.hd2d.RangerAnimCategory.BASIC_ATTACK
+                            },
+                            pose = when (vfx.kind) {
+                                VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY, VfxKind.ULTIMATE, VfxKind.COMBO -> Hd2dRangerAnimPose.ATTACK_SPECIAL
+                                VfxKind.PHYSICAL -> Hd2dRangerAnimPose.ATTACK_RANGED
+                                else -> Hd2dRangerAnimPose.ATTACK_MELEE
+                            },
+                            isActing = isActing,
+                            isAttacking = true,
+                            isHit = false,
+                            inCombat = true,
+                            vfxKind = vfx.kind,
+                            abilityName = vfx.abilityName ?: vfx.bannerTitle,
+                            rangerId = unit.id,
+                        ).stateKey
+                    } else {
+                        null
+                    }
+                    val hdRecoveryStateKey = if (!unit.isZord && state.result?.victory != true) {
+                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolvePostAttackRecoveryStateKey(
+                            pkg = allyHdPkg,
+                            completedAttackStateKey = completedAttackStateKey,
+                            isAttacker = vfx != null && vfx.attackerId == unit.id,
+                            isAttacking = isAttacking,
+                            isHit = isHit,
+                            isAlive = unit.isAlive,
+                            vfxProgress = p,
+                        )
+                    } else {
+                        null
+                    }
                     val hdZordState = if (unit.isZord) {
                         com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordState(
                             isHit = isHit,
@@ -1379,6 +1417,7 @@ fun CombatStageCanvas(
                     }
                     val allyActiveHdSeq = when {
                         allyHdPkg == null -> null
+                        hdRecoveryStateKey != null -> allyHdPkg.sequenceFor(hdRecoveryStateKey)
                         hdZordState != null -> allyHdPkg.sequenceFor(hdZordState)
                         hdRangerState != null -> allyHdPkg.sequenceFor(hdRangerState)
                         else -> null
@@ -1396,9 +1435,9 @@ fun CombatStageCanvas(
                         hdLoopPhase = allyPacedLoopPhase,
                         proceduralLoopPhase = (idlePulse + idx * 0.31f) % 1f,
                         hasHdPackage = hasHdPkg,
+                        isRecoveringFromAttack = hdRecoveryStateKey != null,
                     )
-                    val isRangerBlockingOrParrying = !unit.isZord && isAttacking &&
-                        (vfx.abilityEffectType == AbilityEffectType.SHIELD || vfx.abilityEffectType == AbilityEffectType.HEAL)
+                    val isRangerBlockingOrParrying = !unit.isZord && isAttacking && isSupportOnlyVfx
                     if (isAttacking && kotlin.math.abs(pos.x - entry.basePos.x) > 18f && p in 0.12f..0.70f) {
                         val lungeDelta = pos - entry.basePos
                         val ghost1Pos = Offset(pos.x - lungeDelta.x * 0.32f, pos.y)
@@ -1418,6 +1457,7 @@ fun CombatStageCanvas(
                             alpha = 0.22f,
                             isBlockingOrParrying = isRangerBlockingOrParrying,
                             attackProgress = p,
+                            hdStateKeyOverride = hdRecoveryStateKey,
                         )
                         drawArticulatedCombatUnit(
                             center = ghost1Pos,
@@ -1434,6 +1474,7 @@ fun CombatStageCanvas(
                             alpha = 0.42f,
                             isBlockingOrParrying = isRangerBlockingOrParrying,
                             attackProgress = p,
+                            hdStateKeyOverride = hdRecoveryStateKey,
                         )
                     }
                     drawArticulatedCombatUnit(
@@ -1451,13 +1492,17 @@ fun CombatStageCanvas(
                         alpha = if (isExplorationMode && !unit.isAlive) 0.36f else 1f,
                         isBlockingOrParrying = isRangerBlockingOrParrying,
                         attackProgress = p,
+                        hdStateKeyOverride = hdRecoveryStateKey,
                     )
                 } else {
                     val isActing = unit.id == actingUnitId && !state.isPlayerTurn
                     val isSelfUtility = vfx != null && vfx.attackerId == unit.id && unit.id in vfx.targetIds
-                    val isHelpfulVfx = vfx?.abilityEffectType == AbilityEffectType.HEAL ||
-                        vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
-                        isSelfUtility
+                    val isHelpfulVfx = vfx != null && (
+                        isSelfUtility || (
+                            (vfx.abilityEffectType == AbilityEffectType.HEAL || vfx.abilityEffectType == AbilityEffectType.SHIELD) &&
+                                vfx.damageNumbers.isEmpty()
+                            )
+                        )
                     val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f && !(unit.isZord && isSelfUtility)
                     val isHit = vfx != null && unit.id in vfx.targetIds && !isHelpfulVfx && (isHitStopped || p in 0.22f..0.76f)
                     val isColossal = unit.isGiant || unit.isZord
