@@ -1,6 +1,6 @@
-# RANGER SAGA — MASTER ART BIBLE & VISUAL ARCHITECTURE STANDARDS (v2.6 Consolidated)
+# RANGER SAGA — MASTER ART BIBLE & VISUAL ARCHITECTURE STANDARDS (v2.7 Consolidated)
 
-This document is the **single authoritative visual, animation, VFX, equipment-presentation, and UI layout standard** for **Ranger Saga**. It is governed at the highest level by **Two Supreme Foundational Laws** that apply unconditionally to every character sprite, mode change, battlizer, weapon, helmet icon, Zord, VFX sheet, animation sheet, and UI asset created for the game.
+This document is the **single authoritative visual, animation, VFX, equipment-presentation, and UI layout standard** for **Ranger Saga**. It is governed at the highest level by **Two Supreme Foundational Laws** that apply unconditionally to every character sprite, mode change, battlizer, weapon, helmet icon, Zord, VFX sheet, animation sheet, and UI asset created for the game. Version `v2.7` preserves all approved Option B visual, VFX, equipment, and UI standards verbatim while establishing **Individually Illustrated Animation Production** and **Separate Technical vs. Artistic Approval Gates** as the authoritative character animation standard.
 
 ---
 
@@ -37,7 +37,7 @@ All playable Rangers, In-Battle Mode Changes, Battlizers, Villains, Bosses, and 
    - **Battlefield Scale Uniformity (`ApprovedRangerArtworkRegistry` & `HdSpriteAnimationRegistry.resolveRangerDrawScale`)**: Non-Auric Tier B Rangers render to canonical idle footprint fractions (`CANONICAL_RANGER_WIDTH_FRACTION = 0.690`, `CANONICAL_RANGER_HEIGHT_FRACTION = 0.758`), with `zeo_auric` governed by `AuricConquerorRules.RANGER_SCALE_MULTIPLIER`.
 2. **Master Canvas, Sprite-Sheet & Resolution Rules**:
    - **Full Character / Battlizer Master PNG**: `1024×1024` native transparent RGBA pixel-art PNG stored in `res/drawable-nodpi/` and decoded with `inScaled = false` and `FilterQuality.None` (nearest-neighbor).
-   - **Packed HD Animation Sprite-Sheet Atlas (`HdAtlasSheetMeta`)**: Transparent RGBA8888 PNG (`res/drawable-nodpi/`) arranged in a strict row-major grid (left-to-right, top-to-bottom: `col = frameIndex % columns`, `row = frameIndex / columns`) of uniform `256×256` cells (`atlasWidthPx = columns × 256`, `atlasHeightPx = rows × 256`), tracked by verified `md5Hash`, `frameCount`, `nominalFps`, and `decodedBytesRgba8888`.
+   - **Packed HD Animation Sprite-Sheet Atlas (`HdAtlasSheetMeta`)**: Transparent RGBA pixel-art atlas (`res/drawable-nodpi/` or future asset-pack storage) decoded with `inScaled = false` and rendered with `FilterQuality.None`. Current legacy/baseline sheets use a strict row-major uniform `256×256` cell grid (`col = frameIndex % columns`, `row = frameIndex / columns`), tracked by verified hash, `frameCount`, `nominalFps`, and `decodedBytesRgba8888`. Future modernized illustrated sequences may additionally use **trimmed, tight-packed frame-rect atlases** (storing exact source rects + per-frame pivot offsets to eliminate empty transparent padding without altering a single pixel of visual detail) once supported by the upgraded animation loader (see `/PHASE_3C_ANIMATION_PIPELINE_ARCHITECTURE.md`).
    - **Extracted Signature Weapon Master PNG**: `512×512` (or `1024×1024`) transparent RGBA PNG stored in `res/drawable-nodpi/`.
    - **Extracted Helmet Bust Icon PNG**: `256×256` (or `540×540`) transparent RGBA PNG cropped to the canonical helmet bounds (`OpaqueHelmetBounds`).
 3. **Outlines, Shading, Slate-Blue Shadows & Transparency**:
@@ -257,110 +257,129 @@ All Battle Towers use the unified **Xbox 360 Slim Blades** horizontal dashboard 
 
 ---
 
-## 9. SPRITE ANIMATION PRODUCTION & QUALITY ASSURANCE STANDARD
+## 9. ILLUSTRATED SPRITE ANIMATION PRODUCTION & QUALITY ASSURANCE STANDARD (v2.7 AUTHORITATIVE)
 
-This section establishes the **permanent sprite animation production, keyframing, frame-count, weapon-continuity, QA, and AI compliance contract** governing all future animation authoring and revision work in Ranger Saga.
+This section establishes the **permanent illustrated sprite animation production, character identity, movement quality, weapon-continuity, two-gate approval, and AI compliance contract** governing all future character and Zord animation authoring and revision work in Ranger Saga. The objective is for Rangers, Zords, and villains to move with the weight, crispness, and expressive pose readability of **professionally animated 1990s arcade fighting-game characters** (CPS-2 / Neo Geo Pocket Fighter craftsmanship) while remaining 100% faithful to each character's approved Option B master artwork.
 
-### A. Character Identity Lock
-- Approved Ranger/Zord sprites in `ApprovedRangerArtworkRegistry` (`res/drawable-nodpi/`) and verified show-accurate photographs are the **non-negotiable visual authority**.
-- AI sessions must **never** independently redesign, reinterpret, resize, distort, or alter character anatomy, armor plates, helmet silhouette/visor/mouthplate, proportions (`2.2–2.5` head Option B chibi), palette, slate-blue shadows, `#05070C` ink outlines, or canonical silhouettes while producing animation frames.
-- Every frame of a sequence must remain immediately recognizable as the exact locked hero or mecha from frame `0` through the final frame and match Tier B idle presentation bounds (`0.690` width × `0.758` height fraction unless governed by an explicit multiplier such as `AuricConquerorRules.RANGER_SCALE_MULTIPLIER`).
+### A. Character Identity Preservation (Authoritative Master Lock)
+- Approved character master sprites in `ApprovedRangerArtworkRegistry` (e.g., `img_ranger_mmpr_green_option_b.png` and all locked Option B `res/drawable-nodpi/` PNGs) together with verified show-accurate photographs are the **non-negotiable visual source of truth**.
+- Production sessions must **never** redesign, reinterpret, resize, distort, or substitute helmets, visors, mouthplates, chest emblems, Dragon Shields, armor plates, belts, holsters, boots, signature weapons, or `2.2–2.5` head Option B chibi proportions while producing animation poses.
+- Every frame (`0 .. frameCount - 1`) must remain immediately recognizable as the exact approved character with crisp pixel boundaries, `2px #05070C` dark outlines, `1px` interior panel lines, 4-tone cel shading with cool slate-blue shadows, and `100%` transparent (`alpha = 0`) exterior and enclosed negative spaces—with zero blur, zero soft airbrushed gradients, and zero 3D-rendered look.
+- **Strictly Suited & Helmeted Rule**: Rangers remain **100% fully suited and helmeted on every frame** across all combat, idle, victory, defeat, entrance, roll call, and in-battle Mode Change sequences. Civilian identities and human-to-Ranger morphing animations are strictly prohibited.
+- Presented battlefield scale must honor Tier B idle uniformity (`0.690` width × `0.758` height fraction unless governed by an explicit multiplier such as `AuricConquerorRules.RANGER_SCALE_MULTIPLIER`).
 
-### B. Keyframe-Driven Animation
-Every animated action must be constructed from **five controlled key poses** (harmonized directly with Section 8.6's Preparation entry and 6-stage breakdown, and `CharacterAnimationStateMachine` normalized phases `0.20 / 0.54 / 0.78`):
-1. **Anticipation** — Coiled preparation, weight shift onto rear/planted boot, shoulder torque, weapon draw or barrel/emitter charge (`ATTACK_ANTICIPATION`).
-2. **Execution** — Explosive strike trajectory, forward lunge, aiming lock, or traversal drive (`ATTACK_EXECUTION_IMPACT` / `SPECIAL_ULTIMATE_EXECUTION`).
-3. **Impact** — Peak extension, blade/strike contact or muzzle/energy discharge pose aligned directly to `isImpactFrame` and `vfxAnchorX` / `vfxAnchorY`.
-4. **Follow-Through** — Post-impact arc continuation, weapon carry-through, recoil absorption, and trailing cape/scarf/turbine/tail momentum (`FOLLOW_THROUGH`).
-5. **Recovery** — Balanced recoil settle returning seamlessly into the canonical fighting stance (`RECOVERY_TRANSITION` -> `COMBAT_READY_IDLE`).
+### B. Illustrated Animation Production Standard (Primary Method)
+Ranger Saga transitions permanently to **individually illustrated character animation poses and sequences**:
+1. **Individually Illustrated Poses Are Primary**: Every finished character animation pose must be deliberately illustrated—or artistically hand-corrected frame by frame—so every silhouette, fold, limb angle, perspective turn, and weapon grip reads like authentic 1990s 2D arcade pixel art.
+2. **Deliberate Key Poses & Consistent Transitions**: Every action is anchored by deliberate, expressive **key poses** covering the complete physical arc (harmonized with Section 8.6's 6-stage structure and `CharacterAnimationStateMachine` combat phases):
+   - **Anticipation** — Coiled preparation, clear weight shift onto planted/rear foot, shoulder/hip torque, weapon draw or energy gather (`ATTACK_ANTICIPATION`).
+   - **Execution** — Explosive strike drive, lunge, aerial snap, aiming lock, or directional commitment (`ATTACK_EXECUTION_IMPACT` / `SPECIAL_ULTIMATE_EXECUTION`).
+   - **Impact** — Peak extension, blade/strike contact, or muzzle/energy discharge pose aligned precisely to `isImpactFrame` and `vfxAnchorX` / `vfxAnchorY`.
+   - **Follow-Through** — Post-impact arc continuation, recoil absorption, weapon carry-through, and secondary armor/cape/tail momentum (`FOLLOW_THROUGH`).
+   - **Recovery** — Balanced weight settle returning smoothly and believably into the canonical fighting stance (`RECOVERY_TRANSITION` -> `COMBAT_READY_IDLE`).
+   Transitional / in-between frames connecting these key poses must preserve anatomy, silhouette volume, palette, lighting direction, and equipment continuity.
+3. **Frame-by-Frame Element Redrawing Permitted**: Redrawing individual body parts, perspective foreshortening, hands/grips, torso twists, weapons, shields, belts, holsters, or capes frame by frame is **explicitly permitted and encouraged** whenever needed to achieve convincing 2D arcade perspective and natural joint articulation—provided the character's approved identity, proportions, palette, and pixel-art line weight remain locked to the master sprite.
+4. **Strict Limit on Wireframes, Skeletal Rigs & Procedural Tools**: Wireframes, skeletal rigs, stick-figure arcs, block-outs, and pose guides may remain available **strictly as optional planning and animation-assistance tools** (e.g., to check reach, timing rhythm, or ground contact during early roughing). They must **NEVER** dictate the construction, warping, pixel-shearing, or cutout deformation of finished Ranger or Zord artwork. Static cutout sliding, frozen limbs, affine-warped body parts, and unedited procedural rig renders are strictly prohibited as finished production art.
+5. **Character-Specific Choreography Mandatory**: Every character's poses, combat stance, strike mechanics, kicks, weapon arcs, recovery cadence, and victory/defeat language must be designed specifically for that individual hero or Zord (Section 8)—never cloned from a generic template.
 
-Production rules:
-- Author **deliberate in-between frames** connecting the 5 key poses while strictly preserving character identity, anatomy, equipment, 4-tone cel lighting with slate-blue shadows, and crisp pixel-art edge construction.
-- **Never redraw the character independently from scratch in every frame** (which causes identity drift, boiling lines, limb morphing, and costume hallucination), and **never** fake animation via static cutout sliding, frozen limbs, or raw scale/rotation tweening.
+### C. Quality-Driven Frame Counts (Superseding Arbitrary Frame Quotas)
+- **Movement Quality Determines Frame Count — Not Arbitrary Quotas**: In classic 1990s arcade fighting games (CPS-2 / Neo Geo), visual impact comes from **strong, readable key poses, crisp silhouettes, and deliberate variable frame timing (`durationMs`)**—not from padding sequences with redundant, muddy, or procedurally interpolated micro-frames to satisfy a numeric quota.
+- **No Artificial Padding & No Quality-Compromising Cuts**:
+  - Never inflate a sequence with repetitive or warped frames merely to reach a legacy frame count.
+  - Conversely, never starve a complex action (multi-hit combo, heavy weapon swing, or Mode Change) of the distinct key poses and transitional frames it genuinely needs to read smoothly at `1×`, `2×`, and `3×` combat speeds.
+- **Non-Binding Reference Guidelines (Historical December 4 Ranges Reframed)**: The table below provides **planning reference guidance** rather than rigid quotas. Final frame counts per sequence are determined by choreographic readability, animation weight, memory budget compliance, and Gate 2 Artistic Approval:
 
-### C. Mandatory Frame Counts (December 4 Production Standard)
-All new and upgraded animation production MUST meet the approved **December 4 mandatory frame-count ranges**:
+| Animation Category | Mapped Runtime States | Typical Illustrated Arcade Range (Quality-Driven) | Historical Dec 4 Reference (Superseded as Rigid Quota) |
+| :--- | :--- | :--- | :--- |
+| **Idles & Stances** | `STANDARD_IDLE`, `BATTLE_IDLE`, `IDLE_MECHANICAL`, `BATTLE_STANCE` | **6–12 expressive frames** (clean seamless breathing/guard loop) | *16+ legacy floor* |
+| **Hit & Block Reactions** | `HIT_REACTION`, `BLOCK_REACTION` | **5–10 frames** (snappy recoil/guard peak + settle) | *12–16 legacy* |
+| **Standard & Weapon Attacks** | `BASIC_GRID_ATTACK`, `WEAPON_ATTACK`, Zord `BASIC_ATTACK` | **8–16 frames** (crisp anticipation, smear/contact key, follow-through, recovery) | *16–24 legacy* |
+| **Unique Specials & Heavy Strikes** | `UNIQUE_ABILITY`, Zord `TAIL_ATTACK` / `DRILL_ATTACK` / `SPECIAL_ATTACK` | **10–18 frames** (distinct posture/mechanism + discharge + settle) | *20–32 legacy* |
+| **Combos, Ultimates & Transformations** | `COMBO_SEQUENCE`, `ULTIMATE_ABILITY`, `MODE_TRANSFORM` | **14–24 frames** (multi-beat keys with rhythmic holds; expand only when distinct key poses demand it) | *24–40+ legacy* |
+| **Victory, Entrance, Roll Call & Defeat** | `VICTORY`, `ENTRANCE`, `ROLL_CALL`, `DEFEAT` / `DEFEAT_SHUTDOWN` | **8–16 frames** (clean flourish / collapse + hold-last-frame) | *16–24 legacy* |
 
-| Animation Category | Mapped Runtime States | Mandatory Frame Count |
-| :--- | :--- | :--- |
-| **Attacks** | `BASIC_GRID_ATTACK`, `WEAPON_ATTACK`, `BASIC_ATTACK` / melee & ranged attacks | **16–24 frames** |
-| **Specials** | `UNIQUE_ABILITY`, Zord `TAIL_ATTACK` / `DRILL_ATTACK` / `SPECIAL_ATTACK`, high-tier specials | **20–32 frames** |
-| **Ultimates & Battlizers** | `ULTIMATE_ABILITY`, Battlizer signature/finisher animations | **24–40+ frames** |
-| **Hit & Block** | `HIT_REACTION`, `BLOCK_REACTION` | **12–16 frames** |
-| **Combos** | `COMBO_SEQUENCE` | **24–40+ frames** |
-| **Victory** | `VICTORY` | **16–24 frames** |
-| **Transformations** | `MODE_TRANSFORM` (In-Battle Mode Change & Battlizer transformations) | **24–40+ frames** |
+- **Legacy Assets Preserved Until Migrated**: Existing sequences in `HdSpriteAnimationRegistry`, `HdUniversalRangerSheetBuilder`, and `HdMmprGreenAndDragonzordFullBodyManifest` remain untouched in runtime as compatibility baselines until replaced through approved staged migration batches.
 
-**Baseline Enforcement & Audit Reconciliation Rules:**
-- **16 frames is the mandatory minimum baseline** for general/standard and idle animations (and the floor for all categories outside the explicit `12–16` Hit & Block allowance).
-- Mandatory frame counts **must NEVER be silently reduced**, compressed, or bypassed during generation, packing, or manifest wiring.
-- **Existing Baseline Reconciliation:** Legacy fallback counts in `HdUniversalRangerSheetBuilder` (`10–20` frames) and early pilot manifest slots in `HdMmprGreenAndDragonzordFullBodyManifest` (where `mmpr_green` currently ships `COMBO_SEQUENCE = 20`, `MODE_TRANSFORM = 12`, and `DEFEAT = 12`) remain preserved in runtime solely as pre-existing integration baselines—they **must NOT** be treated as permission to ship sub-standard frame counts on new or upgraded work, and must be audited/upgraded under Rule G before expanding production.
+### D. Animation Quality Requirements & Weapon Continuity
+Every finished illustrated animation must satisfy all physical and visual craftsmanship standards:
+1. **Correct Anatomy & Natural Joint Articulation**: Shoulders, elbows, wrists, hips, knees, ankles, neck, and spine articulate coherently with believable balance and weight transfer—zero fused anatomy, melted/distorted limbs, missing hands/feet, or extra appendages.
+2. **Distinct Anticipation, Execution, Impact & Recovery**: Every attack visibly telegraphs, commits with believable weight and momentum, holds/hits crisply on its impact pose, carries through, and recovers cleanly to stance without teleporting or snapping awkwardly.
+3. **Consistent Silhouette, Proportions & Armor Integrity**: Head-to-body ratio, helmet shape, chest emblem, Dragon Shield / shoulder armor, cuffs, belt, and suit color blocks stay consistent across every frame—zero disappearing armor plates, shrinking helmets, or visual popping between adjacent frames.
+4. **Expressive Poses & Deliberate Timing**: Each frame must carry intentional visual information; per-frame `durationMs` timing must accentuate anticipation coils, hit-stop/impact clarity, and recovery settle across `1×`, `2×`, and `3×` combat speeds.
+5. **Weapon Continuity & Physical Grip**:
+   - Natural gauntlet/finger grip on exact canonical hilts/barrels with coherent wrist-forearm-elbow-shoulder alignment; zero floating, hovering, detached, or palm-skewed weapons.
+   - Pixel-consistent weapon length, silhouette, barrel profile, dials, hoses, and guards across every frame (no rubbery stretching or shrinking).
+   - Believable swing/thrust/recoil trajectories clear of the helmet visor, with blade edge or muzzle aligned to `vfxAnchorX` / `vfxAnchorY` at `isImpactFrame`.
+   - Dual-wield attacks retain both canonical weapons accurately in their respective hands; holsters/scabbards are cleanly empty whenever a weapon is drawn and never display a duplicated weapon hilt.
+6. **Weapon-Class Choreography Rules**:
+   - **Swords, Daggers & Sabers**: Distinct guard coil, clear overhead/diagonal/horizontal cleave path, weighted forward lunge on Impact, controlled tip follow-through, and clean retraction.
+   - **Martial Arts / Unarmed Kicks & Strikes**: Grounded pivot foot, chambered knee/hip torque, clear limb extension silhouette, counterbalance arms, and weapon kept visibly holstered/sheathed.
+   - **Dual Weapons**: Alternating or synchronized scissor/X-cleave & twin-barrel recoil showing clear lead/off-hand depth separation.
+   - **Staffs & Polearms**: Two-handed shaft spacing locked along a shared axis, believable sliding grip hand transfers, and balanced counter-hip stance.
+   - **Blasters & Cannons**: Squared shoulder/elbow lock (`SINGLE_HAND_BLASTER_MODE` or `TWO_HAND_CANNON_BRACE`), level sightline, crisp upward muzzle kickback recoil at Discharge, and steady barrel re-leveling on Recovery.
 
-### D. Weapon Continuity
-Weapon choreography across every frame must strictly maintain physical integrity:
-1. **Correct Hand Placement & Grip**: Natural gauntlet/finger placement around the exact grip/hilts; zero floating, hovering, detached, or palm-skewed weapons.
-2. **Wrist & Arm Alignment**: Forearm, wrist, elbow, and shoulder rotate and translate as a coherent anatomical chain supporting the weapon's weight.
-3. **Weapon Length, Orientation & Proportions**: Canonical blade length, barrel profile, handle thickness, rotary dials, hoses, and guards remain pixel-consistent across every frame (no rubbery stretching or accidental shrinking).
-4. **Consistent Weapon Trajectory**: Strikes, thrusts, and aim snaps follow believable arcs/lines from Anticipation through Impact and Follow-Through without teleporting across body sides behind/through the helmet visor.
-5. **Correct Contact & Impact Positioning**: Weapon edge/tip or firearm muzzle aligns precisely with `vfxAnchorX` / `vfxAnchorY` at `isImpactFrame`.
-6. **Dual-Wield Continuity**: Rangers using two weapons (e.g., `DUAL_WIELD_WEAPONS` such as Chrono Sabers, Turbo Hand Blasters, Turbo Star Chargers, Twin Katana/Kunai) must retain **both weapons accurately in their respective hands** throughout every stage of applicable dual-wield attacks, while stored scabbards/holsters remain cleanly empty whenever a weapon is drawn.
+### E. Two-Gate Quality Assurance & Approval Standard (Technical vs. Artistic Separation)
+Approval of any character or Zord animation requires passing **two strictly separate gates**. **Technical validation alone NEVER constitutes production approval.**
 
-**Weapon-Class Choreography Rules:**
-- **Swords & Sabers**: Distinct guard coil, clear overhead/diagonal/horizontal cleave path, weighted forward lunge on Impact, controlled tip follow-through, and clean blade retraction to guard.
-- **Dual Weapons**: Alternating or synchronized scissor/X-cleave & twin-barrel recoil choreography showing distinct lead/off-hand depth and clear silhouette separation.
-- **Staffs & Polearms**: Two-handed shaft spacing locked rigidly along a shared axis line, sliding grip hand transfers during sweeps/thrusts, and balanced counter-hip stance.
-- **Blasters & Cannons**: Squared shoulder/elbow lock (`SINGLE_HAND_BLASTER_MODE` or `TWO_HAND_CANNON_BRACE`), level sightline toward the target on Execution, crisp upward muzzle kickback recoil at Discharge, and steady barrel re-leveling on Recovery.
+#### Gate 1 — Technical Validation (Automated / Deterministic Checks)
+Verifies runtime safety and technical integrity only:
+1. Valid file format, dimensions, `100%` transparent (`alpha = 0`) exterior and enclosed negative spaces, and nearest-neighbor pixel compliance.
+2. Verified manifest metadata (resource IDs, state keys, hashes, frame counts, frame rects/grid geometry, `durationMs > 0`, loop/hold-last-frame flags, `nextStateKey`).
+3. Ground-pinned boot/foot anchor alignment (`normalizedY = 236 / 256` for Rangers, `238 / 256` for Dragonzord; `normalizedX = 0.50`) with zero cell clipping.
+4. Runtime memory compliance within the active atlas cache budget and clean lifecycle loading/eviction without main-thread decode stalls.
+5. Clean routing across `HdSpriteAnimationRegistry`, `HdSpriteAnimController`, `Hd2dBattleSpriteRenderer`, and automated unit/Robolectric tests.
 
-### E. Frame-by-Frame Quality Assurance
-Before any sprite sheet is considered production-ready or approved, **every individual frame (`0 .. frameCount - 1`)** must pass all 9 checks:
-1. **Character Identity & Proportion Consistency**: Exact helmet, torso, limbs, and `2.2–2.5` head Option B chibi silhouette maintained on every frame.
-2. **Helmet, Armor, Color & Outline Integrity**: Correct suit insignia, armor plates, 4-tone cel shading, cool slate-blue shadows, and crisp `2px #05070C` dark outlines + `1px` interior seams without muddiness or noise.
-3. **Correct Weapon Representation & Grip**: Exact canonical weapon/mode rendered per move with solid grip and zero floating, clipping, or duplicate holstered copies.
-4. **Limb & Anatomy Integrity**: Zero missing hands/feet, zero extra/duplicated limbs, and zero distorted/melted joints during rapid arcs.
-5. **Frame Alignment & Anchors**: Boot soles pinned cleanly to canonical baseline (`normalizedY = 236 / 256` for Rangers, `238 / 256` for Dragonzord; `normalizedX = 0.50`) with zero involuntary vertical bobbing or horizontal cell clipping.
-6. **Choreographic Pacing**: Convincing, readable Progression across Anticipation, Execution, Impact, Follow-Through, and Recovery even with all VFX turned off.
-7. **Transparency & Sprite Dimensions**: `100%` transparent (`alpha = 0`) exterior background and enclosed interior negative spaces; exact `256×256` cell sizing (`1024×1024` master sprites, uniform row-major packed sheet grid, nearest-neighbor crisp pixels).
-8. **Timing & Transitions**: Verified `nominalFps`, per-frame `durationMs`, clean loop seam (idle/walk/roar loops), `holdLastFrame` where required (`DEFEAT`), and smooth transition (`nextStateKey`) back to `BATTLE_IDLE` / `BATTLE_STANCE`.
-9. **Gameplay Playback & Battlefield Alignment**: Verified inside actual combat rendering (`HdSpriteAnimController`, `Hd2dBattleSpriteRenderer`) across `1×`, `2×`, and `3×` combat speeds, confirming unit scale uniformity, ground alignment, and strike reach.
+#### Gate 2 — Artistic Approval (Mandatory Human / Visual Inspection)
+Required before **any** animation is promoted from prototype to production-approved status:
+1. **Frame-by-Frame Visual Audit**: Every individual frame (`0 .. frameCount - 1`) inspected directly for character identity lock, crisp `#05070C` outlines, 4-tone cel shading with slate-blue shadows, anatomy/joint correctness, armor/emblem persistence, weapon grip/holster continuity, and zero visual popping or fused limbs.
+2. **No-VFX Movement Readability**: Actual sequence playback inspected with **all combat VFX disabled**, confirming distinct anticipation, execution, impact, follow-through, and recovery with genuine 1990s arcade fighting-game weight and personality.
+3. **Actual In-Game Playback Inspection**: Verified live inside Ranger Saga's battle/presentation stage across `1×`, `2×`, and `3×` combat speeds (and with combat VFX enabled to verify anchor/impact alignment, scale uniformity, and ground contact).
+4. **Explicit Sign-Off**: Only after Gate 1 AND Gate 2 both pass is an animation designated production-approved.
+
+**Prototype Status Notice (Batch 1 Classic MMPR Green Baseline):**
+- The existing Phase 3C Batch 1 Classic MMPR Green animations currently on disk (including the 32-frame Combo Sequence, 32-frame Forward/Reverse Mode Transforms, 20-frame Defeat, and prior procedurally constructed pilot sheets) are explicitly classified as **unapproved prototypes** retained only as temporary compiling runtime baselines.
+- They pass technical checks (Gate 1) only; they have **NOT** passed Gate 2 Artistic Approval and **MUST NOT** be used as the artistic quality benchmark or visual construction template for future illustrated animations.
 
 ### F. Animation and VFX Separation
-- **Physical Choreography First**: Character/Zord animation sheets and full-body choreography must be **completed and validated cleanly (with VFX disabled)** before final choreography-dependent VFX placement, anchor tuning (`vfxAnchorX` / `vfxAnchorY`), or impact frame binding (`isImpactFrame`).
+- **Physical Choreography First**: Character/Zord illustrated animation sequences must be completed and visually validated with **VFX disabled** before final choreography-dependent VFX placement, anchor tuning (`vfxAnchorX` / `vfxAnchorY`), or impact frame binding (`isImpactFrame`).
 - **Preserve Existing VFX Architecture**: Preserve the existing `PixelVfxEngine` (`PixelVfxCompositor` 9-layer render pipeline: `BACKGROUND_FLOOR`, `BEHIND_UNIT`, `CHARACTER_ATTACHED`, `ATTACK_PATTERN`, `PROJECTILE_BEAM`, `IMPACT_FLASH`, `FOREGROUND_PARTICLES`, `CINEMATIC_OVERLAY`, `LIGHTING_ATMOSPHERE`), `CombatVfxRegistry`, `CombatVfxManager`, `HdPixelVfxCanvasRenderer`, approved `vfx_sheet_*.png` and `1024×256` effect sheets, and all completed VFX work.
-- Never use VFX smears/flashes to mask missing animation frames or weak body mechanics, and **never discard, replace, or prematurely reposition existing approved VFX** while auditing or building animations.
+- Never use VFX smears or flashes to hide weak body mechanics, warped anatomy, or missing key poses, and **never discard, replace, or prematurely reposition existing approved VFX** while auditing or building character animations.
 
-### G. Initial Animation Test Scope
-- The authorized initial framework pilot and validation subjects remain strictly:
-  1. **MMPR Green Ranger** (`mmpr_green` + `suit_mmpr_green_metallic`, manifest in `HdMmprGreenAndDragonzordFullBodyManifest`)
-  2. **Dragonzord** (`zord_dragonzord`, manifest in `HdMmprGreenAndDragonzordFullBodyManifest`)
-- Existing baselines for these two subjects must be thoroughly audited against Sections `9.A–9.F` before expanding multi-frame sheet production across broader rosters or altering downstream sheets.
-- During documentation/audit tasks, **no new sprites, animation frames, or VFX assets may be generated or modified**.
+### G. Initial Validation & Proof-of-Concept Scope
+- The authorized initial validation subjects for the modernized Illustrated Animation Pipeline are:
+  1. **Classic MMPR Green Ranger** (`mmpr_green` — strictly preserving the approved master `img_ranger_mmpr_green_option_b.png` unchanged)
+  2. **Dragonzord** (`zord_dragonzord`)
+- Metallic MMPR Green (`suit_mmpr_green_metallic`) and broader roster migrations remain explicitly deferred until the Classic MMPR Green and Dragonzord illustrated proof-of-concept sequences pass both Gate 1 (Technical Validation) and Gate 2 (Artistic Approval) and the memory-aware runtime loader is verified.
+- During architecture/audit batches (such as Batch 0), **no new character sprites, replacement animation frames, or VFX assets may be generated or modified**.
 
 ### H. Permanent AI Production Contract
 Every future AI session creating, editing, reviewing, or integrating Ranger Saga visual assets or animations **MUST** abide by the following non-negotiable rules:
 1. **Read & Follow Authoritative Art Bible First**: Read `/RANGER_SAGA_ART_BIBLE.md` before proposing, generating, or modifying any visual or animation asset.
-2. **Treat Approved References as Mandatory Constraints**: Lock to `ApprovedRangerArtworkRegistry`, show-accurate reference photos, and approved Option B sprites via dual-anchoring (Law I).
-3. **Preserve Existing Integration Contracts**: Keep `HdRangerAnimState` / `HdZordAnimState` / `HdEnemyAnimState` IDs, `HdPivotPoint` anchors, atlas layouts, trigger mappings, `CombatVfxRegistry` specs, and gameplay combat code intact unless explicitly authorized.
-4. **Never Silently Reduce Frame Counts or Quality**: Strictly enforce December 4 minimums (`16` baseline / `16–24` Attacks / `20–32` Specials / `24–40+` Ultimates, Combos, Transformations, Battlizers / `12–16` Hit & Block) and full 5-key-pose + 9-check QA standards.
-5. **Never Substitute Generic Designs**: Never swap show-accurate helmets, morphers, armor, or signature weapons/guns for generic fantasy blades or reused animations.
-6. **Report Conflicts Before Editing**: If code, legacy sheets, or new instructions conflict with this Art Bible or an approved reference, stop and report the exact conflict before modifying files.
-7. **Stop Rather Than Invent**: If a canonical reference photo, move specification, or design requirement is missing or ambiguous, stop and ask rather than hallucinating costume or weapon details.
-8. **Validate Complete Output**: Verify every output frame-by-frame (transparency, dimensions, outlines, slate-blue shadows, anchors, weapon continuity, frame count, timing, gameplay alignment) against this contract before reporting completion.
+2. **Treat Approved References & Masters as Mandatory Constraints**: Lock to `ApprovedRangerArtworkRegistry`, show-accurate reference photos, and approved Option B master sprites via dual-anchoring (Law I); never modify or overwrite approved master sprites (such as `img_ranger_mmpr_green_option_b.png`).
+3. **Illustrate Poses Deliberately — Do Not Ship Wireframe/Cutout Deformations**: Produce individually illustrated / artistically corrected frames with genuine 1990s arcade fighting-game anatomy, weight, and readability. Use wireframes, rigs, or pose guides only as optional planning aids, never as finished sprite construction or deformation drivers.
+4. **Prioritize Movement Quality Over Arbitrary Frame Quotas**: Choose frame counts and per-frame `durationMs` timing to maximize silhouette clarity, punch, weight, and memory efficiency rather than padding frames to hit obsolete quotas.
+5. **Enforce Separate Technical & Artistic Approval Gates**: Never claim an animation is approved merely because automated tests pass; present frame-by-frame visual evidence and playback verification for explicit Gate 2 Artistic Approval, and clearly distinguish prototypes from approved production assets.
+6. **Preserve Existing Integration Contracts**: Keep `HdRangerAnimState` / `HdZordAnimState` / `HdEnemyAnimState` IDs, `HdPivotPoint` anchors, trigger mappings, `CombatVfxRegistry` specs, and gameplay combat code intact unless explicitly authorized as part of an approved migration batch.
+7. **Never Substitute Generic Designs**: Never swap show-accurate helmets, morphers, armor, or signature weapons/guns for generic fantasy blades or reused animations.
+8. **Report Conflicts & Stop Rather Than Invent**: If code, legacy sheets, memory constraints, or instructions conflict with this Art Bible or an approved reference—or if a canonical reference or move detail is missing—stop and report the conflict rather than hallucinating details.
 
 ---
 
 ## 10. DOCUMENTATION CONSOLIDATION & SUPERSESSION GOVERNANCE
 
 To maintain **one single authoritative visual and animation source of truth** across Ranger Saga:
-- **Authoritative Standard**: `/RANGER_SAGA_ART_BIBLE.md` supersedes all ad-hoc, partial, or conflicting visual/animation guidance.
+- **Authoritative Standard**: `/RANGER_SAGA_ART_BIBLE.md` (`v2.7 Consolidated`) supersedes all ad-hoc, partial, or conflicting visual/animation guidance.
+- **Companion Engineering Architecture**: `/PHASE_3C_ANIMATION_PIPELINE_ARCHITECTURE.md` serves as the technical companion documenting the existing animation architecture audit, measured memory/storage baseline, memory feasibility analysis, recommended memory-aware asset-loading/rendering pipeline, and staged migration plan implementing `v2.7`.
 - **Reconciled Code & Registry Alignment**:
-  - `ArtBibleStandardRegistry.kt` and `RangerAnimationIdentityStandards.kt` codify Sections `0–6` and `8` in Kotlin and remain aligned with this document.
-  - Attack phase numbers (`0.20 / 0.54 / 0.78` in `CharacterAnimationStateMachine`, `0.78` attack / `0.22–0.76` hit remapping in `HdSpriteAnimationRegistry`) and `HdPivotPoint` anchors (`236/256`, `238/256`) are documented accurately in Section `1` and Section `2`.
+  - `ArtBibleStandardRegistry.kt` and `RangerAnimationIdentityStandards.kt` codify Sections `0–6` and `8` in Kotlin and will be updated in a subsequent code batch to mirror `v2.7`'s `ART_BIBLE_VERSION` and separate Technical vs. Artistic approval fields (untouched in Batch 0 per scope constraints).
+  - Attack phase numbers (`0.20 / 0.54 / 0.78` in `CharacterAnimationStateMachine`, `0.78` attack / `0.22–0.76` hit remapping in `HdSpriteAnimationRegistry`) and `HdPivotPoint` anchors (`236/256`, `238/256`) are documented accurately in Sections `1` and `2`.
   - Section `8.6`'s 6-stage breakdown (`Preparation -> Anticipation -> Execution -> Impact/Discharge -> Follow-Through -> Recovery`) and Section `9.B`'s 5 controlled key poses (`Anticipation`, `Execution`, `Impact`, `Follow-Through`, `Recovery`) operate together with Preparation serving as the transition entry into Anticipation.
-- **Superseded Legacy Patterns (Preserved in Runtime Only Until Upgraded)**:
-  - **Legacy Procedural `28×30` Sheets (`RangerAnimationSystem.kt` / `RangerAnimationCatalog`)**: Retained in code solely for existing UI/fallback compatibility; **superseded** for all art/animation production by the Option B `1024×1024` / `256×256`-cell transparent RGBA standard (Sections `1` and `9`).
-  - **Compressed Fallback Frame Layouts (`HdUniversalRangerSheetBuilder`) & Sub-Minimum Legacy Pilot Slots**: Existing shorter frame counts in fallback builders (`10–20` frames) or legacy manifests (e.g., `mmpr_green` `COMBO_SEQUENCE = 20`, `MODE_TRANSFORM = 12`, `DEFEAT = 12`) are **superseded as production targets** by the December 4 frame-count standard in Section `9.C`. Existing runtime assets remain untouched until explicitly scheduled for audit/upgrade.
+- **Superseded Legacy & Transitional Patterns (Preserved in Runtime Only Until Migrated)**:
+  - **Legacy Procedural `28×30` Sheets (`RangerAnimationSystem.kt` / `RangerAnimationCatalog`)**: Retained in code solely for existing UI/fallback compatibility; **superseded** for all art/animation production by the Option B `1024×1024` master + Illustrated Animation Production standard (Sections `1` and `9`).
+  - **Wireframe/Rig-Constructed & Procedurally Warped Sprite Generators (Including Batch 1 Classic MMPR Green Prototypes)**: **Superseded** as a production method by Individually Illustrated Animation Production (Section `9.B`). Existing generated sheets on disk remain unmodified in runtime only until replaced by Gate 2–approved illustrated assets.
+  - **Rigid December 4 Frame-Count Quotas (`v2.6` Section `9.C`)**: **Superseded as mandatory quotas** by Section `9.C`'s quality-driven frame-count standard so sequences are authored for 1990s arcade readability, weight, and memory feasibility rather than arbitrary frame padding.
 - **Historical Approval Records Preserved (Non-Competing)**:
-  - `/.aistudio/artifacts/brain/f9d63772-d580-4a8c-9663-3718ad7f41cb/mode_change_redesign_approval.md` is retained as a historical visual approval draft for Target 1–4 Mode Changes (`MMPR Red Dragon Shield`, `Mystic Force Red/Blue/Green Legend Mode`, and `Mystic Lion Staff`). Its show-accurate costume/weapon details remain valid under Law I; this Art Bible (`v2.6 Consolidated`) governs all animation production rules, frame counts, and QA contracts.
+  - `/.aistudio/artifacts/brain/f9d63772-d580-4a8c-9663-3718ad7f41cb/mode_change_redesign_approval.md` is retained as a historical visual approval draft for Target 1–4 Mode Changes (`MMPR Red Dragon Shield`, `Mystic Force Red/Blue/Green Legend Mode`, and `Mystic Lion Staff`). Its show-accurate costume/weapon details remain valid under Law I; this Art Bible (`v2.7 Consolidated`) governs all animation production rules, illustrated pose standards, and two-gate QA contracts.
 - **Unrelated Workspace Docs**: `/BUILD_WORKFLOW_GUARDRAILS.md` governs Gradle build/test serialization and verification only and does not compete with visual or animation standards.
 
 
