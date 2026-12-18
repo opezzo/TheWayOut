@@ -249,28 +249,48 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                         (0.58f + brace * 0.06f) to (0.48f - brace * 0.03f)
                     },
                 ),
-                // Combo Sequence: preserves current 20f sheet; Phase 3C target = 24-32f
+                // Combo Sequence: Phase 3C Batch 1 upgraded Classic MMPR Green to 32f (24-32f target); Metallic stays 20f until Batch 2
                 HdRangerAnimState.COMBO_SEQUENCE.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.COMBO_SEQUENCE.stateKey,
                     displayName = if (isMetallicMode) "Metallic Dragon Combo Assault" else "Dragon Power Combo Assault",
                     resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_combo_sequence else R.drawable.hd_anim_mmpr_green_combo_sequence,
                     resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_combo_sequence" else "hd_anim_mmpr_green_combo_sequence",
-                    md5 = if (isMetallicMode) "7c998701d68c21751b655a3309003678" else "9e9010fdd1e03a7c1624812186324015",
-                    w = 1280, h = 1024, cols = 5, rows = 4, frameCount = 20,
+                    md5 = if (isMetallicMode) "7c998701d68c21751b655a3309003678" else "d12cd8e132a3d49ea94b8aef9332616c",
+                    w = if (isMetallicMode) 1280 else 2048,
+                    h = 1024,
+                    cols = if (isMetallicMode) 5 else 8,
+                    rows = 4,
+                    frameCount = if (isMetallicMode) 20 else 32,
                     fps = 22f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_WEAPON_SLASH,
-                    cueStartFrame = 4, cueEndFrame = 16,
+                    cueStartFrame = if (isMetallicMode) 4 else 6,
+                    cueEndFrame = if (isMetallicMode) 16 else 26,
                     intensity = if (isMetallicMode) 0.98f else 0.92f,
                     cueProvider = { idx, _ ->
-                        when (idx) {
-                            in 4..6 -> HdVfxCueType.RANGER_GRID_SPARK
-                            in 7..12 -> HdVfxCueType.RANGER_WEAPON_SLASH
-                            in 13..16 -> HdVfxCueType.RANGER_RESONANCE_SURGE
-                            else -> HdVfxCueType.NONE
+                        if (isMetallicMode) {
+                            when (idx) {
+                                in 4..6 -> HdVfxCueType.RANGER_GRID_SPARK
+                                in 7..12 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                                in 13..16 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                                else -> HdVfxCueType.NONE
+                            }
+                        } else {
+                            when (idx) {
+                                in 6..9 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                                in 13..15 -> HdVfxCueType.RANGER_GRID_SPARK
+                                in 23..26 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                                else -> HdVfxCueType.NONE
+                            }
                         }
                     },
-                    impactProvider = { idx, _ -> idx in 5..6 || idx in 9..10 || idx in 14..15 },
+                    impactProvider = { idx, _ ->
+                        if (isMetallicMode) {
+                            idx in 5..6 || idx in 9..10 || idx in 14..15
+                        } else {
+                            idx in 7..8 || idx in 14..15 || idx in 24..25
+                        }
+                    },
                     durationProvider = { p, baseMs -> attackTimingCurve(p, baseMs) },
                     anchorProvider = { p ->
                         val step = sin(p * PI).toFloat()
@@ -294,19 +314,23 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                         (0.52f + flourish * 0.08f) to (0.44f - flourish * 0.06f)
                     },
                 ),
-                // Defeat: preserves current 12f sheet; Phase 3C target = >= 16f
+                // Defeat: Phase 3C Batch 1 upgraded Classic MMPR Green to 20f (>= 16f target); Metallic stays 12f until Batch 2
                 HdRangerAnimState.DEFEAT.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.DEFEAT.stateKey,
                     displayName = if (isMetallicMode) "Metallic Emerald Defeat Collapse" else "Dragon Power Defeat Collapse",
                     resId = if (isMetallicMode) R.drawable.hd_anim_mmpr_green_metallic_defeat else R.drawable.hd_anim_mmpr_green_defeat,
                     resName = if (isMetallicMode) "hd_anim_mmpr_green_metallic_defeat" else "hd_anim_mmpr_green_defeat",
-                    md5 = if (isMetallicMode) "97c23bdb39b68e3b1e8c526b0a28afb4" else "deab86d6ce5247318108fdc6e3762853",
-                    w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
+                    md5 = if (isMetallicMode) "97c23bdb39b68e3b1e8c526b0a28afb4" else "666315eac2ccfa451b8e8c54634c0624",
+                    w = if (isMetallicMode) 1024 else 1280,
+                    h = if (isMetallicMode) 768 else 1024,
+                    cols = if (isMetallicMode) 4 else 5,
+                    rows = if (isMetallicMode) 3 else 4,
+                    frameCount = if (isMetallicMode) 12 else 20,
                     fps = 16f, looping = false, holdLastFrame = true,
                     impactProvider = { _, _ -> false },
                     anchorProvider = { p -> 0.50f to (0.50f + p * 0.14f) },
                 ),
-                // Mode Transform: distinguishes classic -> metallic vs metallic -> classic; Phase 3C target = 32..40f
+                // Mode Transform: Phase 3C Batch 1 dedicated 32f forward (classic -> metallic) & 32f reverse (metallic -> classic) sheets
                 HdRangerAnimState.MODE_TRANSFORM.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.MODE_TRANSFORM.stateKey,
                     displayName = if (isMetallicMode) {
@@ -314,16 +338,29 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                     } else {
                         "Classic -> Metallic Emerald Armor Ignition"
                     },
-                    resId = R.drawable.hd_anim_mmpr_green_mode_transform,
-                    resName = "hd_anim_mmpr_green_mode_transform",
-                    md5 = "9c90ea48eacd1ecd3a7fd1503b65f4d7",
-                    w = 1024, h = 768, cols = 4, rows = 3, frameCount = 12,
+                    resId = if (isMetallicMode) {
+                        R.drawable.hd_anim_mmpr_green_mode_transform_reverse
+                    } else {
+                        R.drawable.hd_anim_mmpr_green_mode_transform
+                    },
+                    resName = if (isMetallicMode) {
+                        "hd_anim_mmpr_green_mode_transform_reverse"
+                    } else {
+                        "hd_anim_mmpr_green_mode_transform"
+                    },
+                    md5 = if (isMetallicMode) {
+                        "d857cb43940a42c033505d9b3fba0c31"
+                    } else {
+                        "ab3a161467eff5552dd93675bf92928b"
+                    },
+                    w = 2048, h = 1024, cols = 8, rows = 4, frameCount = 32,
                     fps = 22f, looping = false,
                     nextState = HdRangerAnimState.BATTLE_IDLE.stateKey,
                     cue = HdVfxCueType.RANGER_MODE_TRANSFORM_FLASH,
-                    cueStartFrame = 3, cueEndFrame = 11,
+                    cueStartFrame = if (isMetallicMode) 8 else 10,
+                    cueEndFrame = if (isMetallicMode) 24 else 25,
                     intensity = 1.00f,
-                    impactProvider = { idx, _ -> idx in 5..7 },
+                    impactProvider = { idx, _ -> if (isMetallicMode) idx in 14..18 else idx in 16..20 },
                     anchorProvider = { p ->
                         val directionalPhase = if (isMetallicMode) 1f - p else p
                         (0.50f + 0.06f * sin(directionalPhase * 2.0 * PI).toFloat()) to

@@ -158,8 +158,8 @@ class Phase3BAnimationArchitectureTest {
 
     @Test
     fun phase3BPreservesExistingFrameCountsWhileDocumentingPhase3CTargets() {
-        assertEquals(260, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
-        assertEquals(260, HdSpriteAnimationRegistry.mmprGreenMetallicPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(300, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(280, HdSpriteAnimationRegistry.mmprGreenMetallicPackage.sequences.values.sumOf { it.frameCount })
         assertEquals(212, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
 
         val greenTargets = ArtBibleStandardRegistry.phase3CAnimationTargets("mmpr_green")

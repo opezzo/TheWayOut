@@ -323,10 +323,10 @@ class HdSpriteAnimationFrameworkTest {
             HdRangerAnimState.ULTIMATE_ABILITY to 28..36,
             HdRangerAnimState.HIT_REACTION to 10..16,
             HdRangerAnimState.BLOCK_REACTION to 10..16,
-            HdRangerAnimState.COMBO_SEQUENCE to 18..28,
+            HdRangerAnimState.COMBO_SEQUENCE to 24..32,
             HdRangerAnimState.VICTORY to 20..28,
-            HdRangerAnimState.DEFEAT to 12..20,
-            HdRangerAnimState.MODE_TRANSFORM to 12..20,
+            HdRangerAnimState.DEFEAT to 16..24,
+            HdRangerAnimState.MODE_TRANSFORM to 24..40,
             HdRangerAnimState.ENTRANCE to 12..20,
             HdRangerAnimState.ROLL_CALL to 12..20,
         )
@@ -334,10 +334,10 @@ class HdSpriteAnimationFrameworkTest {
         val pilotRanger = HdSpriteAnimationRegistry.mmprGreenPackage
         assertEquals(HdEntityClass.RANGER, pilotRanger.entityClass)
         assertEquals(14, pilotRanger.sequences.size)
-        assertEquals(260, pilotRanger.sequences.values.sumOf { it.frameCount })
+        assertEquals(300, pilotRanger.sequences.values.sumOf { it.frameCount })
         val metallicRanger = HdSpriteAnimationRegistry.mmprGreenMetallicPackage
         assertEquals(14, metallicRanger.sequences.size)
-        assertEquals(260, metallicRanger.sequences.values.sumOf { it.frameCount })
+        assertEquals(280, metallicRanger.sequences.values.sumOf { it.frameCount })
         highFluidityPilotRanges.forEach { (state, range) ->
             val seq = pilotRanger.sequences[state.stateKey]
             assertNotNull("Missing ${pilotRanger.entityId} sequence: $state", seq)
@@ -564,7 +564,7 @@ class HdSpriteAnimationFrameworkTest {
         val defeatSample = rangerCtrl.advance(10_000f)
         assertTrue(defeatSample.isCompleted)
         assertEquals(HdRangerAnimState.DEFEAT.stateKey, rangerCtrl.currentStateKey)
-        assertEquals(11, defeatSample.frameIndex)
+        assertEquals(19, defeatSample.frameIndex)
 
         // Dragonzord drill attack transitions cleanly to BATTLE_STANCE
         val zordCtrl = HdSpriteAnimController(HdSpriteAnimationRegistry.dragonzordPackage)
@@ -1086,7 +1086,7 @@ class HdSpriteAnimationFrameworkTest {
     @Test
     fun highFluidityPilotSubjects_mmprGreenAndDragonzord_areSmoothGroundPinnedAndPacedBySequenceDuration() {
         val nodpi = resolveNodpiDir()
-        assertEquals(260, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(300, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
         assertEquals(212, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
 
         val pilotIdleSeqs = listOf(
