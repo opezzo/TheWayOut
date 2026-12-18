@@ -880,7 +880,8 @@ object HdSpriteAnimationRegistry {
             lowerName.contains("symphony finale") ||
             lowerName.contains("orbital bombardment") ||
             lowerName.contains("nightmare dragon resonance") -> HdRangerAnimState.ULTIMATE_ABILITY
-        // Deferred weapon-specific decision: preserve Mechanized Flute Sonic Saw's existing UNIQUE_ABILITY routing.
+        // Machine Dragon Dagger alternate weapon ability: uses two-hand flute posture paired with
+        // the runtime Machine Dragon Dagger overlay and RANGER_MECHA_SONIC_SAW cog-wave VFX.
         lowerName.contains("mechanized flute sonic saw") -> HdRangerAnimState.UNIQUE_ABILITY
         // Unarmed martial move: Dragon Kick Flurry (emits VfxKind.MELEE in live CombatViewModel).
         lowerName.contains("dragon kick flurry") -> HdRangerAnimState.BASIC_GRID_ATTACK

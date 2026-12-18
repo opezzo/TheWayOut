@@ -64,7 +64,9 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
             },
             defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
             sourceMastersDirectory = sourceDir,
-            sequences = linkedMapOf(
+            sequences = if (!isMetallicMode) {
+                LinkedHashMap(HdPhase3CIllustratedPocManifest.allMmprGreenIllustratedSequences)
+            } else linkedMapOf(
                 HdRangerAnimState.STANDARD_IDLE.stateKey to seqRangerMeta(
                     stateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
                     displayName = if (isMetallicMode) "Metallic Emerald Guard Idle" else "Classic Dragon Guard Idle (Legacy Fallback)",
@@ -421,14 +423,7 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
                         (0.52f + salute * 0.10f) to (0.38f - salute * 0.08f)
                     },
                 ),
-            ).apply {
-                if (!isMetallicMode) {
-                    put(
-                        HdPhase3CIllustratedPocManifest.STATE_KEY_ATTACK_RECOVERY,
-                        HdPhase3CIllustratedPocManifest.mmprGreenAttackRecoverySequence,
-                    )
-                }
-            },
+            ),
         )
     }
 

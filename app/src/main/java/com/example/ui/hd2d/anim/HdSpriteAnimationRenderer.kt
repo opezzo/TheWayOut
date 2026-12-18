@@ -106,6 +106,7 @@ fun DrawScope.drawHdSpriteVfxCue(
     primaryColor: Color = DragonEmerald,
     accentColor: Color = MorphinGold,
     flipHorizontal: Boolean = false,
+    equippedAlternateWeaponId: String? = null,
 ) {
     val frame = sample.frameMeta
     if (frame.vfxCue == HdVfxCueType.NONE || frame.vfxIntensity <= 0.01f) return
@@ -116,8 +117,16 @@ fun DrawScope.drawHdSpriteVfxCue(
         x = cellLeft + drawWidthPx * frame.vfxAnchorX,
         y = cellTop + drawHeightPx * frame.vfxAnchorY,
     )
+    val resolvedCue = if (
+        frame.vfxCue == HdVfxCueType.RANGER_MELODY_WAVE &&
+        MmprGreenWeaponOverlay.isMachineDragonDaggerEquipped(pkg.entityId, equippedAlternateWeaponId)
+    ) {
+        HdVfxCueType.RANGER_MECHA_SONIC_SAW
+    } else {
+        frame.vfxCue
+    }
     drawRangerChoreographyVfxCue(
-        cue = frame.vfxCue,
+        cue = resolvedCue,
         anchor = anchor,
         drawWidthPx = drawWidthPx,
         primaryColor = primaryColor,
@@ -393,6 +402,29 @@ fun DrawScope.drawRangerChoreographyVfxCue(
             drawPixelSteppedRing(anchor, px * 6.2f, px * 8.2f, 6, px * 1.0f, CyberCyan.copy(alpha = 0.95f * intensity))
             drawPixelSteppedRing(anchor, px * 4.4f, px * 6.0f, 6, px * 0.75f, MorphinGold.copy(alpha = 0.90f * intensity))
             drawOutlinedPixelStar(Offset(anchor.x, anchor.y - px * 2.4f), px * 1.25f, Color.White.copy(alpha = intensity), CyberCyan.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.RANGER_MECHA_SONIC_SAW -> {
+            val sawCrimson = Color(0xFFE11D48)
+            val brassGold = Color(0xFFF59E0B)
+            drawControlledCueBloom(anchor, px * 9.6f, sawCrimson, 0.40f * intensity)
+            // Spinning serrated brass cog-teeth ring radiating forward from the Machine Dragon Dagger resonator
+            val teeth = 8
+            val spinRad = phase * 360.0 * PI / 180.0
+            for (ring in 0..1) {
+                val baseR = px * (4.6f + ring * 3.4f)
+                val ringCenter = Offset(anchor.x + ring * px * 2.4f, anchor.y)
+                val ringCol = if (ring == 0) brassGold else sawCrimson
+                drawPixelSteppedRing(ringCenter, baseR, baseR, 12, px * 0.85f, ringCol.copy(alpha = (0.90f - ring * 0.16f) * intensity))
+                for (t in 0 until teeth) {
+                    val a = spinRad + t * (2.0 * PI / teeth)
+                    val tx = ringCenter.x + cos(a).toFloat() * (baseR + px * 1.5f)
+                    val ty = ringCenter.y + sin(a).toFloat() * (baseR + px * 1.5f)
+                    snapCuePixel(tx - px * 0.45f, ty - px * 0.45f, 1.9f, 1.9f, px, VfxPaletteTokens.InkOutline.copy(alpha = 0.80f * intensity))
+                    snapCuePixel(tx, ty, 1.1f, 1.1f, px, (if (t % 2 == 0) brassGold else sawCrimson).copy(alpha = intensity))
+                }
+            }
+            drawOutlinedPixelStar(anchor, px * 1.55f, Color.White.copy(alpha = intensity), sawCrimson.copy(alpha = intensity))
         }
 
         // --- DRAGONZORD 6 REUSABLE MECHANICAL HD PIXEL VFX CATEGORIES ---

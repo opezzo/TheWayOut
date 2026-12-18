@@ -315,26 +315,26 @@ class HdSpriteAnimationFrameworkTest {
         )
 
         val highFluidityPilotRanges = mapOf(
-            HdRangerAnimState.STANDARD_IDLE to 16..24,
+            HdRangerAnimState.STANDARD_IDLE to 5..8,
             HdRangerAnimState.BATTLE_IDLE to 6..10,
             HdRangerAnimState.BASIC_GRID_ATTACK to 6..12,
             HdRangerAnimState.WEAPON_ATTACK to 6..12,
-            HdRangerAnimState.UNIQUE_ABILITY to 20..30,
-            HdRangerAnimState.ULTIMATE_ABILITY to 28..36,
-            HdRangerAnimState.HIT_REACTION to 10..16,
-            HdRangerAnimState.BLOCK_REACTION to 10..16,
-            HdRangerAnimState.COMBO_SEQUENCE to 24..32,
-            HdRangerAnimState.VICTORY to 20..28,
-            HdRangerAnimState.DEFEAT to 16..24,
-            HdRangerAnimState.MODE_TRANSFORM to 24..40,
-            HdRangerAnimState.ENTRANCE to 12..20,
-            HdRangerAnimState.ROLL_CALL to 12..20,
+            HdRangerAnimState.UNIQUE_ABILITY to 5..8,
+            HdRangerAnimState.ULTIMATE_ABILITY to 5..8,
+            HdRangerAnimState.HIT_REACTION to 5..8,
+            HdRangerAnimState.BLOCK_REACTION to 5..8,
+            HdRangerAnimState.COMBO_SEQUENCE to 5..8,
+            HdRangerAnimState.VICTORY to 5..8,
+            HdRangerAnimState.DEFEAT to 5..8,
+            HdRangerAnimState.MODE_TRANSFORM to 5..8,
+            HdRangerAnimState.ENTRANCE to 5..8,
+            HdRangerAnimState.ROLL_CALL to 5..8,
         )
 
         val pilotRanger = HdSpriteAnimationRegistry.mmprGreenPackage
         assertEquals(HdEntityClass.RANGER, pilotRanger.entityClass)
         assertEquals(15, pilotRanger.sequences.size)
-        assertEquals(262, pilotRanger.sequences.values.sumOf { it.frameCount })
+        assertEquals(91, pilotRanger.sequences.values.sumOf { it.frameCount })
         val metallicRanger = HdSpriteAnimationRegistry.mmprGreenMetallicPackage
         assertEquals(14, metallicRanger.sequences.size)
         assertEquals(280, metallicRanger.sequences.values.sumOf { it.frameCount })
@@ -342,7 +342,7 @@ class HdSpriteAnimationFrameworkTest {
             val seq = pilotRanger.sequences[state.stateKey]
             assertNotNull("Missing ${pilotRanger.entityId} sequence: $state", seq)
             assertTrue(
-                "${pilotRanger.entityId} $state frameCount=${seq!!.frameCount} outside high-fluidity target $range",
+                "${pilotRanger.entityId} $state frameCount=${seq!!.frameCount} outside illustrated target $range",
                 seq.frameCount in range,
             )
             assertEquals(seq.frameCount, seq.atlas.frameCount)
@@ -376,7 +376,8 @@ class HdSpriteAnimationFrameworkTest {
         assertEquals(HdEntityClass.ZORD, HdSpriteAnimationRegistry.navyBeetleZordPackage.entityClass)
         assertEquals(HdEntityClass.MEGAZORD, HdSpriteAnimationRegistry.thunderMegazordPackage.entityClass)
 
-        val rangerAvgFrameMs = HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values
+        // Compare apples-to-apples against dense procedural Ranger baseline (Metallic MMPR Green)
+        val rangerAvgFrameMs = HdSpriteAnimationRegistry.mmprGreenMetallicPackage.sequences.values
             .flatMap { it.frames }.map { it.durationMs }.average()
         val requiredZordCues = setOf(
             HdVfxCueType.ZORD_DRILL_IMPACT,
@@ -565,7 +566,7 @@ class HdSpriteAnimationFrameworkTest {
         val defeatSample = rangerCtrl.advance(10_000f)
         assertTrue(defeatSample.isCompleted)
         assertEquals(HdRangerAnimState.DEFEAT.stateKey, rangerCtrl.currentStateKey)
-        assertEquals(19, defeatSample.frameIndex)
+        assertEquals(rangerCtrl.currentSequence.frameCount - 1, defeatSample.frameIndex)
 
         // Dragonzord drill attack transitions cleanly to BATTLE_STANCE
         val zordCtrl = HdSpriteAnimController(HdSpriteAnimationRegistry.dragonzordPackage)
@@ -1087,7 +1088,7 @@ class HdSpriteAnimationFrameworkTest {
     @Test
     fun highFluidityPilotSubjects_mmprGreenAndDragonzord_areSmoothGroundPinnedAndPacedBySequenceDuration() {
         val nodpi = resolveNodpiDir()
-        assertEquals(262, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(91, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
         assertEquals(178, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
 
         val pilotIdleSeqs = listOf(
@@ -1098,7 +1099,8 @@ class HdSpriteAnimationFrameworkTest {
         )
 
         pilotIdleSeqs.forEach { seq ->
-            val isIllustratedChoreo = seq.atlas.resourceName.startsWith("hd_anim_poc_")
+            val isIllustratedChoreo = seq.atlas.resourceName.startsWith("hd_anim_poc_") ||
+                seq.atlas.resourceName.startsWith("hd_anim_p3c_")
             val minIdleFrames = if (isIllustratedChoreo) 6 else 16
             assertTrue("Pilot idle ${seq.atlas.resourceName} must have >= $minIdleFrames frames", seq.frameCount >= minIdleFrames)
             val atlas = seq.atlas

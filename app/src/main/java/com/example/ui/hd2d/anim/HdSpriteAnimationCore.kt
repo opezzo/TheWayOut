@@ -190,6 +190,7 @@ enum class HdVfxCueType {
     RANGER_SHADOW_SLASH,
     RANGER_SONIC_RING,
     RANGER_AEGIS_BARRIER,
+    RANGER_MECHA_SONIC_SAW,
 
     // Zord / Dragonzord reusable VFX cues (6 required categories)
     ZORD_DRILL_IMPACT,

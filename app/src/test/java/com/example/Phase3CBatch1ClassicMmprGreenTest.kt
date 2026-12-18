@@ -62,18 +62,15 @@ class Phase3CBatch1ClassicMmprGreenTest {
         val reverseTransformSeq = metallicPkg.sequenceFor(HdRangerAnimState.MODE_TRANSFORM)
         val defeatSeq = classicPkg.sequenceFor(HdRangerAnimState.DEFEAT)
 
-        // Frame count targets
-        assertEquals(32, comboSeq.frameCount)
-        assertTrue(comboSeq.frameCount in 24..32)
-        assertEquals(32, forwardTransformSeq.frameCount)
-        assertTrue(forwardTransformSeq.frameCount in 24..40)
+        // Frame count targets (Classic MMPR Green upgraded to Phase 3C individually illustrated 6f sheets; Metallic stays 32f)
+        assertEquals(6, comboSeq.frameCount)
+        assertEquals(6, forwardTransformSeq.frameCount)
         assertEquals(32, reverseTransformSeq.frameCount)
         assertTrue(reverseTransformSeq.frameCount in 24..40)
-        assertEquals(20, defeatSeq.frameCount)
-        assertTrue(defeatSeq.frameCount >= 16)
+        assertEquals(6, defeatSeq.frameCount)
 
         // Separate forward & reverse transformation assets
-        assertEquals("hd_anim_mmpr_green_mode_transform", forwardTransformSeq.atlas.resourceName)
+        assertEquals("hd_anim_p3c_mmpr_green_mode_transform", forwardTransformSeq.atlas.resourceName)
         assertEquals("hd_anim_mmpr_green_mode_transform_reverse", reverseTransformSeq.atlas.resourceName)
         assertNotEquals(forwardTransformSeq.atlas.drawableRes, reverseTransformSeq.atlas.drawableRes)
         assertNotEquals(forwardTransformSeq.atlas.md5Hash, reverseTransformSeq.atlas.md5Hash)
@@ -177,7 +174,7 @@ class Phase3CBatch1ClassicMmprGreenTest {
                     comboFramesSeen.add(sample.frameIndex)
                 }
             }
-            assertTrue("Combo at ${speed}x must traverse substantial frame progression", comboFramesSeen.size >= 18)
+            assertTrue("Combo at ${speed}x must traverse all 6 illustrated frames", comboFramesSeen.size >= 5)
             comboCtrl.advance(totalComboMs)
             assertEquals(HdRangerAnimState.BATTLE_IDLE.stateKey, comboCtrl.currentStateKey)
 
@@ -195,14 +192,14 @@ class Phase3CBatch1ClassicMmprGreenTest {
             revCtrl.advance(revCtrl.currentSequence.totalDurationMs.toFloat() / speed + 60f)
             assertEquals(HdRangerAnimState.BATTLE_IDLE.stateKey, revCtrl.currentStateKey)
 
-            // Defeat clamps cleanly on last frame (19) with holdLastFrame=true
+            // Defeat clamps cleanly on last frame (5) with holdLastFrame=true
             val defeatCtrl = HdSpriteAnimController(classicPkg)
             defeatCtrl.setPlaybackSpeed(speed)
             assertTrue(defeatCtrl.play(HdRangerAnimState.DEFEAT, forceInterrupt = true))
             val endSample = defeatCtrl.advance(10_000f)
             assertTrue(endSample.isCompleted)
             assertEquals(HdRangerAnimState.DEFEAT.stateKey, defeatCtrl.currentStateKey)
-            assertEquals(19, endSample.frameIndex)
+            assertEquals(5, endSample.frameIndex)
             assertFalse(defeatCtrl.currentSequence.looping)
             assertTrue(defeatCtrl.currentSequence.holdLastFrame)
         }

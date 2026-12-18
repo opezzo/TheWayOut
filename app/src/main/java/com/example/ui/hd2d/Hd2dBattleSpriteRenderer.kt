@@ -38,8 +38,10 @@ import com.example.ui.hd2d.anim.HdRangerAnimState
 import com.example.ui.hd2d.anim.HdSpriteAnimController
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
 import com.example.ui.hd2d.anim.HdSpriteAtlasStore
+import com.example.ui.hd2d.anim.MmprGreenWeaponOverlay
 import com.example.ui.hd2d.anim.drawHdAnimatedSpriteFrame
 import com.example.ui.hd2d.anim.drawHdSpriteVfxCue
+import com.example.ui.hd2d.anim.drawMmprGreenMachineDragonDaggerOverlay
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.MorphinGold
 import kotlinx.coroutines.launch
@@ -394,15 +396,38 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             colorFilter = hdFilter,
             flipHorizontal = flipHorizontal,
         )
+        val isMachineDagger = MmprGreenWeaponOverlay.isMachineDragonDaggerEquipped(
+            entityId = hdAnimPkg.entityId,
+            equippedAlternateWeaponId = equippedAlternateWeaponId,
+        )
+        if (isMachineDagger) {
+            val machineDaggerBitmap = ApprovedRangerBitmapStore.loadDrawable(
+                com.example.R.drawable.img_weapon_machine_mmpr_green_option_b,
+            )
+            if (machineDaggerBitmap != null) {
+                drawMmprGreenMachineDragonDaggerOverlay(
+                    weaponBitmap = machineDaggerBitmap,
+                    pkg = hdAnimPkg,
+                    sample = sample,
+                    groundCenter = groundCenter,
+                    drawWidthPx = hdDrawWidthPx,
+                    drawHeightPx = hdDrawHeightPx,
+                    alpha = (if (effectiveDefeat) 0.86f else 1f) * alpha,
+                    colorFilter = hdFilter,
+                    flipHorizontal = flipHorizontal,
+                )
+            }
+        }
         drawHdSpriteVfxCue(
             sample = sample,
             pkg = hdAnimPkg,
             groundCenter = groundCenter,
             drawWidthPx = hdDrawWidthPx,
             drawHeightPx = hdDrawHeightPx,
-            primaryColor = basePalette.weaponGlow,
-            accentColor = MorphinGold,
+            primaryColor = if (isMachineDagger) Color(0xFFE11D48) else basePalette.weaponGlow,
+            accentColor = if (isMachineDagger) Color(0xFFF59E0B) else MorphinGold,
             flipHorizontal = flipHorizontal,
+            equippedAlternateWeaponId = equippedAlternateWeaponId,
         )
     } else {
         val sheet = renderPlan.resolvedLegacySheet ?: RangerAnimationCatalog.spriteSheetFor(rangerId)

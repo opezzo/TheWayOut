@@ -253,6 +253,10 @@ fun CombatStageCanvas(
             com.example.ui.hd2d.anim.HdSpriteAtlasStore.releasePackages(encounterEnemyHdPackages)
         }
     }
+    remember(context) {
+        com.example.ui.hd2d.anim.HdSpriteAtlasStore.init(context)
+        true
+    }
     LaunchedEffect(context, combatHdPackages) {
         if (combatHdPackages.isEmpty()) return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -277,13 +281,17 @@ fun CombatStageCanvas(
                         com.example.ui.hd2d.anim.HdEnemyAnimState.TELEGRAPH_CHARGE.stateKey,
                         com.example.ui.hd2d.anim.HdEnemyAnimState.HIT_REACTION.stateKey,
                     )
-                    else -> listOf(
-                        com.example.ui.hd2d.anim.HdRangerAnimState.BATTLE_IDLE.stateKey,
-                        com.example.ui.hd2d.anim.HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
-                        com.example.ui.hd2d.anim.HdRangerAnimState.WEAPON_ATTACK.stateKey,
-                        com.example.ui.hd2d.anim.HdRangerAnimState.UNIQUE_ABILITY.stateKey,
-                        com.example.ui.hd2d.anim.HdRangerAnimState.HIT_REACTION.stateKey,
-                    )
+                    else -> if (pkg.entityId == com.example.ui.hd2d.anim.MmprGreenWeaponOverlay.CLASSIC_MMPR_GREEN_ID) {
+                        com.example.ui.hd2d.anim.HdPhase3CIllustratedPocManifest.allMmprGreenIllustratedSequences.keys.toList()
+                    } else {
+                        listOf(
+                            com.example.ui.hd2d.anim.HdRangerAnimState.BATTLE_IDLE.stateKey,
+                            com.example.ui.hd2d.anim.HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
+                            com.example.ui.hd2d.anim.HdRangerAnimState.WEAPON_ATTACK.stateKey,
+                            com.example.ui.hd2d.anim.HdRangerAnimState.UNIQUE_ABILITY.stateKey,
+                            com.example.ui.hd2d.anim.HdRangerAnimState.HIT_REACTION.stateKey,
+                        )
+                    }
                 }
                 com.example.ui.hd2d.anim.HdSpriteAtlasStore.preloadSequences(pkg, combatKeys)
             }

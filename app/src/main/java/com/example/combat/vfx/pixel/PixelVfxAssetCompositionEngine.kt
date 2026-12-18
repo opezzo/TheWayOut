@@ -2920,6 +2920,165 @@ object PixelVfxAssetCompositionResolver {
                 )
             }
 
+            // 1B. MACHINE DRAGON DAGGER — MECHANIZED FLUTE SONIC SAW (Spinning Brass/Crimson Cog Waves, NO Sleep Leaves)
+            (moveName.contains("mechanized flute sonic saw") ||
+                (inst.identity.equippedAlternateWeaponId == "weapon_machine_mmpr_green" &&
+                    kind == VfxKind.WEAPON_ABILITY)) -> {
+                moveTag = "machine_sonic_saw"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_MUZZLE_BURST,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                        startProgress = 0.04f,
+                        endProgress = 0.42f,
+                        scaleX = 1.26f * scale,
+                        scaleY = 1.26f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.88f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_TWIRL_VORTEX,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.PROJECTILE_TRAVEL,
+                        startProgress = 0.12f,
+                        endProgress = 0.68f,
+                        scaleX = 1.38f * scale,
+                        scaleY = 1.38f * scale,
+                        spinSpeedDeg = 420f,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.92f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_CIRCLE_RING,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.PROJECTILE_TRAVEL,
+                        startProgress = 0.16f,
+                        endProgress = 0.72f,
+                        scaleX = 1.32f * scale,
+                        scaleY = 1.32f * scale,
+                        spinSpeedDeg = -320f,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.90f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_SLASH_SCRATCH,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.34f,
+                        endProgress = 0.88f,
+                        scaleX = 1.46f * scale,
+                        scaleY = 1.46f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.90f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.HIT_SPARKS,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.38f,
+                        endProgress = 0.92f,
+                        scaleX = 1.42f * scale,
+                        scaleY = 1.42f * scale,
+                        alpha = 0.95f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.88f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+            }
+
+            // 1C. MACHINE DRAGON DAGGER — MECHA-DRAGON ORBITAL BOMBARDMENT (Lock-On Flash + Aerial Missile Detonations)
+            (moveName.contains("mecha-dragon orbital bombardment") ||
+                moveName.contains("orbital bombardment")) -> {
+                moveTag = "mecha_orbital_bombardment"
+                usePowerUp = true
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_STAR_GLINT,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                        startProgress = 0.04f,
+                        endProgress = 0.44f,
+                        scaleX = 1.42f * scale,
+                        scaleY = 1.42f * scale,
+                        spinSpeedDeg = 210f,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.88f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_MUZZLE_BURST,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.24f,
+                        endProgress = 0.72f,
+                        scaleX = 1.62f * scale,
+                        scaleY = 1.62f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.90f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        staggerPerTargetFraction = 0.05f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_STAR_EXPLOSION,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.36f,
+                        endProgress = 0.96f,
+                        scaleX = 1.84f * scale,
+                        scaleY = 1.84f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.92f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        staggerPerTargetFraction = 0.05f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.HIT_SPARKS,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 0.98f,
+                        scaleX = 1.60f * scale,
+                        scaleY = 1.60f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.88f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.05f,
+                    ),
+                )
+            }
+
             // 2. DRAGON DAGGER MELODY (Musical Sparkles at Dagger + Green Particles Drifting Down Before Sleep Applies)
             (moveName.contains("melody") ||
                 (moveName.contains("flute") && !(kind == VfxKind.WEAPON_ABILITY && moveName.contains("ambush"))) ||

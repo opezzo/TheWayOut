@@ -486,7 +486,11 @@ fun DrawScope.drawArticulatedCombatUnit(
                 hdStateKeyOverride = hdStateKeyOverride,
             )
             val altWeaponId = unit.equippedAlternateWeaponId
-            if (altWeaponId.isNotBlank()) {
+            val hasDedicatedHandWeaponOverlay =
+                unit.id == com.example.ui.hd2d.anim.MmprGreenWeaponOverlay.CLASSIC_MMPR_GREEN_ID &&
+                    altWeaponId == com.example.ui.hd2d.anim.MmprGreenWeaponOverlay.MACHINE_DRAGON_DAGGER_ID &&
+                    unit.suitFormId.isNullOrBlank()
+            if (altWeaponId.isNotBlank() && !hasDedicatedHandWeaponOverlay) {
                 val challengeWeapon = com.example.model.GridDungeonChallengeCatalog.challengeWeaponById(altWeaponId)
                 val specOpsWeapon = com.example.model.SpecialOpsWeaponCatalog.byId(altWeaponId)
                 val weaponScale = if (isHeavyRanger) scaleMultiplier * com.example.model.AuricConquerorRules.RANGER_SCALE_MULTIPLIER else scaleMultiplier
